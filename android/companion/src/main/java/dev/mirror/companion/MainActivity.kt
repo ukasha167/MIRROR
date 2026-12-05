@@ -38,6 +38,8 @@ data class CompanionState(
     val canWrite: Boolean,
     val canReadName: Boolean,
     val wirelessOn: Boolean,
+    /** False on mobile data or while sharing it over the phone's hotspot. */
+    val onWifi: Boolean,
     val ssid: String?,
     val approved: List<String>,
 )
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
             canWrite = AdbWifi.canWrite(this),
             canReadName = AdbWifi.canReadNetworkName(this),
             wirelessOn = AdbWifi.isOn(this),
+            onWifi = AdbWifi.onWifiNetwork(this),
             ssid = AdbWifi.currentSsid(this),
             approved = ApprovedNetworks(this).all().toList(),
         )
@@ -113,9 +116,35 @@ class MainActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Wireless debugging", style = MaterialTheme.typography.titleMedium)
-                Text(if (s.wirelessOn) "On. The Mac can connect." else "Off", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    when {
+                        !s.onWifi -> "Needs Wi-Fi. Android keeps it off on mobile data and while this phone runs a hotspot."
+                        s.wirelessOn -> "On. The Mac can connect."
+                        else -> "Off"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            Switch(checked = s.wirelessOn, onCheckedChange = { AdbWifi.set(this@MainActivity, it); reload() })
+            Switch(
+                checked = s.onWifi && s.wirelessOn,
+                enabled = s.onWifi,
+                onCheckedChange = { AdbWifi.set(this@MainActivity, it); reload() },
+            )
+        }
+        if (!s.onWifi) HotspotCard()
+    }
+
+    @Composable
+    private fun HotspotCard() {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Mac on this phone's hotspot", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "The Mac still connects over the hotspot. After each restart of this phone, " +
+                        "plug it into the Mac once while Mirror is open. After that the cable can " +
+                        "come out until the next restart.",
+                )
+            }
         }
     }
 
@@ -127,7 +156,8 @@ class MainActivity : ComponentActivity() {
                 Text("Approved networks", style = MaterialTheme.typography.titleMedium)
                 when {
                     !s.canReadName -> Text("Android hides the Wi-Fi name until the Mac grants location access. Plug into the Mac once more.")
-                    s.ssid == null -> Text("Not on Wi-Fi, or location is off.")
+                    !s.onWifi -> Text("Not on Wi-Fi.")
+                    s.ssid == null -> Text("Location is off, so Android hides the Wi-Fi name.")
                     s.ssid in s.approved -> Text("This network (${s.ssid}) is approved.")
                     else -> Button(onClick = { store.add(s.ssid); reload() }) { Text("Approve ${s.ssid}") }
                 }

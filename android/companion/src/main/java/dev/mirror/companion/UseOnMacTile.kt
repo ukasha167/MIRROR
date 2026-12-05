@@ -22,7 +22,7 @@ class UseOnMacTile : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (!AdbWifi.canWrite(this)) {
+        if (!AdbWifi.canWrite(this) || !AdbWifi.onWifiNetwork(this)) {
             openApp()
             return
         }
@@ -33,13 +33,15 @@ class UseOnMacTile : TileService() {
     private fun refresh() {
         val tile = qsTile ?: return
         val canWrite = AdbWifi.canWrite(this)
-        val on = canWrite && AdbWifi.isOn(this)
+        val onWifi = AdbWifi.onWifiNetwork(this)
+        val on = canWrite && onWifi && AdbWifi.isOn(this)
         // Not STATE_UNAVAILABLE without the permission: Android sends no clicks to an
         // unavailable tile, and the click is what opens the setup screen.
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.subtitle = getString(
             when {
                 !canWrite -> R.string.tile_needs_setup
+                !onWifi -> R.string.tile_needs_wifi
                 on -> R.string.tile_on
                 else -> R.string.tile_off
             }

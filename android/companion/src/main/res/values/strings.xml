@@ -4,5 +4,6 @@
     <string name="tile_label">Use on Mac</string>
     <string name="tile_on">Wireless debugging on</string>
     <string name="tile_off">Off</string>
+    <string name="tile_needs_wifi">Needs Wi-Fi</string>
     <string name="tile_needs_setup">Plug into the Mac once</string>
 </resources>

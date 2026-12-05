@@ -46,6 +46,7 @@ class CompanionReceiver : BroadcastReceiver() {
         val ssid = NetworkApproval.normalize(ssidExtra) ?: AdbWifi.currentSsid(context)
         val result = when {
             !AdbWifi.canWrite(context) -> "error:no WRITE_SECURE_SETTINGS"
+            !AdbWifi.onWifiNetwork(context) -> "error:not on Wi-Fi (mobile data or the phone's own hotspot)"
             ssid == null -> "error:network name hidden (location off or not granted)"
             else -> {
                 ApprovedNetworks(context).add(ssid)

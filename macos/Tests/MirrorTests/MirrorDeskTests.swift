@@ -54,6 +54,34 @@ struct AdbParsingTests {
         #expect(AdbClient.parseInetAddress("Device \"wlan0\" does not exist.") == nil)
     }
 
+    @Test("Phone sharing mobile data over its hotspot: picks the hotspot, skips cellular")
+    func parseHotspot() {
+        let out = """
+        1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+            inet 127.0.0.1/8 scope host lo
+               valid_lft forever preferred_lft forever
+        15: rmnet1: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc mq state UNKNOWN group default qlen 1000
+            inet 10.3.196.177/32 scope global rmnet1
+               valid_lft forever preferred_lft forever
+        56: ap_br_wlan2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+            inet 10.69.128.46/24 brd 10.69.128.255 scope global ap_br_wlan2
+               valid_lft forever preferred_lft forever
+        """
+        #expect(AdbClient.parseInetAddress(out) == "10.69.128.46")
+        let withWifi = out + "\n47: wlan0: <BROADCAST> mtu 1500\n    inet 192.168.18.230/24 scope global wlan0\n"
+        #expect(AdbClient.parseInetAddress(withWifi) == "192.168.18.230")
+        let cellularOnly = "15: rmnet1: <POINTOPOINT> mtu 1500\n    inet 10.3.196.177/32 scope global rmnet1\n"
+        #expect(AdbClient.parseInetAddress(cellularOnly) == nil)
+        #expect(AdbClient.parseInetAddress("9: swlan0: <BROADCAST> mtu 1500\n    inet 192.168.43.1/24\n") == "192.168.43.1")
+    }
+
+    @Test("Reads the gateway from route -n get default")
+    func parseGateway() {
+        let out = "   route to: default\ndestination: default\n       mask: default\n    gateway: 10.69.128.46\n  interface: en0\n"
+        #expect(PhoneLocator.parseGateway(out) == "10.69.128.46")
+        #expect(PhoneLocator.parseGateway("route: writing to routing socket: not in table\n") == nil)
+    }
+
     @Test("Reads adb connect output, which exits 0 on failure too")
     func connectOutput() {
         #expect(AdbClient.connectSucceeded("connected to 192.168.18.230:5555"))
@@ -70,7 +98,7 @@ struct PhoneLocatorTests {
     func usbSwitchesToWifi() async throws {
         let runner = ScriptedRunner([
             "devices -l": CommandResult(exitCode: 0, stdout: usbRow),
-            "-s SER1 shell ip -f inet addr show wlan0": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24 brd x\n"),
+            "-s SER1 shell ip -f inet addr show": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24 brd x\n"),
             "-s SER1 tcpip 5555": CommandResult(exitCode: 0, stdout: "restarting in TCP mode port: 5555\n"),
             "connect 10.0.0.7:5555": CommandResult(exitCode: 0, stdout: "connected to 10.0.0.7:5555\n"),
         ])
@@ -85,7 +113,7 @@ struct PhoneLocatorTests {
     func usbAlreadyOnWifi() async throws {
         let runner = ScriptedRunner([
             "devices -l": CommandResult(exitCode: 0, stdout: usbRow + "10.0.0.7:5555 device model:Pixel_7_Pro\n"),
-            "-s SER1 shell ip -f inet addr show wlan0": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24\n"),
+            "-s SER1 shell ip -f inet addr show": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24\n"),
         ])
         _ = try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: MemoryPhoneStore()).locate()
         #expect(!runner.calls.contains { $0.contains("tcpip") })
@@ -102,6 +130,21 @@ struct PhoneLocatorTests {
         #expect(phone.transport == .wifi)
     }
 
+    @Test("Hotspot came back on a new subnet: connects to the gateway, which is the phone")
+    func hotspotGateway() async throws {
+        let runner = ScriptedRunner([
+            "devices -l": CommandResult(exitCode: 0, stdout: "List of devices attached\n"),
+            "connect 10.69.128.46:5555": CommandResult(exitCode: 0, stdout: "failed to connect to '10.69.128.46:5555'\n"),
+            "mdns services": CommandResult(exitCode: 0, stdout: "List of discovered mdns services\n"),
+            "connect 192.168.43.1:5555": CommandResult(exitCode: 0, stdout: "connected to 192.168.43.1:5555\n"),
+        ])
+        let store = MemoryPhoneStore("10.69.128.46")
+        let phone = try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: store,
+                                           gateway: { "192.168.43.1" }).locate()
+        #expect(phone.serial == "192.168.43.1:5555")
+        #expect(store.address == "192.168.43.1")
+    }
+
     @Test("Unauthorized USB phone reports the prompt to accept")
     func unauthorized() async {
         let runner = ScriptedRunner(["devices -l": CommandResult(exitCode: 0, stdout: "x\nSER1 unauthorized usb:1\n")])
@@ -114,7 +157,8 @@ struct PhoneLocatorTests {
     func noPhone() async {
         let runner = ScriptedRunner(["devices -l": CommandResult(exitCode: 0, stdout: "List of devices attached\n")])
         await #expect(throws: PhoneLocatorError.noPhone) {
-            try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: MemoryPhoneStore()).locate()
+            try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: MemoryPhoneStore(),
+                                   gateway: { nil }).locate()
         }
     }
 }

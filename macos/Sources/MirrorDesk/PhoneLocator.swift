@@ -43,10 +43,29 @@ public struct PhoneLocator: Sendable {
 
     let adb: AdbClient
     let store: any SavedPhoneStore
+    /// The Mac's default gateway. On the phone's hotspot that is the phone itself.
+    let gateway: @Sendable () async -> String?
 
-    public init(adb: AdbClient, store: any SavedPhoneStore = UserDefaultsPhoneStore()) {
+    public init(adb: AdbClient, store: any SavedPhoneStore = UserDefaultsPhoneStore(),
+                gateway: @escaping @Sendable () async -> String? = { await PhoneLocator.defaultGateway() }) {
         self.adb = adb
         self.store = store
+        self.gateway = gateway
+    }
+
+    /// Reads `gateway: 10.69.128.46` from `route -n get default`.
+    public static func defaultGateway(runner: any CommandRunning = ProcessCommandRunner()) async -> String? {
+        guard let result = try? await runner.run("/sbin/route", ["-n", "get", "default"]),
+              result.exitCode == 0 else { return nil }
+        return parseGateway(result.stdout)
+    }
+
+    static func parseGateway(_ output: String) -> String? {
+        for line in output.split(whereSeparator: \.isNewline) {
+            let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            if fields.count >= 2, fields[0] == "gateway:" { return fields[1] }
+        }
+        return nil
     }
 
     public func locate() async throws -> PhoneEndpoint {
@@ -63,12 +82,8 @@ public struct PhoneLocator: Sendable {
             return endpoint(wifi)
         }
 
-        if let address = store.loadAddress(),
-           (try? await adb.connect(host: address, port: Self.tcpipPort)) == true {
-            let serial = "\(address):\(Self.tcpipPort)"
-            let model = (try? await adb.devices())?.first { $0.serial == serial }?.model
-            return PhoneEndpoint(serial: serial, transport: .wifi, model: model ?? "Phone")
-        }
+        let saved = store.loadAddress()
+        if let address = saved, let phone = await connectTcpip(address) { return phone }
 
         // The saved address failed: the phone rebooted (adb tcpip is off) or got a new
         // address. Ask adb's mDNS browser for a phone advertising adb on the LAN.
@@ -80,7 +95,21 @@ public struct PhoneLocator: Sendable {
             return PhoneEndpoint(serial: serial, transport: .wifi, model: model ?? "Phone")
         }
 
+        // The Mac is on the phone's hotspot and the hotspot came back with a new subnet.
+        // Android sends no mDNS across its own hotspot, but the phone is the Mac's router.
+        if let address = await gateway(), address != saved, let phone = await connectTcpip(address) {
+            store.saveAddress(address)
+            return phone
+        }
+
         throw PhoneLocatorError.noPhone
+    }
+
+    private func connectTcpip(_ address: String) async -> PhoneEndpoint? {
+        guard (try? await adb.connect(host: address, port: Self.tcpipPort)) == true else { return nil }
+        let serial = "\(address):\(Self.tcpipPort)"
+        let model = (try? await adb.devices())?.first { $0.serial == serial }?.model
+        return PhoneEndpoint(serial: serial, transport: .wifi, model: model ?? "Phone")
     }
 
     /// Saves the phone's Wi-Fi address and switches adbd to TCP. Failures are not fatal:
