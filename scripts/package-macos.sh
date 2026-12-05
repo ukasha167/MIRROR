@@ -1,0 +1,60 @@
+#!/bin/zsh
+# Build Mirror.app for one CPU and zip it.
+#   scripts/package-macos.sh arm64 0.1      Apple Silicon
+#   scripts/package-macos.sh x86_64 0.1     Intel
+# Needs build/scrcpy-server-v4.1 (make scrcpy-server) and Xcode 26 for macos/AppIcon.icon.
+# The icon follows the system theme on macOS 26; macOS 15 shows the light version.
+# The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
+set -e
+ARCH=${1:?arch: arm64 or x86_64}
+VERSION=${2:?version, e.g. 0.1}
+ROOT=${0:A:h:h}
+SERVER=$ROOT/build/scrcpy-server-v4.1
+OUT=$ROOT/build/release/$ARCH
+APP=$OUT/Mirror.app
+[[ -f $SERVER ]] || { echo "missing $SERVER: run make scrcpy-server"; exit 1; }
+
+cd $ROOT/macos
+swift build -c release --arch $ARCH --product MirrorApp \
+  --scratch-path $ROOT/build/swift-$ARCH -Xswiftc -enforce-exclusivity=unchecked
+BIN=$(swift build -c release --arch $ARCH --product MirrorApp \
+  --scratch-path $ROOT/build/swift-$ARCH --show-bin-path)
+
+rm -rf $OUT && mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
+cp $BIN/MirrorApp $APP/Contents/MacOS/Mirror
+strip -x $APP/Contents/MacOS/Mirror
+cp $SERVER $APP/Contents/Resources/
+# Compile the Icon Composer file: Assets.car holds the light, dark and tinted icons,
+# AppIcon.icns is the fallback for macOS 15.
+xcrun actool $ROOT/macos/AppIcon.icon --compile $APP/Contents/Resources --platform macosx \
+  --minimum-deployment-target 15.0 --app-icon AppIcon \
+  --output-partial-info-plist $OUT/icon-partial.plist >/dev/null
+for b in $BIN/*.bundle(N); do cp -R $b $APP/Contents/Resources/; done
+
+cat > $APP/Contents/Info.plist <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>Mirror</string>
+    <key>CFBundleIdentifier</key><string>dev.mirror.mac</string>
+    <key>CFBundleName</key><string>Mirror</string>
+    <key>CFBundleDisplayName</key><string>Mirror</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$VERSION</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Mirror finds your phone on the local network through adb.</string>
+</dict>
+</plist>
+PLIST
+
+codesign --force --deep --sign - $APP
+cd $OUT && ditto -c -k --keepParent Mirror.app $ROOT/build/release/Mirror-v$VERSION-macos-$ARCH.zip
+echo "built $ROOT/build/release/Mirror-v$VERSION-macos-$ARCH.zip"

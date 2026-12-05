@@ -30,6 +30,15 @@ android {
 
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("debug") }
+        release {
+            signingConfig = signingConfigs.getByName("debug")
+            // R8: strip unused code and resources, optimize bytecode.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // 64-bit ARM phones only.
+            ndk { abiFilters += listOf("arm64-v8a") }
+        }
     }
 
     compileOptions {
