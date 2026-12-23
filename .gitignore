@@ -51,3 +51,7 @@ captures/
 .env
 .env.*
 !.env.example
+
+.handoffs/
+HANDOFF.md
+PLAN.md
