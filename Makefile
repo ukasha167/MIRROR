@@ -31,7 +31,7 @@ scrcpy-server:
 
 # Needs a phone on USB or saved Wi-Fi. Touches the phone clipboard, not the Mac pasteboard.
 phone-check: scrcpy-server
-	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk stream-check desk com.google.android.calculator
+	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk stream-check desk com.google.android.calculator && .build/debug/mirror-desk session-check
 
 # The phone app that turns Wireless debugging on after a reboot. Needs the phone on USB.
 companion:

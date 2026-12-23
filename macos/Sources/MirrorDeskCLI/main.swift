@@ -9,11 +9,12 @@ import CoreVideo
 //   swift run mirror-desk clipboard-roundtrip phone clipboard both ways, Mac pasteboard untouched
 //   swift run mirror-desk stream-check [desk [package]]  native decoder gets frames for 5 s;
 //                                             with a package, it opens on the virtual display
+//   swift run mirror-desk session-check       parallel sessions, no leftovers, orphans exit
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -129,6 +130,13 @@ case "stream-check":
     // A still screen sends few frames; any decoded frame proves the path works.
     if frames == 0 { fail("no frames decoded") }
     print("PASS: \(frames) frames at \(Int(size.width))x\(Int(size.height)) via \(phone.transport)")
+
+case "session-check":
+    let adb = makeAdb()
+    let server = await makeServer()
+    do {
+        try await SessionCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate())()
+    } catch { fail("\(error)") }
 
 case "locate":
     do {
