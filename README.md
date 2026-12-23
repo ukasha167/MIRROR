@@ -36,7 +36,7 @@ Not possible without root: apps that set `FLAG_SECURE` (most banking apps, incog
 
 **Reconnecting after a reboot.** Plug the phone in once and choose "Use Wi-Fi on This Network" in the menu. The Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
 
-The four scrcpy-server patches are in `patches/scrcpy-v4.1/`: desk-mode virtual display, clipboard polling, app icons, and no lock-screen presentation on the virtual display.
+The five scrcpy-server patches are in `patches/scrcpy-v4.1/`: desk-mode virtual display, clipboard polling, app icons, no lock-screen presentation on the virtual display, and an exit when the Mac goes silent.
 
 ## Build
 
