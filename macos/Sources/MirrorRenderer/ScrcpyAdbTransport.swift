@@ -103,6 +103,13 @@ enum ScrcpyAdbTransport {
                     if gate.claim() { cont.resume() }
                 case .failed(let error):
                     if gate.claim() { cont.resume(throwing: ScrcpyStreamError.networkFailure(error.localizedDescription)) }
+                case .waiting(let error):
+                    // Nobody listens on the port. Network framework would wait for a network
+                    // change, which never comes on loopback.
+                    if gate.claim() {
+                        conn.cancel()
+                        cont.resume(throwing: ScrcpyStreamError.networkFailure(error.localizedDescription))
+                    }
                 case .cancelled:
                     if gate.claim() { cont.resume(throwing: ScrcpyStreamError.networkFailure("Loopback socket cancelled")) }
                 default:

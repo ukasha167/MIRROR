@@ -68,6 +68,7 @@ public struct NativeMirrorConfig: Equatable, Sendable {
     public var turnsPanelOff: Bool { mode == .panelOff }
 
     public var streamOptions: ScrcpyStreamClient.ServerOptions {
-        .init(serverPath: serverPath, videoBitRate: videoBitRate, extraArguments: serverArguments, audio: audio)
+        .init(serverPath: serverPath, videoBitRate: videoBitRate, extraArguments: serverArguments, audio: audio,
+              heartbeat: .mirror)
     }
 }

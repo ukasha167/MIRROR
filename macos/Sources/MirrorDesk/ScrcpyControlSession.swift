@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import MirrorRenderer
 
 public enum ControlSessionError: Error, CustomStringConvertible {
     case socket(String)
@@ -17,19 +18,21 @@ public enum ControlSessionError: Error, CustomStringConvertible {
 /// The clipboard bridge uses it to exchange SET_CLIPBOARD and CLIPBOARD messages.
 ///
 /// Setup, in order:
-/// 1. `adb push` the server to `/data/local/tmp/mirror-scrcpy-server.jar` (its own name, so a
-///    scrcpy window pushing `scrcpy-server.jar` at the same time cannot clobber it).
+/// 1. `adb push` the server to a file of its own (see `ServerSession`).
 /// 2. `adb forward tcp:<port> localabstract:scrcpy_<scid as 8 hex digits>`.
 /// 3. Start `app_process` through a long-running `adb shell`.
 /// 4. Connect to 127.0.0.1:<port>. With `tunnel_forward=true` the server sends one dummy byte
 ///    first; adb accepts and then closes the socket while the server is not listening yet, so retry.
+/// 5. Remove the forward and the server file. The running server needs neither.
 public final class ScrcpyControlSession: @unchecked Sendable {
-    public static let remoteJar = "/data/local/tmp/mirror-scrcpy-server.jar"
+    private static let pace = Heartbeat.Pace.clipboard
 
     private let adb: AdbClient
     private let serial: String
     private let server: ScrcpyServer
-    private let scid = UInt32.random(in: 1..<0x7FFF_FFFF)
+    private let names = ServerSession()
+    private let heartbeatQueue = DispatchQueue(label: "dev.mirror.control.heartbeat")
+    private var heartbeat: Heartbeat?
     private var port: UInt16 = 0
     private var shell: Process?
     private var fd: Int32 = -1
@@ -45,22 +48,20 @@ public final class ScrcpyControlSession: @unchecked Sendable {
         self.server = server
     }
 
-    var socketName: String { String(format: "localabstract:scrcpy_%08x", scid) }
-
     var serverArguments: [String] {
         [
             "-s", serial, "shell",
-            "CLASSPATH=\(Self.remoteJar)", "app_process", "/", "com.genymobile.scrcpy.Server", server.version,
-            String(format: "scid=%08x", scid), "log_level=info",
+            "CLASSPATH=\(names.remoteFile)", "app_process", "/", "com.genymobile.scrcpy.Server", server.version,
+            "scid=\(names.id)", "log_level=info",
             "video=false", "audio=false", "control=true",
-            "tunnel_forward=true", "send_device_meta=false", "cleanup=false",
+            "tunnel_forward=true", "send_device_meta=false", "cleanup=false", Self.pace.serverArgument,
         ]
     }
 
     public func start() async throws {
-        try await adb.push(serial: serial, local: server.path, remote: Self.remoteJar)
+        try await adb.push(serial: serial, local: server.path, remote: names.remoteFile)
         port = try Self.freeLoopbackPort()
-        try await adb.forward(serial: serial, localPort: port, remoteSocket: socketName)
+        try await adb.forward(serial: serial, localPort: port, remoteSocket: names.socketName)
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: adb.adbPath)
@@ -68,7 +69,10 @@ public final class ScrcpyControlSession: @unchecked Sendable {
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        try process.run()
+        do { try process.run() } catch {
+            stop()
+            throw error
+        }
         shell = process
 
         for _ in 0..<50 {
@@ -76,6 +80,8 @@ public final class ScrcpyControlSession: @unchecked Sendable {
             if let connected = try? Self.connectAndReadDummyByte(port: port) {
                 fd = connected
                 startReader()
+                heartbeat = Heartbeat(Self.pace, queue: heartbeatQueue) { [weak self] in self?.send($0) }
+                cleanUpStart()
                 return
             }
             try await Task.sleep(nanoseconds: 100_000_000)
@@ -100,13 +106,25 @@ public final class ScrcpyControlSession: @unchecked Sendable {
     }
 
     public func stop() {
+        heartbeat?.stop()
+        heartbeat = nil
         writeLock.lock()
         if fd >= 0 { Darwin.shutdown(fd, SHUT_RDWR) }
         writeLock.unlock()
         if let shell, shell.isRunning { shell.terminate() }
         shell = nil
-        let adb = self.adb, serial = self.serial, port = self.port
-        if port != 0 { Task { try? await adb.removeForward(serial: serial, localPort: port) } }
+        cleanUpStart()
+    }
+
+    /// Removes what only starting the server needed. Does nothing the second time.
+    private func cleanUpStart() {
+        guard port != 0 else { return }
+        let (adb, serial, port, file) = (self.adb, self.serial, self.port, names.remoteFile)
+        self.port = 0
+        Task {
+            try? await adb.removeForward(serial: serial, localPort: port)
+            _ = try? await adb.adb(["-s", serial, "shell", "rm", "-f", file])
+        }
     }
 
     private func startReader() {

@@ -30,6 +30,7 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
     private var videoConnection: NWConnection?
     private var controlConnection: NWConnection?
     private var audioStream: ScrcpyAudioStream?
+    private var heartbeat: Heartbeat?
     private var demuxer: ScrcpyV4StreamDemuxer?
     private var decoder: VideoToolboxDecoder?
     private var negotiatedCodec: VideoCodec = .h265
@@ -48,11 +49,15 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         /// Phone audio played on the Mac as raw PCM (1.5 Mbit/s). The phone's speaker goes quiet
         /// while the session captures it.
         public var audio = false
-        public init(serverPath: String? = nil, videoBitRate: Int = 8_000_000, extraArguments: [String] = [], audio: Bool = false) {
+        /// Needs our patched server: the stock one ends the session at the first beat.
+        public var heartbeat: Heartbeat.Pace?
+        public init(serverPath: String? = nil, videoBitRate: Int = 8_000_000, extraArguments: [String] = [],
+                    audio: Bool = false, heartbeat: Heartbeat.Pace? = nil) {
             self.serverPath = serverPath
             self.videoBitRate = videoBitRate
             self.extraArguments = extraArguments
             self.audio = audio
+            self.heartbeat = heartbeat
         }
     }
 
@@ -94,16 +99,18 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
 
     /// Tears down video/control sockets, terminates the remote server process, and removes `adb forward`.
     public func stop() {
-        let (proc, video, control, serial, adb, port, audio) = stateLock.withLock {
+        removeForward()
+        let (proc, video, control, audio) = stateLock.withLock {
             activeSessionID = nil
-            let s = (serverProcess, videoConnection, controlConnection, activeSerial, activeAdbPath, forwardedPort, audioStream)
+            let s = (serverProcess, videoConnection, controlConnection, audioStream)
+            heartbeat?.stop()
+            heartbeat = nil
             audioStream = nil
             serverProcess = nil
             videoConnection = nil
             controlConnection = nil
             activeSerial = nil
             activeAdbPath = nil
-            forwardedPort = nil
             demuxer = nil
             decoder?.invalidate()
             decoder = nil
@@ -115,12 +122,20 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         control?.cancel()
         audio?.stop()
         if let proc, proc.isRunning { proc.terminate() }
-        if let adb, let serial, let port {
-            DispatchQueue.global(qos: .utility).async {
-                _ = try? ScrcpyAdbTransport.runAdbSync(adbPath: adb, arguments: ["-s", serial, "forward", "--remove", "tcp:\(port)"])
-            }
-        }
         onStateChanged?(.idle)
+    }
+
+    /// Closes the listening port. Open connections carry on, so this runs as soon as the last
+    /// one is up: then even a crash of this app leaves no port behind.
+    private func removeForward() {
+        let (serial, adb, port) = stateLock.withLock {
+            defer { forwardedPort = nil }
+            return (activeSerial, activeAdbPath, forwardedPort)
+        }
+        guard let adb, let serial, let port else { return }
+        DispatchQueue.global(qos: .utility).async {
+            _ = try? ScrcpyAdbTransport.runAdbSync(adbPath: adb, arguments: ["-s", serial, "forward", "--remove", "tcp:\(port)"])
+        }
     }
 
     private func startAttempt(
@@ -136,17 +151,17 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         let sessionID = UUID()
         onStateChanged?(.starting)
 
+        let names = ServerSession()
         let serverPath = try options.serverPath ?? ScrcpyAdbTransport.resolveServerPath()
-        try await ScrcpyAdbTransport.runAdbAsync(adbPath: adbPath, arguments: ["-s", serial, "push", serverPath, "/data/local/tmp/scrcpy-server.jar"])
+        try await ScrcpyAdbTransport.runAdbAsync(adbPath: adbPath, arguments: ["-s", serial, "push", serverPath, names.remoteFile])
 
         let localPort = try ScrcpyAdbTransport.allocateLoopbackPort()
-        let scidHex = String(format: "%08x", UInt32.random(in: 1..<0x7FFF_FFFF))
         try await ScrcpyAdbTransport.runAdbAsync(
             adbPath: adbPath,
-            arguments: ["-s", serial, "forward", "tcp:\(localPort)", "localabstract:scrcpy_\(scidHex)"]
+            arguments: ["-s", serial, "forward", "tcp:\(localPort)", names.socketName]
         )
 
-        let proc = buildServerProcess(adbPath: adbPath, serial: serial, scidHex: scidHex, codec: codec, maxSize: maxSize, maxFps: maxFps, sessionID: sessionID)
+        let proc = buildServerProcess(adbPath: adbPath, serial: serial, names: names, codec: codec, maxSize: maxSize, maxFps: maxFps, sessionID: sessionID)
         stateLock.withLock {
             activeSessionID = sessionID
             activeSerial = serial
@@ -159,9 +174,8 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
             pendingStartApp = initialPackage
         }
 
-        try proc.run()
-
         do {
+            try proc.run()
             let (videoConn, firstData) = try await connectVideoWithDummyRetry(port: localPort, sessionID: sessionID, proc: proc)
             // The server accepts its sockets in order: video, audio, control.
             var audio: ScrcpyAudioStream?
@@ -182,6 +196,9 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
                 videoConnection = videoConn
                 controlConnection = controlConn
                 audioStream = audio
+                heartbeat = options.heartbeat.map { pace in
+                    Heartbeat(pace, queue: ioQueue) { [weak self] in self?.sendControl($0) }
+                }
             }
             audio?.start(firstData: nil)
 
@@ -206,7 +223,7 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
     private func buildServerProcess(
         adbPath: String,
         serial: String,
-        scidHex: String,
+        names: ServerSession,
         codec: VideoCodec,
         maxSize: Int,
         maxFps: Int,
@@ -215,13 +232,14 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: adbPath)
         let remoteArgs = [
-            "CLASSPATH=/data/local/tmp/scrcpy-server.jar",
+            "CLASSPATH=\(names.remoteFile)",
             "app_process", "/", "com.genymobile.scrcpy.Server", Self.serverProtocolVersion,
-            "scid=\(scidHex)", "tunnel_forward=true", "video=true", "audio=\(options.audio)", "control=true",
+            "scid=\(names.id)", "tunnel_forward=true", "video=true", "audio=\(options.audio)", "control=true",
             "video_codec=\(codec == .h265 ? "h265" : "h264")", "max_size=\(maxSize)", "max_fps=\(maxFps)",
             "video_bit_rate=\(options.videoBitRate)", "send_dummy_byte=true", "send_device_meta=true",
             "send_frame_meta=true", "send_stream_meta=true"
-        ] + (options.audio ? ["audio_codec=raw"] : []) + options.extraArguments
+        ] + (options.audio ? ["audio_codec=raw"] : [])
+            + (options.heartbeat.map { [$0.serverArgument] } ?? []) + options.extraArguments
         proc.arguments = ["-s", serial, "shell"] + remoteArgs
 
         let stderrPipe = Pipe()
@@ -287,7 +305,8 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
                 self.processVideoChunk(data, sessionID: sessionID)
             }
             if isComplete || error != nil {
-                if let error { self.onStateChanged?(.failed(error.localizedDescription)) }
+                // A clean close counts too: the server exited, and no more frames will come.
+                self.onStateChanged?(.failed(error?.localizedDescription ?? "the phone ended the session"))
                 return
             }
             self.scheduleNextVideoRead(on: connection, sessionID: sessionID)
@@ -300,6 +319,8 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
             for event in try demuxer.feed(data: data) {
                 switch event {
                 case .deviceHandshake(let deviceName, let codec):
+                    // The server sends this after it has accepted every socket.
+                    removeForward()
                     negotiatedCodec = codec
                     decoder = try VideoToolboxDecoder(codec: codec)
                     onDeviceName?(deviceName, codec)
