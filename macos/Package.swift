@@ -18,9 +18,10 @@ let package = Package(
         .executable(name: "mirror-desk", targets: ["MirrorDeskCLI"]),
         .executable(name: "mirror-window", targets: ["MirrorWindowCLI"]),
     ],
-    // NearbyShare's dependencies, pinned to the versions NearDrop's Xcode project resolves.
+    // NearbyShare's dependencies. SwiftECC and BigInt are the versions NearDrop's Xcode project
+    // resolves. SwiftProtobuf is newer: before 1.42.0 a crafted message was very slow to decode.
     dependencies: [
-        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.21.0"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.44.0"),
         .package(url: "https://github.com/leif-ibsen/SwiftECC", exact: "3.5.3"),
         .package(url: "https://github.com/leif-ibsen/BigInt", exact: "1.9.0"),
     ],
