@@ -169,6 +169,8 @@ struct EndpointInfo{
 
 public protocol MainAppDelegate{
 	func obtainUserConsent(for transfer:TransferMetadata, from device:RemoteDeviceInfo)
+	/// Mirror: an accepted link arrived. It is http or https; the app asks before opening it.
+	func received(link:URL, from device:RemoteDeviceInfo)
 	func incomingTransfer(id:String, didFinishWith error:Error?)
 }
 
@@ -261,6 +263,10 @@ public class NearbyConnectionManager : NSObject, NetServiceDelegate, InboundNear
 	func obtainUserConsent(for transfer: TransferMetadata, from device: RemoteDeviceInfo, connection: InboundNearbyConnection) {
 		guard let delegate=mainAppDelegate else {return}
 		delegate.obtainUserConsent(for: transfer, from: device)
+	}
+	
+	func received(link:URL, from device:RemoteDeviceInfo){
+		mainAppDelegate?.received(link: link, from: device)
 	}
 	
 	func connectionWasTerminated(connection:InboundNearbyConnection, error:Error?){

@@ -104,7 +104,8 @@ let package = Package(
                 "MirrorFSExtension",
                 "NearDropReceiver",
                 "MirrorApp",
-                "MirrorDesk"
+                "MirrorDesk",
+                "NearbyShare"
             ],
             path: "Tests/MirrorTests"
         ),

@@ -223,6 +223,16 @@ struct QuickShareSummaryTests {
     func summary() {
         #expect(QuickShareReceiver.summary(files: ["a.jpg"], text: nil) == "a.jpg")
         #expect(QuickShareReceiver.summary(files: ["a", "b", "c"], text: nil) == "3 files")
-        #expect(QuickShareReceiver.summary(files: [], text: "https://example.com") == "https://example.com")
+        #expect(QuickShareReceiver.summary(files: [], text: "My bank") == "a link titled \"My bank\"")
+    }
+
+    @Test("The link prompt names the real site, not a name placed in front of it (B8)")
+    func linkPrompt() throws {
+        let url = try #require(URL(string: "https://google.com@evil.example/login"))
+        let prompt = QuickShareReceiver.linkPrompt(url)
+        #expect(prompt.title == "Open a link to evil.example?")
+        #expect(prompt.detail == "https://google.com@evil.example/login")
+        let long = try #require(URL(string: "https://a.example/" + String(repeating: "x", count: 5_000)))
+        #expect(QuickShareReceiver.linkPrompt(long).detail.count < 400)
     }
 }
