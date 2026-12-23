@@ -35,7 +35,7 @@ phone-check: scrcpy-server
 
 # The phone app that turns Wireless debugging on after a reboot. Needs the phone on USB.
 companion:
-	@cd android && gradle -q :companion:assembleDebug
+	@cd android && ./gradlew -q :companion:assembleDebug
 	@cd macos && swift run -q mirror-desk companion ../android/companion/build/outputs/apk/debug/companion-debug.apk
 
 clean:

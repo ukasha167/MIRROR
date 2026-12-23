@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "dev.mirror.continuity.privileged"
-    compileSdk = 35
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         minSdk = 31
