@@ -12,6 +12,8 @@ public final class DeskController: ObservableObject {
     @Published public private(set) var quickShare: QuickShareReceiver.State = .off
     /// Latest file push event, for the menu bar. `.idle` once the last message has been shown.
     @Published public private(set) var transfer: FileDropQueue.Event = .idle
+    /// Result of the last "Use Wi-Fi on This Network", for the menu.
+    @Published public private(set) var wifiSetup: String?
     @Published public var clipboardEnabled = true {
         didSet { clipboardEnabled ? startClipboardIfNeeded() : stopClipboard() }
     }
@@ -125,6 +127,22 @@ public final class DeskController: ObservableObject {
         }
     }
 
+    // MARK: - Wi-Fi
+
+    /// Needs the cable: only adb can grant the companion app its permissions.
+    public var canApproveNetwork: Bool { phone?.transport == .usb }
+
+    /// Lets the phone turn Wireless debugging on whenever it joins the Wi-Fi network it is on
+    /// now. Only the menu calls this, so a cafe's Wi-Fi is never trusted by plugging in there.
+    public func approveNetwork() {
+        guard let adb, let phone, phone.transport == .usb else { return }
+        wifiSetup = "Setting up Wi-Fi..."
+        Task {
+            let outcome = await CompanionSetup(adb: adb).run(serial: phone.serial)
+            wifiSetup = "Wi-Fi: \(outcome)"
+        }
+    }
+
     // MARK: - Clipboard
 
     private func startClipboardIfNeeded() {
@@ -158,8 +176,6 @@ public final class DeskController: ObservableObject {
         clipboardSerial = nil
         clipboardActive = false
     }
-
-    // MARK: - Mirror windows
 
     // MARK: - File transfers
 
@@ -230,7 +246,7 @@ public final class DeskController: ObservableObject {
 
     static func bytes(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
 
-    // MARK: - Mirror windows (continued)
+    // MARK: - Mirror windows
 
     public func toggle(_ kind: WindowKind) {
         if let window = windows[kind] {

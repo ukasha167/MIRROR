@@ -53,11 +53,6 @@ public struct AdbClient: Sendable {
         Self.parseInetAddress(try await adb(["-s", serial, "shell", "ip", "-f", "inet", "addr", "show"]))
     }
 
-    /// Restarts adbd on the phone listening on TCP. Lasts until the phone reboots.
-    public func enableTcpip(serial: String, port: Int) async throws {
-        try await adb(["-s", serial, "tcpip", String(port)])
-    }
-
     /// `adb connect` exits 0 even when it fails, so read its output.
     public func connect(host: String, port: Int) async throws -> Bool {
         let out = try await adb(["connect", "\(host):\(port)"])

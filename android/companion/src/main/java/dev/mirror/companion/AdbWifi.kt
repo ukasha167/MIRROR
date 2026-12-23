@@ -17,7 +17,7 @@ import android.provider.Settings
  * Android sets it back to 0 at boot and whenever Wi-Fi drops. It only starts the listener
  * while the phone has joined a Wi-Fi network: with the phone sharing mobile data over its
  * own hotspot, the setting can read 1 and still nothing listens (`dumpsys adb` shows
- * `tls_port=0`). The Mac reaches a hotspot phone through `adb tcpip` over USB instead.
+ * `tls_port=0`). The Mac needs the cable for a phone that shares its own hotspot.
  */
 object AdbWifi {
     private const val SETTING = "adb_wifi_enabled"

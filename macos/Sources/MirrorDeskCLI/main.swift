@@ -5,7 +5,7 @@ import CoreVideo
 
 // Scripted checks against a real phone. Each command prints PASS or FAIL and exits 0 or 1.
 //
-//   swift run mirror-desk locate              find the phone, switch it to adb tcpip
+//   swift run mirror-desk locate              find the phone; changes nothing on it
 //   swift run mirror-desk clipboard-roundtrip phone clipboard both ways, Mac pasteboard untouched
 //   swift run mirror-desk stream-check [desk [package]]  native decoder gets frames for 5 s;
 //                                             with a package, it opens on the virtual display

@@ -34,7 +34,7 @@ Not possible without root: apps that set `FLAG_SECURE` (most banking apps, incog
 
 **Resumable transfers.** `adb sync` cannot write at an offset. The Mac sends a file in 32 MiB segments to a hidden partial file, splices each one in place with `dd`, and renames the file when it is complete. Switching between USB and Wi-Fi repeats at most one segment. Measured: 25 MB/s resumable, against 33 MB/s for a plain `adb sync` push. A transfer stopped at 45% on Wi-Fi resumed over USB at 42%, and the md5 matched.
 
-**Reconnecting after a reboot.** Over USB, the Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
+**Reconnecting after a reboot.** Plug the phone in once and choose "Use Wi-Fi on This Network" in the menu. The Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
 
 The four scrcpy-server patches are in `patches/scrcpy-v4.1/`: desk-mode virtual display, clipboard polling, app icons, and no lock-screen presentation on the virtual display.
 

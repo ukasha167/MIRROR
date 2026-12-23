@@ -2,15 +2,16 @@ import Foundation
 
 /// Sets up the phone app `dev.mirror.companion` over USB (android/companion).
 ///
-/// After a reboot Android forgets `adb tcpip`, so the Mac cannot reach the phone without
-/// the cable. The companion app turns Wireless debugging back on when the phone joins an
-/// approved Wi-Fi network; the Mac then finds it through `_adb-tls-connect._tcp`. For that
-/// the app needs permissions only adb can grant:
+/// Android turns Wireless debugging off at every reboot and whenever Wi-Fi drops. The
+/// companion app turns it back on when the phone joins an approved Wi-Fi network; the Mac
+/// then finds it through `_adb-tls-connect._tcp`. For that the app needs permissions only
+/// adb can grant:
 ///
 /// - `WRITE_SECURE_SETTINGS` to write `adb_wifi_enabled`.
 /// - Fine and background location, because Android hides the Wi-Fi name from apps without them.
 ///
-/// Then the Mac asks the app to approve the network the phone is on now.
+/// Then the Mac asks the app to approve the network the phone is on now. Run this only when
+/// the user asks: any device on an approved network can reach the phone's adb port.
 public struct CompanionSetup: Sendable {
     public static let package = "dev.mirror.companion"
     static let approveAction = "dev.mirror.companion.APPROVE_NETWORK"

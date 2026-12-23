@@ -61,6 +61,14 @@ struct DeskMenu: View {
 
         Divider()
 
+        Button("Use Wi-Fi on This Network") { desk.approveNetwork() }
+            .disabled(!desk.canApproveNetwork)
+        if let setup = desk.wifiSetup {
+            Text(setup).font(.caption)
+        }
+
+        Divider()
+
         Toggle("Sync Clipboard", isOn: $desk.clipboardEnabled)
         Text(desk.quickShareLabel)
         Button("Show Received Files") {

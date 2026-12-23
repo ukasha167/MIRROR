@@ -8,7 +8,8 @@ REAL=${REAL_ADB:-/opt/homebrew/bin/adb}
 print -r -- "$(date +%s) $*" >> "${ADB_LOG:-/tmp/mirror-adb.log}"
 case "$BREAK:$1" in
   isolated:connect) print "failed to connect to $2"; exit 0 ;;
-  isolated:devices) "$REAL" "$@" | grep -v ':5555'; exit 0 ;;
+  isolated:mdns) print "List of discovered mdns services"; exit 0 ;;
+  isolated:devices) "$REAL" "$@" | grep -vE '^(adb-|[0-9.]+:[0-9]+[[:space:]])'; exit 0 ;;
   nousb:devices) "$REAL" "$@" | grep -v ' usb:'; exit 0 ;;
 esac
 exec "$REAL" "$@"

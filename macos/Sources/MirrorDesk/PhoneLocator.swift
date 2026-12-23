@@ -27,7 +27,7 @@ public enum PhoneLocatorError: Error, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .noPhone:
-            return "No phone found. Plug it in over USB once so the Mac can switch it to Wi-Fi."
+            return "No phone found. Plug it in over USB, or turn on Wireless debugging on the phone."
         case .unauthorized(let serial):
             return "Phone \(serial) has not allowed this Mac. Unlock it and accept the USB debugging prompt."
         }
@@ -36,9 +36,13 @@ public enum PhoneLocatorError: Error, Equatable, CustomStringConvertible {
 
 /// Finds the phone over USB or a saved Wi-Fi address.
 ///
-/// While the cable is in, it reads the phone's Wi-Fi address and runs `adb tcpip`, so the
-/// cable can come out later and `adb connect` still works (until the phone reboots).
+/// It runs every few seconds, so it only reads from the phone. It never runs `adb tcpip`:
+/// that restarts adb on the phone, which cuts USB and ends every mirror and clipboard
+/// session. Without the cable, the phone is found through Wireless debugging, which the
+/// companion app turns on (see `CompanionSetup`).
 public struct PhoneLocator: Sendable {
+    /// The port a phone listens on after someone runs `adb tcpip 5555` by hand. Mirror never
+    /// does, but such a phone still works, including on its own hotspot.
     public static let tcpipPort = 5555
 
     let adb: AdbClient
@@ -73,7 +77,7 @@ public struct PhoneLocator: Sendable {
 
         if let usb = devices.first(where: { $0.transport == .usb }) {
             guard usb.isReady else { throw PhoneLocatorError.unauthorized(serial: usb.serial) }
-            await prepareWifi(usb: usb, alreadyOnWifi: devices.contains { $0.transport == .wifi && $0.isReady })
+            if let address = try? await adb.wifiAddress(serial: usb.serial) { store.saveAddress(address) }
             // Prefer the cable while it is plugged in: more bandwidth, lower latency.
             return endpoint(usb)
         }
@@ -85,8 +89,8 @@ public struct PhoneLocator: Sendable {
         let saved = store.loadAddress()
         if let address = saved, let phone = await connectTcpip(address) { return phone }
 
-        // The saved address failed: the phone rebooted (adb tcpip is off) or got a new
-        // address. Ask adb's mDNS browser for a phone advertising adb on the LAN.
+        // The usual case: Wireless debugging picks a new port each time it turns on. Ask adb's
+        // mDNS browser for a phone advertising adb on the LAN.
         for service in (try? await adb.mdnsServices()) ?? [] {
             guard (try? await adb.connect(host: service.host, port: service.port)) == true else { continue }
             store.saveAddress(service.host)
@@ -110,26 +114,6 @@ public struct PhoneLocator: Sendable {
         let serial = "\(address):\(Self.tcpipPort)"
         let model = (try? await adb.devices())?.first { $0.serial == serial }?.model
         return PhoneEndpoint(serial: serial, transport: .wifi, model: model ?? "Phone")
-    }
-
-    /// Saves the phone's Wi-Fi address and switches adbd to TCP. Failures are not fatal:
-    /// the USB connection still works without them.
-    private func prepareWifi(usb: AdbDevice, alreadyOnWifi: Bool) async {
-        guard let address = try? await adb.wifiAddress(serial: usb.serial) else { return }
-        store.saveAddress(address)
-        if alreadyOnWifi { return }
-        // Once per phone boot (the first USB locate before `adb tcpip`): grant the companion
-        // app its permissions and approve this network, so Wi-Fi works after the next
-        // reboot too. Done before `tcpip` because adbd restarts and drops USB for a second.
-        _ = await CompanionSetup(adb: adb).run(serial: usb.serial)
-        do {
-            try await adb.enableTcpip(serial: usb.serial, port: Self.tcpipPort)
-            // adbd restarts on the phone; the USB transport drops for about a second.
-            try await Task.sleep(nanoseconds: 1_500_000_000)
-            _ = try await adb.connect(host: address, port: Self.tcpipPort)
-        } catch {
-            // Leave the phone on USB only.
-        }
     }
 
     private func endpoint(_ device: AdbDevice) -> PhoneEndpoint {

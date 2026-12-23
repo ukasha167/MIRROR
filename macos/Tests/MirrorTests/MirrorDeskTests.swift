@@ -94,29 +94,17 @@ struct AdbParsingTests {
 struct PhoneLocatorTests {
     let usbRow = "List of devices attached\nSER1 device usb:1 model:Pixel_7_Pro\n"
 
-    @Test("USB phone: saves its Wi-Fi address, switches to tcpip, returns the USB serial")
-    func usbSwitchesToWifi() async throws {
+    @Test("USB phone: saves its Wi-Fi address and returns the USB serial")
+    func usbSavesAddress() async throws {
         let runner = ScriptedRunner([
             "devices -l": CommandResult(exitCode: 0, stdout: usbRow),
             "-s SER1 shell ip -f inet addr show": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24 brd x\n"),
-            "-s SER1 tcpip 5555": CommandResult(exitCode: 0, stdout: "restarting in TCP mode port: 5555\n"),
-            "connect 10.0.0.7:5555": CommandResult(exitCode: 0, stdout: "connected to 10.0.0.7:5555\n"),
         ])
         let store = MemoryPhoneStore()
         let phone = try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: store).locate()
         #expect(phone == PhoneEndpoint(serial: "SER1", transport: .usb, model: "Pixel 7 Pro"))
         #expect(store.address == "10.0.0.7")
-        #expect(runner.calls.contains(["-s", "SER1", "tcpip", "5555"]))
-    }
-
-    @Test("USB phone already on Wi-Fi: no second tcpip restart")
-    func usbAlreadyOnWifi() async throws {
-        let runner = ScriptedRunner([
-            "devices -l": CommandResult(exitCode: 0, stdout: usbRow + "10.0.0.7:5555 device model:Pixel_7_Pro\n"),
-            "-s SER1 shell ip -f inet addr show": CommandResult(exitCode: 0, stdout: "    inet 10.0.0.7/24\n"),
-        ])
-        _ = try await PhoneLocator(adb: AdbClient(adbPath: "adb", runner: runner), store: MemoryPhoneStore()).locate()
-        #expect(!runner.calls.contains { $0.contains("tcpip") })
+        #expect(runner.calls.count == 2)
     }
 
     @Test("No cable: reconnects to the saved address")
