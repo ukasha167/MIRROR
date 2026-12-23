@@ -77,10 +77,8 @@ struct DeskMenu: View {
 
         Divider()
 
-        Button("Quit Mirror") {
-            desk.shutdown()
-            NSApplication.shared.terminate(nil)
-        }
-        .keyboardShortcut("q")
+        // DeskController cleans up on every kind of quit.
+        Button("Quit Mirror") { NSApplication.shared.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }

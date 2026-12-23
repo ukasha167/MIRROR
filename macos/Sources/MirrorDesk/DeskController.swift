@@ -37,6 +37,9 @@ public final class DeskController: ObservableObject {
     private let target = TransferTarget()
     private let files: FileDropQueue
     private var transferClear: Task<Void, Never>?
+    private var quitWatcher: QuitWatcher?
+    /// False until the first phone is found and old server files are deleted from it.
+    private var clearedPhone = false
 
     /// Push cap over Wi-Fi while a mirror window is open: half of the 6 MB/s that adb over
     /// Wi-Fi measured on the test network, leaving room for the 1 MB/s video.
@@ -55,6 +58,7 @@ public final class DeskController: ObservableObject {
         files.onRetry = { [weak self] in Task { await self?.refresh() } }
         quickShareReceiver.onChange = { [weak self] in self?.quickShare = $0 }
         quickShareReceiver.start()
+        quitWatcher = QuitWatcher { [weak self] in self?.shutdown() }
         refreshTask = Task { [weak self] in
             await self?.setUpTools()
             while !Task.isCancelled {
@@ -86,7 +90,10 @@ public final class DeskController: ObservableObject {
     private func setUpTools() async {
         do {
             let adbPath = try ToolLocator.find("adb")
-            adb = AdbClient(adbPath: adbPath)
+            let client = AdbClient(adbPath: adbPath)
+            // Before `adb` is set, so no session of this run has a forward yet.
+            await client.removeOwnForwards()
+            adb = client
             // The scrcpy client is only asked for its version, which picks our server build.
             let scrcpy = try ToolLocator.find("scrcpy")
             let out = try await ProcessCommandRunner().run(scrcpy, ["--version"])
@@ -107,6 +114,10 @@ public final class DeskController: ObservableObject {
         guard let adb else { return }
         do {
             let found = try await PhoneLocator(adb: adb).locate()
+            if !clearedPhone {
+                await adb.removeOwnServerFiles(serial: found.serial)
+                clearedPhone = true
+            }
             let switchedToUsb = phone?.serial != found.serial && found.transport == .usb && phone?.transport == .wifi
             phone = found
             updateTarget()
@@ -297,6 +308,7 @@ public final class DeskController: ObservableObject {
         windows.values.forEach { $0.close() }
         files.cancelAll()
         stopClipboard()
+        adb?.removeOwnForwardsNow()
     }
 }
 

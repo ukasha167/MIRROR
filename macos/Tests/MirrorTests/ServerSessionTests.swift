@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import MirrorDesk
@@ -106,5 +107,57 @@ struct ServerSessionTests {
         phone.hangUp()
         #expect(await eventually { states.failed })
         client.stop()
+    }
+}
+
+/// Cleanup at launch and at quit (B9).
+@Suite(.timeLimit(.minutes(1)))
+struct LeftoverTests {
+    private func phoneWithForwards() throws -> FakePhone {
+        let phone = try FakePhone()
+        try phone.addForward(serial: "SER1", port: 1, target: "localabstract:scrcpy_4d52a01f")
+        try phone.addForward(serial: "SER2", port: 2, target: "localabstract:scrcpy_4d520000")
+        // A scrcpy window the user started, and a debugger's forward.
+        try phone.addForward(serial: "SER1", port: 3, target: "localabstract:scrcpy_1d52a01f")
+        try phone.addForward(serial: "SER1", port: 4, target: "tcp:5000")
+        return phone
+    }
+
+    private let others = ["SER1 tcp:3 localabstract:scrcpy_1d52a01f", "SER1 tcp:4 tcp:5000"]
+
+    @Test("Launch removes Mirror's old forwards on every phone and nobody else's")
+    func launch() async throws {
+        let phone = try phoneWithForwards()
+        defer { phone.shutDown() }
+        await phone.adb.removeOwnForwards()
+        #expect(phone.forwards.sorted() == others)
+    }
+
+    @MainActor
+    @Test("A quit event removes them before the process ends, once")
+    func quit() throws {
+        let phone = try phoneWithForwards()
+        defer { phone.shutDown() }
+        let center = NotificationCenter()
+        var runs = 0
+        let watcher = QuitWatcher(center: center) {
+            runs += 1
+            phone.adb.removeOwnForwardsNow()
+        }
+        center.post(name: NSApplication.willTerminateNotification, object: nil)
+        #expect(phone.forwards.sorted() == others)
+        center.post(name: NSApplication.willTerminateNotification, object: nil)
+        #expect(runs == 1)
+        withExtendedLifetime(watcher) {}
+    }
+
+    @Test("Session names carry Mirror's mark and fit the server's 31-bit limit")
+    func names() {
+        let session = ServerSession(random: 0xA01F)
+        #expect(session.socketName == "localabstract:scrcpy_4d52a01f")
+        #expect(session.remoteFile == "/data/local/tmp/mirror-server-4d52a01f.jar")
+        #expect(ServerSession(random: .max).scid <= 0x7FFF_FFFF)
+        #expect(ServerSession.ownForward("SER1 tcp:99999 localabstract:scrcpy_4d52a01f") == nil)
+        #expect(ServerSession.ownForward("") == nil)
     }
 }
