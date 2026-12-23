@@ -1,6 +1,12 @@
 # Agent workflow and engineering guide
 
-This repository builds the Android and macOS continuity suite described in `plan.md`. Every coordinator and subagent working in this repository must follow the model routing rules, file ownership rules, and engineering standards below.
+This repository builds the Android and macOS continuity suite described in `PLAN.md`. Every coordinator and subagent working in this repository must follow the model routing rules, file ownership rules, and engineering standards below.
+
+## Handoff rule
+
+`PLAN.md`, `HANDOFF.md` and `.handoffs/` are local files that git ignores. Never commit them. If they are missing, ask the owner.
+
+Read `HANDOFF.md` first, then the milestone it names in `PLAN.md`. Every session keeps `HANDOFF.md` updated: after each finished task, commit or spike answer, before any command over 2 minutes, and at the end. The full rule is at the top of that file. Where this guide and `PLAN.md` disagree, `PLAN.md` wins until M0 rewrites this guide.
 
 ## Model routing and quota management
 
@@ -19,7 +25,8 @@ Always pick the lowest-cost model tier that fits the task without sacrificing qu
 mirror/
 ├── AGENTS.md                       # Coordinator governance and routing rules
 ├── CLAUDE.md                       # Pointer to AGENTS.md for Claude harnesses
-├── plan.md                         # Architecture specification
+├── PLAN.md                         # Audit, architecture, milestones and quality gates (local, not in git)
+├── HANDOFF.md                      # Current state; every session keeps it updated (local, not in git)
 ├── Cargo.toml                      # Root Rust workspace (owned by scaffold-rust)
 ├── Makefile                        # Unified build and check entrypoints (owned by scaffold-rust)
 ├── scripts/                        # Developer and agent check scripts (owned by scaffold-rust)
