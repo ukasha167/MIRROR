@@ -80,7 +80,7 @@ public final class MirrorMetalNSView: NSView {
 
     private func droppedFiles(_ sender: any NSDraggingInfo) -> [URL] {
         let objects = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-        return (objects as? [URL] ?? []).filter { !$0.hasDirectoryPath }
+        return objects as? [URL] ?? []
     }
 
     public override func layout() {

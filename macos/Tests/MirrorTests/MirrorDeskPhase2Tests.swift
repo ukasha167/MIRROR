@@ -100,12 +100,10 @@ struct AdbSyncPushTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let stream = ScriptedStream(replies: Data("OKAYOKAY".utf8) + Data("OKAY".utf8) + Data([0, 0, 0, 0]))
         var reports: [Int64] = []
-        let remote = try AdbSyncPush(serial: "SER1", connect: { stream }).push(file) { sent, total in
-            #expect(total == 150_000)
-            reports.append(sent)
+        try AdbSyncPush(serial: "SER1", connect: { stream }).push(file, range: 0..<150_000, to: "/sdcard/a") {
+            reports.append($0)
             return true
         }
-        #expect(remote == "/sdcard/Download/\(file.lastPathComponent)")
         #expect(reports == [65_536, 131_072, 150_000])
         #expect(stream.written.starts(with: AdbSyncWire.hostRequest("host:transport:SER1")))
     }
@@ -117,7 +115,7 @@ struct AdbSyncPushTests {
         let msg = "no space"
         let stream = ScriptedStream(replies: Data("OKAYOKAYFAIL".utf8) + Data([UInt8(msg.count), 0, 0, 0]) + Data(msg.utf8))
         #expect(throws: AdbSyncError.syncFailed(message: msg)) {
-            try AdbSyncPush(serial: "S", connect: { stream }).push(file) { _, _ in true }
+            try AdbSyncPush(serial: "S", connect: { stream }).push(file, range: 0..<10, to: "/sdcard/a") { _ in true }
         }
     }
 
@@ -127,7 +125,7 @@ struct AdbSyncPushTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let stream = ScriptedStream(replies: Data("FAIL0010device not found".utf8))
         #expect(throws: AdbSyncError.hostRefused(service: "host:transport:S", message: "device not found")) {
-            try AdbSyncPush(serial: "S", connect: { stream }).push(file) { _, _ in true }
+            try AdbSyncPush(serial: "S", connect: { stream }).push(file, range: 0..<10, to: "/sdcard/a") { _ in true }
         }
     }
 
@@ -137,7 +135,7 @@ struct AdbSyncPushTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let stream = ScriptedStream(replies: Data("OKAYOKAY".utf8))
         #expect(throws: CancellationError.self) {
-            try AdbSyncPush(serial: "S", connect: { stream }).push(file) { _, _ in false }
+            try AdbSyncPush(serial: "S", connect: { stream }).push(file, range: 0..<200_000, to: "/sdcard/a") { _ in false }
         }
     }
 }

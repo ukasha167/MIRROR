@@ -182,7 +182,10 @@ public final class DeskController: ObservableObject {
     /// Files dropped on any mirror window. They go to the phone's Download folder in order.
     public func send(_ urls: [URL]) {
         updateTarget()
-        files.enqueue(urls)
+        let (folders, sendable) = Self.splitFolders(urls)
+        files.enqueue(sendable)
+        // After the drop finishes: an alert inside it would hold up the app the drag came from.
+        if !folders.isEmpty { Task { Self.explainFolders(folders) } }
     }
 
     public func stopSending() { files.cancelAll() }
@@ -236,7 +239,10 @@ public final class DeskController: ObservableObject {
             let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
             let via = phone?.transport == .usb ? "USB" : "Wi-Fi"
             return "Sending \(Self.short(s.fileName))\(more): \(Self.bytes(s.sent)) of \(Self.bytes(s.total)) over \(via)"
-        case .finished(let name, _): return "\(Self.short(name)) is in Download on the phone"
+        case .finished(let name, let remotePath):
+            let saved = (remotePath as NSString).lastPathComponent
+            let renamed = saved == name ? "" : " as \(Self.short(saved))"
+            return "\(Self.short(name)) is in Download on the phone\(renamed)"
         case .failed(let name, let message): return "\(Self.short(name)) not sent: \(message)"
         case .stopped(let name): return "Stopped sending \(Self.short(name))"
         }

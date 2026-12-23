@@ -38,18 +38,9 @@ public struct AdbSyncPush {
     /// Phone folder that scrcpy also drops files into.
     public static let downloadDir = "/sdcard/Download"
 
-    /// Sends `file` to `remoteDir`. `progress` runs after each chunk; return false to cancel.
-    /// Returns the remote path.
-    @discardableResult
-    public func push(_ file: URL, to remoteDir: String = downloadDir, progress: Progress) throws -> String {
-        let remote = "\(remoteDir)/\(file.lastPathComponent)"
-        let size = try Self.fileSize(file)
-        try push(file, range: 0..<size, to: remote) { progress($0, size) }
-        return remote
-    }
-
-    /// Sends bytes `range` of `file` as the whole of `remotePath`. `progress` gets bytes sent
-    /// so far in this range; return false to cancel.
+    /// Sends bytes `range` of `file` as the whole of `remotePath`, replacing any file there, so
+    /// callers pass a name of their own (see `AdbResumablePush`). `progress` gets bytes sent so
+    /// far in this range after each chunk; return false to cancel.
     public func push(_ file: URL, range: Range<Int64>, to remotePath: String, progress: (Int64) -> Bool) throws {
         guard let handle = try? FileHandle(forReadingFrom: file) else {
             throw AdbSyncError.localFile(file.path)

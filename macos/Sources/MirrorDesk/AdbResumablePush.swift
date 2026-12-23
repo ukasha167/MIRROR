@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Sends a large file in segments so a push that stops (cable plugged in or pulled, Wi-Fi
@@ -12,7 +13,8 @@ import Foundation
 ///
 /// The partial file's size says how much is done. Positional writes make a late write from a
 /// dead transport harmless: it writes the same bytes at the same place. When the partial file
-/// is complete it is renamed to the real name.
+/// is complete it is renamed to the real name, or to "name (1).ext" when the phone already has
+/// a file with that name.
 public struct AdbResumablePush {
     /// 32 MiB: at most about 10 s of Wi-Fi to repeat after a switch, and one shell command
     /// (about 0.1 s) per second of USB transfer.
@@ -23,28 +25,32 @@ public struct AdbResumablePush {
     public init(sync: AdbSyncPush) { self.sync = sync }
 
     /// Hidden name for the unfinished copy. Size and modification time are in the name so a
-    /// different file with the same name never resumes from this one's bytes.
+    /// different file with the same name never resumes from this one's bytes. The file's own
+    /// name goes in as a hash, since a long one plus the suffixes passes Android's 255 bytes.
     public static func partialPath(for file: URL, remoteDir: String = AdbSyncPush.downloadDir) -> String {
         let attrs = try? FileManager.default.attributesOfItem(atPath: file.path)
         let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
         let mtime = Int(((attrs?[.modificationDate] as? Date) ?? .distantPast).timeIntervalSince1970)
-        return "\(remoteDir)/.\(file.lastPathComponent).\(size)-\(mtime).mirror-part"
+        let hash = SHA256.hash(data: Data(file.lastPathComponent.utf8)).prefix(8)
+            .map { String(format: "%02x", $0) }.joined()
+        return "\(remoteDir)/.\(hash).\(size)-\(mtime).mirror-part"
     }
 
-    /// Sends `file` into `remoteDir` and returns the remote path. `progress` gets bytes done
+    /// Sends `file` into `remoteDir` and returns the remote path, whose name can differ from the
+    /// Mac's (see `PhoneFileName`). `progress` gets bytes done
     /// in the whole file, starting at the resumed offset; return false to stop (the partial file
     /// stays, so the next push resumes from it).
     @discardableResult
     public func push(_ file: URL, to remoteDir: String = AdbSyncPush.downloadDir,
                      progress: AdbSyncPush.Progress) throws -> String {
         let total = try AdbSyncPush.fileSize(file)
-        let remote = "\(remoteDir)/\(file.lastPathComponent)"
+        let partial = Self.partialPath(for: file, remoteDir: remoteDir)
         // One segment or less: a plain push is as cheap to repeat as a segment.
         guard total > Self.segment else {
-            try sync.push(file, range: 0..<total, to: remote) { progress($0, total) }
-            return remote
+            let whole = "\(partial).\(String(UInt32.random(in: 0...UInt32.max), radix: 16))"
+            try sync.push(file, range: 0..<total, to: whole) { progress($0, total) }
+            return try finish(whole, partial: partial, file: file, remoteDir: remoteDir)
         }
-        let partial = Self.partialPath(for: file, remoteDir: remoteDir)
         var done = try doneBytes(partial, total: total)
         guard progress(done, total) else { throw CancellationError() }
         let nonce = String(UInt32.random(in: 0...UInt32.max), radix: 16)
@@ -58,10 +64,18 @@ public struct AdbResumablePush {
                     + "conv=notrunc status=none && rm -f \(Self.quote(piece))", context: "splice segment")
             done = end
         }
-        // Also clears segments a dead transport left behind.
-        try run("mv -f \(Self.quote(partial)) \(Self.quote(remote)) && rm -f \(Self.quote(partial)).*",
-                context: "rename finished file")
-        return remote
+        return try finish(partial, partial: partial, file: file, remoteDir: remoteDir)
+    }
+
+    /// Gives the complete copy its real name, and clears pieces a dead transport left behind.
+    private func finish(_ copy: String, partial: String, file: URL, remoteDir: String) throws -> String {
+        let name = PhoneFileName.clean(file.lastPathComponent)
+        let out = try sync.shell(PhoneFileName.moveCommand(from: copy, to: name, in: remoteDir)
+                                 + "; rm -f \(Self.quote(partial)).*")
+        guard let saved = PhoneFileName.savedPath(in: out) else {
+            throw AdbSyncError.syncFailed(message: "rename finished file: \(out.trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+        return saved
     }
 
     /// Deletes the unfinished copy of `file` after the user stops the transfer.

@@ -163,7 +163,7 @@ struct ResumablePushTests {
         let streams = [ShellScriptStream("OKAYOKAY\(AdbResumablePush.segment + 5)\n"),
                        ShellScriptStream(sync), ShellScriptStream("OKAYOKAYrc=0\n"),
                        ShellScriptStream(sync), ShellScriptStream("OKAYOKAYrc=0\n"),
-                       ShellScriptStream("OKAYOKAYrc=0\n")]
+                       ShellScriptStream("OKAYOKAYsaved=/sdcard/Download/a (1).bin\n")]
         var next = 0
         let push = AdbResumablePush(sync: AdbSyncPush(serial: "S", connect: {
             defer { next += 1 }
@@ -177,10 +177,10 @@ struct ResumablePushTests {
         }
         #expect(first == AdbResumablePush.segment)
         #expect(next == 6)
-        #expect(remote == "/sdcard/Download/\(file.lastPathComponent)")
+        #expect(remote == "/sdcard/Download/a (1).bin")
         #expect(streams[2].requests.contains("seek=32 "))
         #expect(streams[4].requests.contains("seek=64 "))
-        #expect(streams[5].requests.contains("mv -f"))
+        #expect(streams[5].requests.contains("mv -n"))
     }
 
     @Test("Phone paths are single-quoted, quotes inside included")
