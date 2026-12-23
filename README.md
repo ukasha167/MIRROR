@@ -52,4 +52,4 @@ make companion                              # the Android companion app
 
 ## History
 
-The first plan, written on 11 Nov 2026, reimplemented everything in Rust: its own protocol, Noise encryption, file mounts and a webcam bridge. Testing on a real phone on 18 Nov showed that scrcpy and NearDrop already solved most of it, so the plan was dropped. The Rust crates in `crates/` still build and pass their tests, but no app links them. `ROADMAP.md` has the test results that changed the plan, and the work still to do: notifications, 2FA codes, and the phone camera as a Mac webcam.
+The first plan, written on 11 Nov 2026, reimplemented everything in Rust: its own protocol, Noise encryption, file mounts and a webcam bridge. Testing on a real phone on 18 Nov showed that scrcpy and NearDrop already solved most of it, so the plan was dropped. The Rust crates in `crates/` still build and pass their tests, but no app links them. `docs/archive/roadmap-2026-11-19.md` has the test results that changed the plan. It also lists the work planned then: notifications, 2FA codes, and the phone camera as a Mac webcam.

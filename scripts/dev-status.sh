@@ -58,7 +58,7 @@ for v in "${VENDORS_EXPECTED[@]}"; do
 done
 
 # Root files status
-ROOT_FILES=("Cargo.toml" "Makefile" ".gitignore" "README.md" "AGENTS.md" "plan.md")
+ROOT_FILES=("Cargo.toml" "Makefile" ".gitignore" "README.md" "AGENTS.md")
 ROOT_PRESENT=()
 for f in "${ROOT_FILES[@]}"; do
     if [[ -f "$f" ]]; then
