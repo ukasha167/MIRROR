@@ -21,7 +21,11 @@ extension MirrorWindowController {
         }
     }
 
-    private func leaveToolbar() { window.makeFirstResponder(surface) }
+    /// The keyboard goes to what covers the picture, or else to the picture and so to the phone.
+    private func leaveToolbar() {
+        let isCovered = switcher?.model.state == .open
+        window.makeFirstResponder(isCovered ? switcher : surface)
+    }
 
     /// "Weak signal" stood in the title bar. The toolbar stays out while there is something to tell.
     /// In full screen it would cover the picture.

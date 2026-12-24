@@ -69,6 +69,29 @@ struct DeskSwitcherTests {
         #expect(session.sent.last == ScrcpyControlEncoder.startApp(packageName: "com.example.bank"))
     }
 
+    @Test("Escape in the toolbar gives the keyboard to an open switcher, not to the phone behind it")
+    func toolbar() throws {
+        let session = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)
+        let window = window(session)
+        func press(_ characters: String, _ code: UInt16) throws {
+            window.window.firstResponder?.keyDown(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+        }
+        _ = window.deskHandles(.recents)
+        try answer(window, session, ["Mail", "Maps"])
+        window.perform(.toolbar)
+        #expect(window.chrome.toolbar.hasFocus)
+        try press("", 53)
+        #expect(window.window.firstResponder === window.switcher && window.switcher?.model.state == .open)
+        let sent = session.sent.count
+        try press("x", 7)
+        #expect(session.sent.count == sent)
+        // The next Escape closes the switcher, and the phone has the keyboard again.
+        try press("", 53)
+        #expect(window.window.firstResponder === window.surface)
+    }
+
     @Test("Home, a new display and a lost phone close the switcher")
     func closes() throws {
         let session = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)
