@@ -107,6 +107,20 @@ cpu() {
   report $1 $(( ($(seconds) - cpu0) * 100 / (EPOCHREALTIME - t0) )) $3 %
 }
 
+# Waits until the window has loaded its icons and lists: two seconds in a row under 1.5%, or 15 s.
+settle() {
+  local quiet=0 before now
+  before=$(seconds)
+  for _ in {1..15}; do
+    sleep 1
+    now=$(seconds)
+    if (( now - before < 0.015 )); then (( quiet += 1 )); else quiet=0; fi
+    before=$now
+    (( quiet >= 2 )) && break
+  done
+  return 0
+}
+
 memory() {
   local mb=$(footprint -p $PID -f bytes | awk '/phys_footprint:/ { print $2 / 1048576; exit }')
   report $1 $mb $2 MB
@@ -136,6 +150,7 @@ window() {
   $ADB -s $SERIAL shell am start --display $id -a android.settings.SETTINGS >/dev/null 2>&1
   sleep 4
   TASK=$(activities | tasks $id | head -n 1)
+  settle
   cpu "$name, still picture" 12 0.5
   # The loop runs on the phone, so starting adb does not slow the scrolling down.
   # It looks before each swipe and stops when another app, such as a call, comes to the front
