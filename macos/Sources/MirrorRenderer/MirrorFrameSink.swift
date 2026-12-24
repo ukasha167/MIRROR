@@ -9,16 +9,26 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private let lock = NSLock()
     /// Kept so that the decoder does not reuse the surface while it is on screen.
     private var newest: CVPixelBuffer?
+    private var visible = true
     private var closed = false
 
     init(layer: CALayer) { self.layer = layer }
 
-    /// Shows `pixelBuffer` at once, from the calling thread.
+    /// Shows `pixelBuffer` at once, from the calling thread. While the window is covered it only
+    /// replaces the picture that `setVisible(true)` will show.
     public func submit(pixelBuffer: CVPixelBuffer) {
         lock.withLock {
             guard !closed else { return }
             newest = pixelBuffer
-            present(pixelBuffer)
+            if visible { present(pixelBuffer) }
+        }
+    }
+
+    public func setVisible(_ now: Bool) {
+        lock.withLock {
+            guard now != visible else { return }
+            visible = now
+            if now, let newest { present(newest) }
         }
     }
 

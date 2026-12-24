@@ -34,6 +34,38 @@ struct MirrorFrameSinkTests {
         return (contents as AnyObject) === surface
     }
 
+    @Test("A covered window keeps its picture, and shows the newest one when it is visible again")
+    func covered() throws {
+        let view = MirrorSurfaceView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+        let pictures = try (0..<4).map { _ in try picture() }
+        view.frames.submit(pixelBuffer: pictures[0])
+        #expect(shows(view.layer, pictures[0]))
+        view.frames.setVisible(false)
+        view.frames.submit(pixelBuffer: pictures[1])
+        view.frames.submit(pixelBuffer: pictures[2])
+        #expect(shows(view.layer, pictures[0]))
+        view.frames.setVisible(true)
+        #expect(shows(view.layer, pictures[2]))
+        view.frames.close()
+        view.frames.submit(pixelBuffer: pictures[3])
+        #expect(shows(view.layer, pictures[2]))
+    }
+
+    @Test("The window's occlusion notice reaches the frames")
+    func notice() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let view = MirrorSurfaceView(frame: .zero)
+        window.contentView = view
+        let (first, second) = (try picture(), try picture())
+        view.frames.submit(pixelBuffer: first)
+        #expect(shows(view.layer, first))
+        // This window was never on screen, so its state says covered.
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        view.frames.submit(pixelBuffer: second)
+        #expect(shows(view.layer, first))
+    }
+
     @Test("Layout and redraw leave the picture and its placement alone")
     func resize() throws {
         let view = MirrorSurfaceView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))

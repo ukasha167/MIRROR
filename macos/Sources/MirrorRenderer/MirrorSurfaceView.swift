@@ -46,6 +46,23 @@ public final class MirrorSurfaceView: NSView {
         registerForDraggedTypes([.fileURL])
     }
 
+    // MARK: - Covered and minimised windows
+
+    public override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        let name = NSWindow.didChangeOcclusionStateNotification
+        if let window { NotificationCenter.default.removeObserver(self, name: name, object: window) }
+        guard let newWindow else { return }
+        // A window that is not on screen yet reports itself as covered, so the state counts only
+        // once it changes. Until then pictures are shown.
+        NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged), name: name, object: newWindow)
+    }
+
+    @objc private func occlusionChanged(_ notification: Notification) {
+        guard let window else { return }
+        frames.setVisible(window.occlusionState.contains(.visible))
+    }
+
     // MARK: - File drop
 
     public override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
