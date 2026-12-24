@@ -33,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - run: protocol/test.sh
-      - run: ./gradlew :companion:assembleDebug :companion:testDebugUnitTest
+      - run: ./gradlew :companion:assembleRelease :companion:testDebugUnitTest
         working-directory: android
 
   helper:

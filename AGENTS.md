@@ -41,7 +41,7 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 | Command | What it proves | Phone |
 | --- | --- | --- |
 | `scripts/build-tls.sh`, then `cd macos && swift test` | Mac code. The first command is needed once, and after each change in `macos/MirrorTLS`. | No |
-| `cd android && ./gradlew --offline :companion:assembleDebug :companion:testDebugUnitTest` | Android app | No |
+| `cd android && ./gradlew --offline :companion:assembleRelease :companion:testDebugUnitTest` | Android app | No |
 | `make check` | Scripts parse, the Mac package builds | No |
 | `scripts/perf.sh` | CPU and memory of the release app against the gates below. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
 | `make phone-check` | Clipboard, video and parallel sessions on a real phone | Yes. It replaces the phone's clipboard. |

@@ -34,10 +34,11 @@ helper:
 phone-check: scrcpy-server
 	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk stream-check desk com.google.android.calculator && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk session-check
 
-# The phone app that turns Wireless debugging on after a reboot. Needs the phone on USB.
+# The phone app that turns Wireless debugging on after a reboot, with Mirror Home. Needs the phone on USB.
+# The release build: Android runs a debug build uncompiled, and Mirror Home then stutters.
 companion:
-	@cd android && ./gradlew -q :companion:assembleDebug
-	@cd macos && swift run -q mirror-desk companion ../android/companion/build/outputs/apk/debug/companion-debug.apk
+	@cd android && ./gradlew -q :companion:assembleRelease
+	@cd macos && swift run -q mirror-desk companion ../android/companion/build/outputs/apk/release/companion-release.apk
 
 clean:
 	@echo "Cleaning build artifacts..."

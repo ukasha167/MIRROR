@@ -51,6 +51,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // Lint for a release needs files that a build without a network does not have.
+    lint { checkReleaseBuilds = false }
+
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
