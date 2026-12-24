@@ -19,9 +19,10 @@ struct MirrorWindowStatusTests {
         private(set) var sent: [Data] = []
 
         init(followsPhone: Bool) { self.followsPhone = followsPhone }
-        var startTime = Duration.zero
+        /// Runs at the beginning of `start`.
+        var beforeStart: (@Sendable () async -> Void)?
         func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {
-            try? await Task.sleep(for: startTime)
+            await beforeStart?()
             lock.withLock { started.append(app) }
         }
         func stop() { stops += 1 }
@@ -114,11 +115,16 @@ struct MirrorWindowStatusTests {
     func closesAtStart() async {
         let (early, late) = (FakeSession(followsPhone: true), FakeSession(followsPhone: true))
         window(early).windowWillClose(Notification(name: NSWindow.willCloseNotification))
-        late.startTime = .milliseconds(50)
+        let (isStarting, isClosed) = (LinkBox(false), LinkBox(false))
+        late.beforeStart = {
+            isStarting.value = true
+            _ = await linkEventually { isClosed.value }
+        }
         let window = window(late)
-        try? await Task.sleep(for: .milliseconds(10))
+        #expect(await linkEventually { isStarting.value })
         window.windowWillClose(Notification(name: NSWindow.willCloseNotification))
         #expect(late.stops == 1 && late.starts.isEmpty)
+        isClosed.value = true
         #expect(await linkEventually { await late.starts.count == 1 && late.stops == 2 })
         #expect(early.starts.isEmpty)
     }
