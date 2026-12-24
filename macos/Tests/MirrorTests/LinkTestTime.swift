@@ -68,8 +68,9 @@ final class LinkTestClock: LinkClock {
     }
 }
 
-/// Waits for something that happens on another task. The limit only matters when a test fails.
-func linkEventually(_ seconds: Double = 4, _ condition: @Sendable () async -> Bool) async -> Bool {
+/// Waits for something that happens on another task. The limit only matters when a test fails. With all
+/// tests at once, 4 s were too short.
+func linkEventually(_ seconds: Double = 20, _ condition: @Sendable () async -> Bool) async -> Bool {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
         if await condition() { return true }

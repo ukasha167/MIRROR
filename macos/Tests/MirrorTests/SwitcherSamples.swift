@@ -99,7 +99,7 @@ final class SwitcherFakePhone {
 /// `linkEventually` for a condition on the main actor.
 @MainActor
 func mainEventually(_ condition: () -> Bool) async -> Bool {
-    let end = Date().addingTimeInterval(4)
+    let end = Date().addingTimeInterval(20)
     while Date() < end, !condition() { try? await Task.sleep(for: .milliseconds(2)) }
     return condition()
 }

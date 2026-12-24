@@ -142,7 +142,8 @@ struct LeftoverTests {
         var runs = 0
         let watcher = QuitWatcher(center: center) {
             runs += 1
-            phone.adb.removeOwnForwardsNow()
+            // The app gives up after 2 s, which all tests at once can use up.
+            phone.adb.removeOwnForwardsNow(seconds: 20)
         }
         center.post(name: NSApplication.willTerminateNotification, object: nil)
         #expect(phone.forwards.sorted() == others)
