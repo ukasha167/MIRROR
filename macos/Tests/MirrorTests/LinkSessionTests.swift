@@ -61,6 +61,23 @@ struct LinkSessionTests {
         #expect(await phone.openConnections == 3)
     }
 
+    @Test("Mirror Home: the phone's answer arrives as an event, and an older helper gets no message")
+    func home() async throws {
+        let answer = HomeResult(outcome: .notInstalled, detail: "none")
+        await phone.change { $0.home = answer }
+        try await session.move(to: phone.addPath())
+        try await session.openHome()
+        for await event in session.events { if event == .home(answer) { break } }
+        #expect(await phone.count(.openHome) == 1)
+
+        await phone.change { $0.minor = 0 }
+        try await session.move(to: phone.addPath(.usb))
+        await #expect(throws: LinkFailure.notSupported(.openHome, phone: "1.0")) { try await session.openHome() }
+        try await session.sendControl(Data([0]))
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 1 })
+        #expect(await phone.count(.openHome) == 1)
+    }
+
     @Test("An empty display sends no picture: the session opens, and the first picture shows when it comes")
     func opensWithoutPicture() async throws {
         await phone.change { $0.sendsKeyFrames = false }

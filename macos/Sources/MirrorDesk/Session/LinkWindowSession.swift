@@ -5,6 +5,11 @@ import MirrorRenderer
 
 /// A window's session over the link. It survives a change of network and up to 70 s without one.
 public final class LinkWindowSession: WindowSession, @unchecked Sendable {
+    private enum Input {
+        case control(Data)
+        case home
+    }
+
     /// One start, from its request to its end.
     private struct Run {
         let number: Int
@@ -12,12 +17,13 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         var opening: Task<LinkSession, any Error>?
         var session: LinkSession?
         /// One task sends them, so they keep their order.
-        var control: AsyncStream<Data>.Continuation?
+        var input: AsyncStream<Input>.Continuation?
         /// A picture was lost before `session` was known.
         var needsKeyFrame = false
     }
 
     public let followsPhone = true
+    public let hasHome = true
     public var onPicture: (@Sendable (CVPixelBuffer) -> Void)?
     public var onEvent: (@Sendable (WindowSessionEvent) -> Void)?
 
@@ -71,19 +77,26 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         } catch let failure as LinkFailure {
             throw LinkWindowError(failure)
         }
-        let (messages, control) = AsyncStream<Data>.makeStream()
+        let (inputs, feed) = AsyncStream<Input>.makeStream()
         let needsKeyFrame: Bool? = lock.withLock {
             guard run?.number == number else { return nil }
             run?.opening = nil
             run?.session = session
-            run?.control = control
+            run?.input = feed
             return run?.needsKeyFrame
         }
         guard let needsKeyFrame else {
             await session.close()
             throw CancellationError()
         }
-        Task { for await message in messages { try? await session.sendControl(message) } }
+        Task { [weak self] in
+            for await input in inputs {
+                switch input {
+                case .control(let message): try? await session.sendControl(message)
+                case .home: await self?.openHome(session, in: number)
+                }
+            }
+        }
         if needsKeyFrame { try? await session.requestKeyFrame() }
         send(.live, in: number)
         Task { [weak self] in
@@ -103,13 +116,27 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         guard let old else { return number }
         old.player.close()
         old.opening?.cancel()
-        old.control?.finish()
+        old.input?.finish()
         if let session = old.session { Task { await session.close() } }
         return number
     }
 
     public func sendControl(_ message: Data) {
-        _ = lock.withLock { run?.control }?.yield(message)
+        _ = lock.withLock { run?.input }?.yield(.control(message))
+    }
+
+    public func openHome() {
+        _ = lock.withLock { run?.input }?.yield(.home)
+    }
+
+    private func openHome(_ session: LinkSession, in number: Int) async {
+        do throws(LinkFailure) {
+            try await session.openHome()
+        } catch .notSupported {
+            send(.noHome("Mirror's helper on the phone is too old for Mirror Home. Connect the cable once to update it."), in: number)
+        } catch {
+            // Without a connection it is dropped, like all input at that time.
+        }
     }
 
     // MARK: - Events
@@ -149,6 +176,13 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case .quality(.lost):
             player?.restSound()
             send(.reconnecting, in: number)
+        case .home(let result):
+            switch result.outcome {
+            case .opened: break
+            case .notInstalled:
+                send(.noHome("Mirror's app on the phone is missing or too old for Mirror Home. Install the current one."), in: number)
+            case .failed: send(.noHome("The phone could not open Mirror Home: \(result.detail)"), in: number)
+            }
         case .soundFailed(let failure):
             player?.restSound()
             send(.note("No phone sound: \(failure.localizedDescription)"), in: number)

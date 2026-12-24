@@ -29,6 +29,7 @@ extension MirrorWindowController {
         status = .connecting(phone.transport)
         displayID = nil
         displayIsNew = false
+        usesHome = soloApp == nil && session.hasHome
         let config = NativeMirrorConfig(mode: currentMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
         let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
@@ -59,6 +60,8 @@ extension MirrorWindowController {
             if status == .live { status = .weak }
         case .reconnecting:
             if status == .live || status == .weak { status = .reconnecting }
+        case .noHome(let reason):
+            homeIsMissing(reason)
         case .note(let text):
             onStatus?(text)
         case .ended(let reason):
@@ -86,7 +89,13 @@ extension MirrorWindowController {
     /// Repeats what the phone missed while it was away.
     private func catchUp() {
         guard case .desk(let width, let height, _) = currentMode else { return }
-        if displayIsNew, let lastApp { session.sendControl(ScrcpyControlEncoder.startApp(packageName: lastApp)) }
+        if displayIsNew {
+            if let lastApp {
+                session.sendControl(ScrcpyControlEncoder.startApp(packageName: lastApp))
+            } else if usesHome {
+                showHome()
+            }
+        }
         displayIsNew = false
         if surface.videoSize != CGSize(width: width, height: height) { deskWindowResized() }
     }

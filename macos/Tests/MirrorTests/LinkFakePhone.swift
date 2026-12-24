@@ -10,6 +10,8 @@ import Network
 actor LinkFakePhone {
     struct Settings: Sendable {
         var major = LinkVersion.major
+        var minor = LinkVersion.minor
+        var home = HomeResult(outcome: .opened, detail: "")
         /// False: the phone takes the connection and says nothing.
         var answersHello = true
         /// Sent right after Welcome on every connection.
@@ -153,12 +155,12 @@ actor LinkFakePhone {
                 return try await wait(socket)
             }
             await socket.open(hello.channel)
-            socket.send(Welcome(major: settings.major, minor: 0, build: "fake", model: "Fake", heldSessions: UInt8(sessions.count)))
+            socket.send(Welcome(major: settings.major, minor: settings.minor, build: "fake", model: "Fake", heldSessions: UInt8(sessions.count)))
             if !settings.afterWelcome.isEmpty { socket.send(settings.afterWelcome) }
             attach(socket, hello, path)
             while let message = try await socket.next() {
                 // Like the helper: input counts only on the session's newest control connection.
-                if case .scrcpyControl = message {
+                if [.scrcpyControl, .openHome].contains(message.payload.messageType) {
                     if settings.inputDelay > .zero { try await Task.sleep(for: settings.inputDelay) }
                     if !drivesSession(socket) { continue }
                 }
@@ -218,6 +220,8 @@ actor LinkFakePhone {
         case .closeSession(let request):
             sessions[request.session] = nil
             socket.send(SessionEnded(session: request.session, reason: .closedByMac))
+        case .openHome:
+            socket.send(settings.home)
         case .requestKeyFrame where settings.keyFrame.timeUs == 0:
             sendFrame(key: true)
         default:

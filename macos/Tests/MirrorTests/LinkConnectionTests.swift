@@ -73,6 +73,7 @@ struct LinkConnectionTests {
         let answer = Failure(code: .unsupportedVersion, detail: "9.0")
         await phone.change {
             $0.major = 9
+            $0.minor = 0
             if !inWelcome { $0.insteadOfWelcome = try? answer.frame() }
         }
         #expect(await failure(path) == .versionMismatch(phone: "9.0", mac: 1))

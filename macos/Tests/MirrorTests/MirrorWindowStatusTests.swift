@@ -18,7 +18,15 @@ struct MirrorWindowStatusTests {
         private(set) var stops = 0
         private(set) var sent: [Data] = []
 
-        init(followsPhone: Bool) { self.followsPhone = followsPhone }
+        let hasHome: Bool
+        /// The number of messages sent before each `openHome`.
+        private(set) var homes: [Int] = []
+
+        init(followsPhone: Bool, hasHome: Bool = false) {
+            self.followsPhone = followsPhone
+            self.hasHome = hasHome
+        }
+        func openHome() { homes.append(sent.count) }
         /// Runs at the beginning of `start`.
         var beforeStart: (@Sendable () async -> Void)?
         func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {

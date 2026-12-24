@@ -45,6 +45,11 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var panelOffWanted = true
 
     // Desk mode state (see MirrorWindowController+Desk.swift).
+    /// True while Mirror Home on the phone is this desk's launcher. False: the Mac draws one.
+    var usesHome: Bool
+    var loadingApps = false
+    /// Tests replace it: the real one works on the phone and on this Mac's icon cache.
+    var listApps = PhoneApps.load(adb:serial:serverPath:)
     let apps = DeskAppsModel()
     var displayID: Int?
     /// The app last opened on the virtual display, reopened after a reconnect.
@@ -63,6 +68,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         self.mode = mode
         self.session = session ?? ScrcpyWindowSession(adbPath: adbPath)
         status = .connecting(phone.transport)
+        usesHome = app == nil && self.session.hasHome
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 800),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)

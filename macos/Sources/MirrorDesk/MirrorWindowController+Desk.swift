@@ -43,9 +43,12 @@ extension MirrorWindowController {
             guard let self else { return }
             self.runAdb(DeskTasks.removeArguments(serial: self.phone.serial, taskId: task.id))
         }
+        apps.launcherShown = !usesHome
         launcherObserver = apps.$launcherShown.sink { [weak self, weak launcher] shown in
             launcher?.isHidden = !shown
             if shown { self?.apps.overview = nil }
+            // Mirror Home needs no list, so it is loaded for the first look at this launcher.
+            if shown, self?.displayID != nil { self?.loadApps() }
             if !shown, let self { self.window.makeFirstResponder(self.surface) }
         }
         overviewObserver = apps.$overview.sink { [weak self, weak overview] tasks in
@@ -80,17 +83,46 @@ extension MirrorWindowController {
 
     func deskSessionStarted() {
         guard soloApp == nil else { return }
-        if apps.apps == nil { loadApps() }
+        if usesHome {
+            if lastApp == nil { showHome() }
+            return
+        }
+        loadApps()
         // A reconnect reopened the last app (`initialPackage`); otherwise the display shows
         // only wallpaper while the phone is locked, so start on the launcher.
         if lastApp == nil { apps.launcherShown = true }
     }
 
+    /// Brings Mirror Home to the front, and takes the Mac's own screens away from over it.
+    func showHome() {
+        apps.launcherShown = false
+        apps.overview = nil
+        session.openHome()
+    }
+
+    /// Mirror Home did not open: the Mac's launcher takes its place until the next session.
+    func homeIsMissing(_ reason: String) {
+        guard usesHome else { return }
+        usesHome = false
+        onStatus?(reason)
+        showMacHome()
+    }
+
+    private func showMacHome() {
+        lastApp = nil
+        apps.launcherShown = true
+        if let displayID { runAdb(PhoneApps.homeArguments(serial: phone.serial, displayId: displayID)) }
+    }
+
+    /// Does nothing when the list is here or on its way.
     func loadApps() {
-        let (adb, serial, server) = (self.adb, phone.serial, serverPath)
+        guard apps.apps == nil, !loadingApps else { return }
+        loadingApps = true
+        let (adb, serial, server, listApps) = (self.adb, phone.serial, serverPath, self.listApps)
         Task {
+            defer { loadingApps = false }
             do {
-                apps.setApps(try await PhoneApps.load(adb: adb, serial: serial, serverPath: server))
+                apps.setApps(try await listApps(adb, serial, server))
             } catch {
                 apps.setApps([])
                 onStatus?("Could not list phone apps: \(error)")
@@ -110,11 +142,15 @@ extension MirrorWindowController {
         case .ignore:
             return true
         case .home:
-            // The Home key is dropped while the phone is locked: start the desktop home (which
-            // sends the current app to the background) and show the Mac launcher over it.
+            // The Home key is dropped while the phone is locked: open Mirror Home, or start the
+            // desktop home (which sends the current app to the background) and show the Mac
+            // launcher over it.
+            guard usesHome else {
+                showMacHome()
+                return true
+            }
             lastApp = nil
-            apps.launcherShown = true
-            if let displayID { runAdb(PhoneApps.homeArguments(serial: phone.serial, displayId: displayID)) }
+            showHome()
             return true
         case .launcher:
             apps.launcherShown.toggle()

@@ -94,7 +94,11 @@ public actor LinkConnection {
         }
     }
 
+    /// Refuses a message that the phone would skip without a word, because its helper is older.
     public nonisolated func send(_ message: some LinkPayload) throws(LinkFailure) {
+        guard message.messageType.since <= welcome.minor else {
+            throw .notSupported(message.messageType, phone: "\(welcome.major).\(welcome.minor)")
+        }
         do {
             try socket.send(message.frame())
         } catch {

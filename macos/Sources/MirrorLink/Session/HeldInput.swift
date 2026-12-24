@@ -6,26 +6,33 @@ struct HeldInput: Sendable {
     static let byteLimit = 256 * 1024
     static let ageLimit = Duration.seconds(3)
 
-    private var messages: [(time: Duration, data: Data)] = []
+    enum Input: Equatable {
+        case control(Data)
+        case openHome
+
+        var size: Int { if case .control(let data) = self { data.count } else { 0 } }
+    }
+
+    private var messages: [(time: Duration, input: Input)] = []
     private var bytes = 0
 
-    mutating func add(_ message: Data, now: Duration) {
-        messages.append((now, message))
-        bytes += message.count
+    mutating func add(_ input: Input, now: Duration) {
+        messages.append((now, input))
+        bytes += input.size
         trim(now: now)
     }
 
     /// Everything that is still worth sending, in the order it was added.
-    mutating func take(now: Duration) -> [Data] {
+    mutating func take(now: Duration) -> [Input] {
         trim(now: now)
         defer { self = HeldInput() }
-        return messages.map(\.data)
+        return messages.map(\.input)
     }
 
     private mutating func trim(now: Duration) {
         var old = 0
         while old < messages.count, bytes > Self.byteLimit || messages[old].time + Self.ageLimit < now {
-            bytes -= messages[old].data.count
+            bytes -= messages[old].input.size
             old += 1
         }
         messages.removeFirst(old)

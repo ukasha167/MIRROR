@@ -91,11 +91,6 @@ public actor LinkSession {
         releaseInput(to: nil)
     }
 
-    func send(_ message: some LinkPayload) throws(LinkFailure) {
-        guard let control else { throw .notConnected }
-        try control.send(message)
-    }
-
     // What PhoneLink does
 
     /// Opens the session on `path`, or moves it there. While an old path works, it delivers until
@@ -157,7 +152,7 @@ public actor LinkSession {
     }
 
     /// Where the Mac sends. The phone closes the old one as soon as a new path resumes the session.
-    private var control: LinkConnection? { (next ?? current)?.control }
+    var control: LinkConnection? { (next ?? current)?.control }
 
     // Routes
 
@@ -263,6 +258,8 @@ public actor LinkSession {
             if isCurrent { adjustBitRate(report) }
         case .scrcpyDevice(let device):
             eventFeed.yield(.device(device.message))
+        case .homeResult(let result):
+            eventFeed.yield(.home(result))
         case .sessionEnded(let ended) where ended.session == id && ended.reason == .macSilent:
             // The Mac was away, for example asleep. The user still wants the window: resume.
             closed(.control, number, .phone(.unknownSession, "the phone ended the session because the Mac was silent"))

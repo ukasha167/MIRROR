@@ -12,11 +12,35 @@ extension LinkSession {
     /// Sends one scrcpy control message. Throws while no connection is up. During a move the
     /// message may wait a moment, see `HeldInput`.
     public func sendControl(_ message: Data) throws(LinkFailure) {
-        if held == nil {
-            try send(ScrcpyControl(message: message))
+        try sendInput(.control(message))
+    }
+
+    /// Brings Mirror Home to the front of the display. The event `home` tells how it went. Waits
+    /// during a move, like other input. Throws `notSupported` when the helper is too old.
+    public func openHome() throws(LinkFailure) {
+        try sendInput(.openHome)
+    }
+
+    private func sendInput(_ input: HeldInput.Input) throws(LinkFailure) {
+        if held != nil {
+            held?.add(input, now: clock.now)
+        } else if let control {
+            try Self.send(input, on: control)
         } else {
-            held?.add(message, now: clock.now)
+            throw .notConnected
         }
+    }
+
+    private static func send(_ input: HeldInput.Input, on control: LinkConnection) throws(LinkFailure) {
+        switch input {
+        case .control(let message): try control.send(ScrcpyControl(message: message))
+        case .openHome: try control.send(OpenHome())
+        }
+    }
+
+    func send(_ message: some LinkPayload) throws(LinkFailure) {
+        guard let control else { throw .notConnected }
+        try control.send(message)
     }
 
     public func requestKeyFrame() throws(LinkFailure) {
@@ -42,6 +66,7 @@ extension LinkSession {
     func releaseInput(to control: LinkConnection?) {
         let waiting = held?.take(now: clock.now) ?? []
         held = nil
-        for message in waiting { try? control?.send(ScrcpyControl(message: message)) }
+        guard let control else { return }
+        for input in waiting { try? Self.send(input, on: control) }
     }
 }

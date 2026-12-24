@@ -134,6 +134,22 @@ struct LinkWindowSessionTests {
         #expect(await linkEventually { await phone.count(.requestKeyFrame) == 1 })
     }
 
+    @Test("Mirror Home opens in order with the input. A phone without it says so, and the session goes on", arguments: [0, 1])
+    func home(minor: UInt8) async throws {
+        await phone.change {
+            $0.minor = minor
+            $0.home = HomeResult(outcome: .notInstalled, detail: "")
+        }
+        try await start()
+        session.sendControl(Data([1]))
+        session.openHome()
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { events.value.contains { if case .noHome = $0 { true } else { false } } })
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 2 })
+        let order = await phone.received.map(\.payload.messageType).filter { [.scrcpyControl, .openHome].contains($0) }
+        #expect(order == (minor == 0 ? [.scrcpyControl, .scrcpyControl] : [.scrcpyControl, .openHome, .scrcpyControl]))
+    }
+
     @Test("A move between USB and Wi-Fi keeps the display and shows no gap in the events")
     func moves() async throws {
         try await start()

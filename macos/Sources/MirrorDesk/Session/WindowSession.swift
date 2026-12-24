@@ -14,6 +14,8 @@ public protocol WindowSession: AnyObject, Sendable {
     /// True when the session moves between cable and Wi-Fi by itself and waits for a phone that is
     /// gone. A window must not restart such a session because the phone's adb serial changed.
     var followsPhone: Bool { get }
+    /// True when `openHome` shows Mirror Home, so the Mac needs no launcher of its own.
+    var hasHome: Bool { get }
 
     /// Ends a session that still runs, then starts one. `app` opens on a virtual display.
     func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws
@@ -22,6 +24,14 @@ public protocol WindowSession: AnyObject, Sendable {
     /// Sends one scrcpy control message (see `ScrcpyControlEncoder`), in the order of the calls.
     /// Drops it while no connection is up.
     func sendControl(_ message: Data)
+    /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
+    /// `noHome` follows when the phone cannot.
+    func openHome()
+}
+
+extension WindowSession {
+    public var hasHome: Bool { false }
+    public func openHome() {}
 }
 
 public enum WindowSessionEvent: Equatable, Sendable {
@@ -35,6 +45,8 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case weak
     /// The phone is silent. The session goes on by itself when it is back.
     case reconnecting
+    /// The phone cannot show Mirror Home, and why. The session goes on.
+    case noHome(String)
     /// Something the user may want to know. The session goes on.
     case note(String)
     /// The session is over.

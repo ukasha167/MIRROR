@@ -14,6 +14,8 @@ extension LinkSession {
         case opened(SessionOpened)
         /// One scrcpy device message.
         case device(Data)
+        /// How `openHome` went.
+        case home(HomeResult)
         /// The picture goes on without sound.
         case soundFailed(LinkFailure)
         /// Comes with each change. A session starts out `good`.

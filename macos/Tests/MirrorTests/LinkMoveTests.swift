@@ -100,14 +100,30 @@ struct LinkMoveTests {
         #expect(await linkEventually { sink.pictures == ["config", "key 1", "config", "key 2"] })
     }
 
+    @Test("Home pressed during a move opens once, in order with the input around it")
+    func homeDuringMove() async throws {
+        try await session.move(to: phone.addPath())
+        await phone.change { $0.delay = .milliseconds(30) }
+        let usb = try await phone.addPath(.usb)
+        async let move: Void = session.move(to: usb)
+        #expect(await linkEventually { await session.held != nil })
+        try await session.sendControl(Data([1]))
+        try await session.openHome()
+        try await session.sendControl(Data([2]))
+        try await move
+        #expect(await linkEventually { await phone.input.count == 2 })
+        let order = await phone.received.map(\.payload.messageType).filter { [.scrcpyControl, .openHome].contains($0) }
+        #expect(order == [.scrcpyControl, .openHome, .scrcpyControl])
+    }
+
     @Test("Held input keeps its order, and the oldest goes when it is too old or too much")
     func limits() {
         var held = HeldInput()
-        for number in 0..<5 { held.add(Data([UInt8(number)]), now: .seconds(number)) }
-        #expect(held.take(now: .seconds(4)) == [1, 2, 3, 4].map { Data([$0]) })
+        for number in 0..<5 { held.add(.control(Data([UInt8(number)])), now: .seconds(number)) }
+        #expect(held.take(now: .seconds(4)) == [1, 2, 3, 4].map { .control(Data([$0])) })
         #expect(held.take(now: .seconds(4)).isEmpty)
         let half = Data(count: HeldInput.byteLimit / 2)
-        for message in [Data([1]), half, half, Data([2])] { held.add(message, now: .zero) }
-        #expect(held.take(now: .zero) == [half, Data([2])])
+        for message in [Data([1]), half, half, Data([2])] { held.add(.control(message), now: .zero) }
+        #expect(held.take(now: .zero) == [.control(half), .control(Data([2]))])
     }
 }

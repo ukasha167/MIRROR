@@ -17,6 +17,8 @@ public enum LinkFailure: Error, Equatable, Sendable {
     /// The phone was silent for this long.
     case silent(waitingFor: String, after: Duration)
     case versionMismatch(phone: String, mac: UInt8)
+    /// The helper is older than this message. Nothing was sent, and the connection goes on.
+    case notSupported(LinkMessageType, phone: String)
     /// The phone sent `Failure`.
     case phone(ErrorCode, String)
     /// A correct message at the wrong moment.
@@ -54,6 +56,8 @@ extension LinkFailure: LocalizedError {
             "The phone was silent for \(time.formatted(.units(allowed: [.seconds, .milliseconds]))). Expected \(waitingFor)."
         case .versionMismatch(let phone, let mac):
             "The helper on the phone speaks another protocol version: \(phone). This Mac needs \(mac).x."
+        case .notSupported(let type, let phone):
+            "The helper on the phone speaks version \(phone). Expected \(LinkVersion.major).\(type.since) or newer for \(type)."
         case .phone(let code, let detail):
             "The phone reported \(code): \(detail)"
         case .unexpected(let type, let expected):
@@ -79,7 +83,7 @@ extension LinkFailure: LocalizedError {
         switch self {
         case .wrongPhoneCertificate, .macCertificateRefused, .badMacIdentity, .notPaired:
             "Connect the phone with a cable and pair it again."
-        case .versionMismatch, .refused:
+        case .versionMismatch, .notSupported, .refused:
             "Connect the phone with a cable once. Mirror then starts its helper."
         case .unreachable, .silent, .notConnected, .closed:
             "Put the phone on the same Wi-Fi as this Mac, join the phone's hotspot, or connect a cable."
@@ -117,7 +121,7 @@ extension LinkFailure {
         case .wrongPhoneCertificate, .tls, .closed, .sendQueueFull: 3
         case .silent: 2
         case .refused, .unreachable: 1
-        case .cancelled, .notConnected: 0
+        case .cancelled, .notConnected, .notSupported: 0
         }
     }
 }
