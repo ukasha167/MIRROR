@@ -1,0 +1,69 @@
+import Foundation
+
+/// The programs that Mirror puts on the phone, from the app's bundle.
+public struct HelperFiles: Sendable {
+    let helper: Data
+    let scrcpyServer: Data
+    /// What `start` reports as `version` when the phone runs this helper.
+    let version: String
+
+    public init(helper: Data, scrcpyServer: Data, version: String) {
+        self.helper = helper
+        self.scrcpyServer = scrcpyServer
+        self.version = version
+    }
+}
+
+/// Pairs a phone on the cable, and starts the helper of a paired one.
+public struct UsbPairing: Sendable {
+    private static let folder = "/data/local/tmp/mirror-helper/"
+    private static let start = "CLASSPATH=\(folder)helper.jar app_process / dev.mirror.helper.Main start"
+
+    private let adb: any AdbBridge
+    private let files: HelperFiles
+
+    public init(adb: any AdbBridge, files: HelperFiles) {
+        self.adb = adb
+        self.files = files
+    }
+
+    /// Exchanges certificates and saves the phone. Pairing again replaces the old pairing.
+    public func pair(_ phone: AttachedPhone, store: any PairingStore) async throws -> PairedPhone {
+        let identity = try await store.identityOrNew()
+        try await install(serial: phone.serial)
+        try await adb.push(identity.certificate, to: Self.folder + "mac.crt", serial: phone.serial)
+        let answer = try await startHelper(serial: phone.serial)
+        let paired = PairedPhone(
+            serial: phone.serial, model: phone.model ?? "Phone", certificate: answer.certificate,
+            port: answer.port, lastSeen: Date()
+        )
+        try await store.save(paired)
+        return paired
+    }
+
+    /// Makes sure that this Mac's version of the helper runs, and returns its port. Installs it when
+    /// the phone has none or another build.
+    func ensureHelper(for phone: PairedPhone) async throws -> UInt16 {
+        var answer = try? await startHelper(serial: phone.serial)
+        if answer?.version != files.version {
+            try await install(serial: phone.serial)
+            answer = try await startHelper(serial: phone.serial)
+        }
+        guard let answer else { throw PairingFailure.helper("no answer") }
+        guard answer.certificate == phone.certificate else {
+            throw PairingFailure.otherCertificate(
+                expected: shortFingerprint(phone.certificate), actual: shortFingerprint(answer.certificate)
+            )
+        }
+        return answer.port
+    }
+
+    private func install(serial: String) async throws {
+        try await adb.push(files.helper, to: Self.folder + "helper.jar", serial: serial)
+        try await adb.push(files.scrcpyServer, to: Self.folder + "scrcpy-server", serial: serial)
+    }
+
+    private func startHelper(serial: String) async throws -> HelperAnswer {
+        try HelperAnswer(output: try await adb.run(Self.start, serial: serial))
+    }
+}

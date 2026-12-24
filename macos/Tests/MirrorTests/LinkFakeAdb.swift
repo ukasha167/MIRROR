@@ -1,0 +1,64 @@
+import Foundation
+@testable import MirrorLink
+
+/// adb in memory. The fake forward leads to a port that the test chose.
+actor LinkFakeAdb: AdbBridge {
+    private(set) var log: [String] = []
+    private(set) var forwards: [UInt16: UInt16] = [:]
+    /// The answers to `run`, in order. The last one repeats.
+    private var answers: [String]
+    private let localPort: UInt16
+    private var feeds: [AsyncThrowingStream<[AttachedPhone], any Error>.Continuation] = []
+    private var list: [AttachedPhone] = []
+
+    init(answers: [String] = [], localPort: UInt16 = 1) {
+        self.answers = answers
+        self.localPort = localPort
+    }
+
+    nonisolated func phones() -> AsyncThrowingStream<[AttachedPhone], any Error> {
+        AsyncThrowingStream { feed in Task { await add(feed) } }
+    }
+
+    private func add(_ feed: AsyncThrowingStream<[AttachedPhone], any Error>.Continuation) {
+        feeds.append(feed)
+        feed.yield(list)
+    }
+
+    /// The list as adb prints it.
+    func show(_ text: String) {
+        list = AttachedPhone.list(text)
+        feeds.forEach { $0.yield(list) }
+    }
+
+    func dropServer() {
+        feeds.forEach { $0.finish() }
+        feeds = []
+    }
+
+    func push(_ content: Data, to path: String, serial: String) {
+        log.append("push \(content.count) \(path.split(separator: "/").last ?? "")")
+    }
+
+    func run(_ command: String, serial: String) -> String {
+        log.append(String(command.split(separator: " ").last ?? ""))
+        return answers.count > 1 ? answers.removeFirst() : answers.first ?? ""
+    }
+
+    func forward(to port: UInt16, serial: String) -> UInt16 {
+        log.append("forward \(port)")
+        forwards[localPort] = port
+        return localPort
+    }
+
+    func removeForward(_ localPort: UInt16, serial: String) {
+        log.append("remove \(localPort)")
+        forwards[localPort] = nil
+    }
+
+    static func answer(_ certificate: Data, version: String = "1.0-abc", port: Int = 47113) -> String {
+        #"{"running":true,"version":"\#(version)","port":\#(port),"pid":1,"certificate":"\#(certificate.base64EncodedString())","sessions":0,"started":true}"#
+    }
+}
+
+let linkHelperFiles = HelperFiles(helper: Data(count: 3), scrcpyServer: Data(count: 5), version: "1.0-abc")

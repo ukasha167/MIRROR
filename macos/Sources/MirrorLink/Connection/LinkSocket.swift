@@ -2,7 +2,8 @@ import Foundation
 import Network
 import os
 
-/// The TLS socket below a `LinkConnection`: bytes in, bytes out, and one error type.
+/// The socket below a `LinkConnection`: bytes in, bytes out, and one error type. The adb server's
+/// socket uses it too, without TLS.
 ///
 /// A connection that has to wait counts as failed. Network framework would try again by itself,
 /// and only `PhoneLink` may decide that.
@@ -11,6 +12,11 @@ final class LinkSocket: Sendable {
     private let queue = DispatchQueue(label: "dev.mirror.link", qos: .userInteractive)
     private let refusal: OSAllocatedUnfairLock<LinkFailure?>
     private let unsent = OSAllocatedUnfairLock(initialState: 0)
+
+    init(plain endpoint: NWEndpoint) {
+        refusal = OSAllocatedUnfairLock(initialState: nil)
+        connection = NWConnection(to: endpoint, using: .tcp)
+    }
 
     init(_ path: LinkPath, credentials: LinkCredentials) {
         refusal = OSAllocatedUnfairLock(initialState: nil)
@@ -23,8 +29,8 @@ final class LinkSocket: Sendable {
         connection.cancel()
     }
 
-    /// Returns after the TLS handshake. The phone checks our certificate after that, so its refusal
-    /// arrives with the first `receive`.
+    /// Returns after the handshake. In TLS 1.3 the phone checks our certificate after that, so its
+    /// refusal arrives with the first `receive`.
     func connect() async throws(LinkFailure) {
         let (states, feed) = AsyncStream<Result<Void, LinkFailure>>.makeStream(bufferingPolicy: .bufferingOldest(1))
         connection.stateUpdateHandler = { [connection, refusal] state in
@@ -34,7 +40,7 @@ final class LinkSocket: Sendable {
             case .waiting(let error), .failed(let error):
                 let denied = connection.currentPath?.unsatisfiedReason == .localNetworkDenied
                 feed.yield(.failure(refusal.withLock { $0 } ?? (denied ? .localNetworkDenied
-                    : LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: "a TLS handshake"))))
+                    : LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: "a handshake"))))
             case .cancelled:
                 feed.finish()
             default:

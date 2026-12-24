@@ -27,6 +27,8 @@ public enum LinkFailure: Error, Equatable, Sendable {
     case sendQueueFull(Int)
     case notConnected
     case notPaired
+    /// The phone is on the cable and its helper could not be started.
+    case helper(PairingFailure)
     /// Someone closed the connection on purpose, or it lost the race against another one.
     case cancelled
 }
@@ -66,6 +68,8 @@ extension LinkFailure: LocalizedError {
             "The phone is not connected."
         case .notPaired:
             "No phone is paired with this Mac."
+        case .helper(let failure):
+            failure.errorDescription
         case .cancelled:
             "The connection was closed on this Mac."
         }
@@ -85,6 +89,8 @@ extension LinkFailure: LocalizedError {
             "Close a phone window and try again."
         case .phone, .unexpected, .malformed, .sendQueueFull, .tls:
             "Try again. If it happens again, connect the phone with a cable."
+        case .helper(let failure):
+            failure.recoverySuggestion
         case .cancelled:
             nil
         }
@@ -96,6 +102,7 @@ extension LinkFailure {
         switch error {
         case let failure as LinkFailure: self = failure
         case let error as LinkError: self = .malformed(error)
+        case let failure as PairingFailure: self = .helper(failure)
         case is CancellationError: self = .cancelled
         default: self = .unreachable(error.localizedDescription)
         }
@@ -105,12 +112,12 @@ extension LinkFailure {
     var weight: Int {
         switch self {
         case .versionMismatch: 6
-        case .macCertificateRefused, .badMacIdentity, .notPaired, .localNetworkDenied: 5
+        case .macCertificateRefused, .badMacIdentity, .notPaired, .localNetworkDenied, .helper: 5
         case .phone, .unexpected, .malformed: 4
         case .wrongPhoneCertificate, .tls, .closed, .sendQueueFull: 3
         case .silent: 2
-        case .refused, .unreachable, .notConnected: 1
-        case .cancelled: 0
+        case .refused, .unreachable: 1
+        case .cancelled, .notConnected: 0
         }
     }
 }
