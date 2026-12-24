@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import Network
 
@@ -61,72 +60,16 @@ public struct ScrcpyAudioDemuxer: Sendable {
     }
 }
 
-/// Interleaved stereo s16 samples between the socket and the audio thread.
-///
-/// Wi-Fi delivers packets in bursts, so playback waits until `startFrames` are queued, and
-/// drops the oldest samples once more than `maxFrames` wait (lag would otherwise grow for good
-/// after each stall).
-public final class PCMRingBuffer: @unchecked Sendable {
-    public let startFrames: Int
-    public let maxFrames: Int
-    private let lock = NSLock()
-    private var samples: [Int16] = []
-    private var head = 0
-    private var playing = false
-
-    /// Defaults: start after 60 ms, keep at most 120 ms (48 kHz). The phone sends a burst at
-    /// the start of a session; with a 200 ms cap, sound then stayed about 140 ms late.
-    public init(startFrames: Int = 2_880, maxFrames: Int = 5_760) {
-        self.startFrames = startFrames
-        self.maxFrames = maxFrames
-    }
-
-    public var queuedFrames: Int { lock.withLock { (samples.count - head) / 2 } }
-
-    public func write(_ pcm: Data) {
-        lock.withLock {
-            pcm.withUnsafeBytes { raw in
-                samples.append(contentsOf: raw.bindMemory(to: Int16.self).map { Int16(littleEndian: $0) })
-            }
-            let excess = (samples.count - head) / 2 - maxFrames
-            if excess > 0 { head += excess * 2 }
-            if head > 48_000 {
-                samples.removeFirst(head)
-                head = 0
-            }
-        }
-    }
-
-    /// Fills `left` and `right` with `count` frames as floats; silence where none are queued.
-    public func read(count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
-        lock.withLock {
-            let queued = (samples.count - head) / 2
-            if !playing, queued >= startFrames { playing = true }
-            let n = playing ? min(count, queued) : 0
-            for i in 0..<n {
-                left[i] = Float(samples[head + 2 * i]) / 32_768
-                right[i] = Float(samples[head + 2 * i + 1]) / 32_768
-            }
-            head += 2 * n
-            for i in n..<count {
-                left[i] = 0
-                right[i] = 0
-            }
-            // Ran dry: wait for a fresh cushion instead of clicking on every late packet.
-            if n < count { playing = false }
-        }
-    }
-}
-
 /// Reads the audio socket and plays it on the Mac's default output.
 final class ScrcpyAudioStream: @unchecked Sendable {
     private let connection: NWConnection
-    private let ring = PCMRingBuffer()
+    private let playback = AudioPlayback(output: { EngineOutput(ring: $0) })
     private var demuxer = ScrcpyAudioDemuxer()
-    private let engine = AVAudioEngine()
     private var stopped = false
     private let lock = NSLock()
-    var onLog: (@Sendable (String) -> Void)?
+    var onLog: (@Sendable (String) -> Void)? {
+        didSet { playback.onLog = onLog }
+    }
 
     init(connection: NWConnection) {
         self.connection = connection
@@ -140,7 +83,7 @@ final class ScrcpyAudioStream: @unchecked Sendable {
     func stop() {
         lock.withLock { stopped = true }
         connection.cancel()
-        engine.stop()
+        playback.stop()
     }
 
     private var isStopped: Bool { lock.withLock { stopped } }
@@ -158,40 +101,20 @@ final class ScrcpyAudioStream: @unchecked Sendable {
         do {
             for event in try demuxer.feed(data) {
                 switch event {
-                case .codec(let id) where id == ScrcpyAudioDemuxer.rawCodecID:
-                    startEngine()
+                case .codec(ScrcpyAudioDemuxer.rawCodecID):
+                    break
                 case .codec(let id):
                     onLog?("Audio codec \(String(format: "0x%08x", id)) is not raw PCM; audio off")
                     stop()
                 case .disabled(let error):
                     onLog?(error ? "Phone audio failed to start" : "Phone could not capture audio")
                 case .pcm(let pcm):
-                    ring.write(pcm)
+                    playback.play(pcm)
                 }
             }
         } catch {
             onLog?("Audio stream: \(error)")
             stop()
-        }
-    }
-
-    private func startEngine() {
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2) else { return }
-        let ring = self.ring
-        let source = AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
-            let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
-            guard buffers.count >= 2,
-                  let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
-                  let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
-            ring.read(count: Int(frameCount), left: left, right: right)
-            return noErr
-        }
-        engine.attach(source)
-        engine.connect(source, to: engine.mainMixerNode, format: format)
-        do {
-            try engine.start()
-        } catch {
-            onLog?("Mac audio output failed: \(error)")
         }
     }
 }
