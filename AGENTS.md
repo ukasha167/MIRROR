@@ -27,7 +27,7 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |
 | `macos/Vendor/NearbyShare` | NearDrop's Quick Share receiver with our fixes | Read its `README.md` before you update it |
 | `android/companion` | Phone app that turns Wireless debugging on after a restart | Becomes the full Android app in M6 |
-| `patches/scrcpy-v4.1`, `scripts/build-scrcpy-server.sh` | Our changes to scrcpy-server | Become commits on a scrcpy 5.2 fork in M0 |
+| `scripts/build-scrcpy-server.sh` | Builds the phone server from our scrcpy fork, `github.com/ukasha167/scrcpy`, branch `mirror`, at one pinned commit | Server changes go to the fork, one commit each. The script's header says how to move to a new version. |
 | `third_party` | Checkouts for reading, listed in `MANIFEST.md` | Never edit |
 
 After M2, milestones M3 to M6 touch separate folders and can run at the same time.

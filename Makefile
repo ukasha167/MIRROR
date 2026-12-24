@@ -45,7 +45,7 @@ help:
 	@echo "Targets:"
 	@echo "  make check           Run full repo checks (shell syntax, macos, vendor)"
 	@echo "  make test            Run all automated test suites across components"
-	@echo "  make scrcpy-server   Build patched scrcpy-server into build/"
+	@echo "  make scrcpy-server   Build the phone server from our scrcpy fork into build/"
 	@echo "  make companion       Build, install and set up the phone app (USB)"
 	@echo "  make phone-check     Scripted checks against a connected phone"
 	@echo "  make test-macos      Run swift test inside macos/"

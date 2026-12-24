@@ -30,19 +30,6 @@ public enum ScrcpyStreamError: Error, Sendable, LocalizedError, CustomStringConv
 
 /// Low-level ADB process, port-forwarding, and loopback socket helpers for `scrcpy-server`.
 enum ScrcpyAdbTransport {
-    static func resolveServerPath() throws -> String {
-        var candidates: [String] = []
-        if let bundlePath = Bundle.main.path(forResource: "scrcpy-server", ofType: nil) {
-            candidates.append(bundlePath)
-        }
-        candidates.append("/opt/homebrew/share/scrcpy/scrcpy-server")
-        candidates.append("/usr/local/share/scrcpy/scrcpy-server")
-        for path in candidates where FileManager.default.fileExists(atPath: path) {
-            return path
-        }
-        throw ScrcpyStreamError.serverBinaryNotFound(searchedPaths: candidates)
-    }
-
     static func allocateLoopbackPort() throws -> UInt16 {
         let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else {

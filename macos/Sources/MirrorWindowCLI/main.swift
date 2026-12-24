@@ -29,12 +29,7 @@ func blocking<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> 
 
 let (adbPath, phone, serverPath) = blocking { () async throws -> (String, PhoneEndpoint, String) in
     let adb = AdbClient(adbPath: try ToolLocator.find("adb"))
-    let scrcpy = try ToolLocator.find("scrcpy")
-    let out = try await ProcessCommandRunner().run(scrcpy, ["--version"])
-    guard let version = ScrcpyServer.parseClientVersion(out.stdout),
-          let server = ScrcpyServer.locate(clientVersion: version) else {
-        throw CommandError.notFound(tool: "scrcpy-server for the installed scrcpy client", searched: [])
-    }
+    guard let server = ScrcpyServer.locate() else { fail("no scrcpy-server; run make scrcpy-server") }
     return (adb.adbPath, try await PhoneLocator(adb: adb).locate(), server.path)
 }
 

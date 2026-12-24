@@ -39,10 +39,6 @@ jobs:
     name: scrcpy server
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    env:
-      SCRCPY_VERSION: "4.1"
-      ANDROID_PLATFORM: "37.0"
-      ANDROID_BUILD_TOOLS: "37.0.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

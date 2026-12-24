@@ -12,7 +12,9 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         case failed(String)
     }
 
-    public static let serverProtocolVersion = "4.1"
+    /// The scrcpy version our server fork is based on. The server refuses any other.
+    /// `scripts/build-scrcpy-server.sh` and `scripts/package-macos.sh` name the same one.
+    public static let serverProtocolVersion = "5.2"
 
     public var onPixelBuffer: (@Sendable (CVPixelBuffer, CMTime) -> Void)?
     public var onVideoDimensionsChanged: (@Sendable (CGSize) -> Void)?
@@ -49,7 +51,7 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         /// Phone audio played on the Mac as raw PCM (1.5 Mbit/s). The phone's speaker goes quiet
         /// while the session captures it.
         public var audio = false
-        /// Needs our patched server: the stock one ends the session at the first beat.
+        /// Needs the server from our fork: the stock one ends the session at the first beat.
         public var heartbeat: Heartbeat.Pace?
         public init(serverPath: String? = nil, videoBitRate: Int = 8_000_000, extraArguments: [String] = [],
                     audio: Bool = false, heartbeat: Heartbeat.Pace? = nil) {
@@ -152,7 +154,7 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         onStateChanged?(.starting)
 
         let names = ServerSession()
-        let serverPath = try options.serverPath ?? ScrcpyAdbTransport.resolveServerPath()
+        guard let serverPath = options.serverPath else { throw ScrcpyStreamError.serverBinaryNotFound(searchedPaths: []) }
         try await ScrcpyAdbTransport.runAdbAsync(adbPath: adbPath, arguments: ["-s", serial, "push", serverPath, names.remoteFile])
 
         let localPort = try ScrcpyAdbTransport.allocateLoopbackPort()

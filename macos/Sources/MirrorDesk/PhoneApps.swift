@@ -1,4 +1,5 @@
 import Foundation
+import MirrorRenderer
 
 /// A launchable app on the phone.
 public struct PhoneApp: Equatable, Sendable {
@@ -50,9 +51,9 @@ public enum PhoneApps {
     public static let iconCache: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Mirror/mirror-icons", isDirectory: true)
 
-    public static func listArguments(serial: String, serverVersion: String = "4.1") -> [String] {
+    public static func listArguments(serial: String) -> [String] {
         ["-s", serial, "shell", "CLASSPATH=\(listJar)", "app_process", "/", "com.genymobile.scrcpy.Server",
-         serverVersion, "list_apps=true", "cleanup=false", "app_icons_dir=\(remoteIconDir)"]
+         ScrcpyStreamClient.serverProtocolVersion, "list_apps=true", "cleanup=false", "app_icons_dir=\(remoteIconDir)"]
     }
 
     /// Lists apps and pulls their icons (needs the app-icons server patch). About 3 s and 1 MB

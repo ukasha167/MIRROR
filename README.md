@@ -5,7 +5,7 @@ Use an Android phone from a Mac. Each phone app opens in its own Mac window whil
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![Metal](https://img.shields.io/badge/Metal-VideoToolbox_H.265-A2AAAD?logo=apple&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-companion_app-7F52FF?logo=kotlin&logoColor=white)
-![scrcpy](https://img.shields.io/badge/scrcpy--server-4.1,_5_patches-2E7D32)
+![scrcpy](https://img.shields.io/badge/scrcpy--server-5.2,_5_changes-2E7D32)
 ![adb](https://img.shields.io/badge/adb-USB_·_Wi--Fi_·_mDNS-3DDC84?logo=android&logoColor=white)
 [![CI](https://github.com/ukasha167/MIRROR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ukasha167/MIRROR/actions/workflows/ci.yml)
 
@@ -30,20 +30,20 @@ Not possible without root: apps that set `FLAG_SECURE` (most banking apps, incog
 
 ## How the hard parts work
 
-**Desk mode with the phone locked.** Upstream scrcpy's virtual display goes dark about 7 seconds after the phone locks. On Android 14 and later it adds `VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP`, which ties the virtual screen to the phone's sleep state. Patch 0001 drops the flag, and a thread calls `IPowerManager.userActivity()` every 4 seconds so the display's own power group never sleeps. The adb shell user already holds `DEVICE_POWER` and `ADD_TRUSTED_DISPLAY`, so no root is needed.
+**Desk mode with the phone locked.** Upstream scrcpy's virtual display goes dark about 7 seconds after the phone locks. On Android 14 and later it adds `VIRTUAL_DISPLAY_FLAG_DEVICE_DISPLAY_GROUP`, which ties the virtual screen to the phone's sleep state. Our fork drops the flag, and a thread calls `IPowerManager.userActivity()` every 4 seconds so the display's own power group never sleeps. The adb shell user already holds `DEVICE_POWER` and `ADD_TRUSTED_DISPLAY`, so no root is needed.
 
 **Resumable transfers.** `adb sync` cannot write at an offset. The Mac sends a file in 32 MiB segments to a hidden partial file, splices each one in place with `dd`, and renames the file when it is complete. Switching between USB and Wi-Fi repeats at most one segment. Measured: 25 MB/s resumable, against 33 MB/s for a plain `adb sync` push. A transfer stopped at 45% on Wi-Fi resumed over USB at 42%, and the md5 matched.
 
 **Reconnecting after a reboot.** Plug the phone in once and choose "Use Wi-Fi on This Network" in the menu. The Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
 
-The five scrcpy-server patches are in `patches/scrcpy-v4.1/`: desk-mode virtual display, clipboard polling, app icons, no lock-screen presentation on the virtual display, and an exit when the Mac goes silent.
+The phone side is [our fork of scrcpy](https://github.com/ukasha167/scrcpy/tree/mirror), version 5.2 plus five commits: desk-mode virtual display, clipboard polling, app icons, no lock-screen presentation on the virtual display, and an exit when the Mac goes silent.
 
 ## Build
 
 Needs Xcode, a JDK for the scrcpy-server build, and a phone with USB debugging on.
 
 ```bash
-make scrcpy-server                          # build the patched server
+make scrcpy-server                          # build the phone server from our fork
 cd macos && swift build --product mirror-desk
 swift test
 make phone-check                            # locate, clipboard round trip, desk stream

@@ -30,7 +30,7 @@ struct PublishOnChangeTests {
 
     private func controller(_ runner: ChangingRunner) -> DeskController {
         let desk = DeskController(
-            adb: AdbClient(adbPath: "adb", runner: runner), server: ScrcpyServer(path: "/dev/null", version: "4.1"),
+            adb: AdbClient(adbPath: "adb", runner: runner), server: ScrcpyServer(path: "/dev/null", version: "5.2"),
             locator: { PhoneLocator(adb: $0, store: MemoryPhoneStore(), gateway: { nil }) })
         desk.clipboardEnabled = false
         return desk

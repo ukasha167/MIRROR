@@ -60,8 +60,8 @@ public final class Heartbeat: @unchecked Sendable {
         public var serverArgument: String { "client_timeout=\(timeout)" }
     }
 
-    /// One byte, message type 127. Upstream scrcpy has no such message: the server needs
-    /// `patches/scrcpy-v4.1/0005-client-timeout.patch`.
+    /// One byte, message type 127. Upstream scrcpy has no such message: only our fork reads it
+    /// (commit "Exit when the client goes silent").
     public static let message = Data([127])
 
     private let timer: any DispatchSourceTimer

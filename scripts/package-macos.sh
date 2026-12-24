@@ -2,14 +2,16 @@
 # Build Mirror.app for one CPU and zip it.
 #   scripts/package-macos.sh arm64 0.1      Apple Silicon
 #   scripts/package-macos.sh x86_64 0.1     Intel
-# Needs build/scrcpy-server-v4.1 (make scrcpy-server) and Xcode 26 for macos/AppIcon.icon.
+# Needs the server in build/ (make scrcpy-server) and Xcode 26 for macos/AppIcon.icon.
 # The icon follows the system theme on macOS 26; macOS 15 shows the light version.
 # The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
 set -e
 ARCH=${1:?arch: arm64 or x86_64}
 VERSION=${2:?version, e.g. 0.1}
 ROOT=${0:A:h:h}
-SERVER=$ROOT/build/scrcpy-server-v4.1
+# The version in ScrcpyStreamClient.serverProtocolVersion. A test compares the two.
+SCRCPY_VERSION=5.2
+SERVER=$ROOT/build/scrcpy-server-v$SCRCPY_VERSION
 OUT=$ROOT/build/release/$ARCH
 APP=$OUT/Mirror.app
 [[ -f $SERVER ]] || { echo "missing $SERVER: run make scrcpy-server"; exit 1; }

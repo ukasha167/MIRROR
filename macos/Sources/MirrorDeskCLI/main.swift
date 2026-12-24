@@ -25,14 +25,9 @@ func makeAdb() -> AdbClient {
     do { return AdbClient(adbPath: try ToolLocator.find("adb")) } catch { fail("\(error)") }
 }
 
-func makeServer() async -> ScrcpyServer {
-    guard let scrcpy = try? ToolLocator.find("scrcpy"),
-          let out = try? await ProcessCommandRunner().run(scrcpy, ["--version"]),
-          let version = ScrcpyServer.parseClientVersion(out.stdout) else {
-        fail("scrcpy client not found")
-    }
-    guard let server = ScrcpyServer.locate(clientVersion: version) else {
-        fail("no scrcpy-server-v\(version); run scripts/build-scrcpy-server.sh")
+func makeServer() -> ScrcpyServer {
+    guard let server = ScrcpyServer.locate() else {
+        fail("no scrcpy-server-v\(ScrcpyStreamClient.serverProtocolVersion); run make scrcpy-server")
     }
     return server
 }
@@ -95,7 +90,7 @@ case "push":
 
 case "stream-check":
     let adb = makeAdb()
-    let server = await makeServer()
+    let server = makeServer()
     let phone: PhoneEndpoint
     do { phone = try await PhoneLocator(adb: adb).locate() } catch { fail("\(error)") }
     let mode: MirrorMode = args.dropFirst().first == "desk" ? .defaultDesk : .panelOff
@@ -133,7 +128,7 @@ case "stream-check":
 
 case "session-check":
     let adb = makeAdb()
-    let server = await makeServer()
+    let server = makeServer()
     do {
         try await SessionCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate())()
     } catch { fail("\(error)") }
@@ -149,7 +144,7 @@ case "locate":
 
 case "clipboard-roundtrip":
     let adb = makeAdb()
-    let server = await makeServer()
+    let server = makeServer()
     let phone: PhoneEndpoint
     do { phone = try await PhoneLocator(adb: adb).locate() } catch { fail("\(error)") }
 

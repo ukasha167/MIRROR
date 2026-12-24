@@ -13,7 +13,7 @@ final class FakePhone: @unchecked Sendable {
     let video: Bool
     var adbPath: String { dir.appendingPathComponent("adb").path }
     var adb: AdbClient { AdbClient(adbPath: adbPath) }
-    let server = ScrcpyServer(path: "/dev/null", version: "4.1")
+    let server = ScrcpyServer(path: "/dev/null", version: "5.2")
 
     private let lock = NSLock()
     private var stopped = false

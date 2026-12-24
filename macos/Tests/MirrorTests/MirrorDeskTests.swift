@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import MirrorDesk
+import MirrorRenderer
 
 /// Replays canned adb output keyed by the joined argument list.
 final class ScriptedRunner: CommandRunning, @unchecked Sendable {
@@ -174,20 +175,21 @@ struct ScrcpyLaunchTests {
         #expect(!config.serverArguments.contains { $0.hasPrefix("new_display") })
     }
 
-    @Test("Client version comes from scrcpy --version")
-    func clientVersion() {
-        #expect(ScrcpyServer.parseClientVersion("scrcpy 4.1 <https://github.com/Genymobile/scrcpy>\n\nDependencies") == "4.1")
-        #expect(ScrcpyServer.parseClientVersion("command not found") == nil)
+    @Test("The build and package scripts make the server version the app starts",
+          arguments: ["build-scrcpy-server.sh", "package-macos.sh"])
+    func scriptsNameTheServerVersion(script: String) throws {
+        let text = try String(contentsOfFile: "\(ScrcpyServer.repoRoot)/scripts/\(script)", encoding: .utf8)
+        #expect(text.contains("SCRCPY_VERSION=\(ScrcpyStreamClient.serverProtocolVersion)\n"))
     }
 
-    @Test("Server lookup only accepts the client's version")
+    @Test("Server lookup only accepts the version it is asked for")
     func serverLookup() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("build"), withIntermediateDirectories: true)
         try Data().write(to: dir.appendingPathComponent("build/scrcpy-server-v4.1"))
         defer { try? FileManager.default.removeItem(at: dir) }
-        #expect(ScrcpyServer.locate(clientVersion: "4.1", environment: [:], bundleResources: nil, repoRoot: dir.path)?.version == "4.1")
-        #expect(ScrcpyServer.locate(clientVersion: "5.0.1", environment: [:], bundleResources: nil, repoRoot: dir.path) == nil)
+        #expect(ScrcpyServer.locate(version: "4.1", environment: [:], bundleResources: nil, repoRoot: dir.path)?.version == "4.1")
+        #expect(ScrcpyServer.locate(version: "5.0.1", environment: [:], bundleResources: nil, repoRoot: dir.path) == nil)
     }
 }
 

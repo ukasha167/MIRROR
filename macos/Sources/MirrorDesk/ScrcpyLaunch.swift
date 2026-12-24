@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import MirrorRenderer
 
 /// How the phone appears on the Mac.
 public enum MirrorMode: Equatable, Sendable {
@@ -33,27 +34,26 @@ public enum MirrorMode: Equatable, Sendable {
     }
 }
 
-/// Our patched scrcpy-server and the version it was built for.
+/// Our build of scrcpy-server and the version it was built for.
 public struct ScrcpyServer: Equatable, Sendable {
     public var path: String
     public var version: String
 
     /// Looks for `scrcpy-server-v<version>` where the build script and app bundle put it.
-    /// The version must equal the client's (`scrcpy --version`), or the client rejects the server.
     public static func locate(
-        clientVersion: String,
+        version: String = ScrcpyStreamClient.serverProtocolVersion,
         environment: [String: String] = ProcessInfo.processInfo.environment,
         bundleResources: String? = Bundle.main.resourcePath,
         repoRoot: String = ScrcpyServer.repoRoot
     ) -> ScrcpyServer? {
-        let name = "scrcpy-server-v\(clientVersion)"
+        let name = "scrcpy-server-v\(version)"
         var candidates: [String] = []
         if let override = environment["MIRROR_SCRCPY_SERVER"] { candidates.append(override) }
         if let res = bundleResources { candidates.append("\(res)/\(name)") }
         candidates.append("\(NSHomeDirectory())/Library/Application Support/Mirror/\(name)")
         candidates.append("\(repoRoot)/build/\(name)")
         for path in candidates where FileManager.default.fileExists(atPath: path) {
-            return ScrcpyServer(path: path, version: clientVersion)
+            return ScrcpyServer(path: path, version: version)
         }
         return nil
     }
@@ -65,11 +65,4 @@ public struct ScrcpyServer: Equatable, Sendable {
         for _ in 0..<4 { url.deleteLastPathComponent() } // MirrorDesk, Sources, macos
         return url.path
     }()
-
-    /// Reads the version from `scrcpy --version` ("scrcpy 4.1 <https://...>").
-    public static func parseClientVersion(_ output: String) -> String? {
-        let fields = output.split(whereSeparator: \.isWhitespace)
-        guard fields.count >= 2, fields[0] == "scrcpy" else { return nil }
-        return String(fields[1])
-    }
 }

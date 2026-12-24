@@ -108,17 +108,8 @@ public final class DeskController: ObservableObject {
             // Before `adb` is set, so no session of this run has a forward yet.
             await client.removeOwnForwards()
             adb = client
-            // The scrcpy client is only asked for its version, which picks our server build.
-            let scrcpy = try ToolLocator.find("scrcpy")
-            let out = try await ProcessCommandRunner().run(scrcpy, ["--version"])
-            guard let version = ScrcpyServer.parseClientVersion(out.stdout) else {
-                status = "Could not read scrcpy version"
-                return
-            }
-            server = ScrcpyServer.locate(clientVersion: version)
-            if server == nil {
-                status = "No patched server for scrcpy \(version). Run scripts/build-scrcpy-server.sh"
-            }
+            server = ScrcpyServer.locate()
+            if server == nil { status = "The phone server is missing. Run make scrcpy-server" }
         } catch {
             status = "\(error)"
         }
