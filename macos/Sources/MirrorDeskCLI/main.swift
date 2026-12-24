@@ -10,11 +10,13 @@ import CoreVideo
 //   swift run mirror-desk stream-check [desk [package]]  native decoder gets frames for 5 s;
 //                                             with a package, it opens on the virtual display
 //   swift run mirror-desk session-check       parallel sessions, no leftovers, orphans exit
+//   swift run mirror-desk latency-check       touch to first changed frame, 40 presses in Calculator;
+//                                             MIRROR_SERIAL picks the connection
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -131,6 +133,22 @@ case "session-check":
     let server = makeServer()
     do {
         try await SessionCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate())()
+    } catch { fail("\(error)") }
+
+case "latency-check":
+    let adb = makeAdb()
+    let server = makeServer()
+    do {
+        let phone: PhoneEndpoint
+        if let forced = ProcessInfo.processInfo.environment["MIRROR_SERIAL"] {
+            guard let device = try await adb.devices().first(where: { $0.serial == forced && $0.isReady }) else {
+                fail("MIRROR_SERIAL is not a connected phone")
+            }
+            phone = PhoneEndpoint(serial: device.serial, transport: device.transport, model: device.model ?? "phone")
+        } else {
+            phone = try await PhoneLocator(adb: adb).locate()
+        }
+        try await LatencyCheck(adb: adb, server: server, phone: phone)()
     } catch { fail("\(error)") }
 
 case "locate":

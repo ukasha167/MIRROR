@@ -1,0 +1,201 @@
+import Foundation
+import Network
+@testable import MirrorLink
+
+/// A phone with a running helper. It speaks the protocol over real TLS and follows the rules of
+/// protocol/README.md for sessions: a resumed session closes the old control connection at once and
+/// the old video connection at the first key frame on the new one.
+///
+/// Each frame it sends carries the next number, so a test can see a gap or a repeat.
+actor LinkFakePhone {
+    struct Settings: Sendable {
+        var major = LinkVersion.major
+        /// False: the phone takes the connection and says nothing.
+        var answersHello = true
+        /// Sent right after Welcome on every connection.
+        var afterWelcome = Data()
+        /// Sent in place of Welcome.
+        var insteadOfWelcome: Data?
+        /// False: a new video connection gets its configuration and then nothing.
+        var sendsKeyFrames = true
+        var openSessionFailure: Failure?
+        var delay = Duration.zero
+    }
+
+    private final class Session {
+        var control: (socket: LinkFakeSocket, path: UInt16)?
+        var video: (socket: LinkFakeSocket, path: UInt16)?
+        var nextVideo: (socket: LinkFakeSocket, path: UInt16)?
+        var audio: (socket: LinkFakeSocket, path: UInt16)?
+    }
+
+    nonisolated let identity: MacIdentity
+    nonisolated let mac: MacIdentity
+    private var settings = Settings()
+    private var listeners: [LinkFakeListener] = []
+    private var sockets: [ObjectIdentifier: LinkFakeSocket] = [:]
+    private var sessions: [UUID: Session] = [:]
+    private var silentPaths: Set<UInt16> = []
+    private var frames: UInt32 = 0
+    private(set) var received: [LinkMessage] = []
+    private(set) var accepted = 0
+
+    init(mac: MacIdentity) throws {
+        identity = try MacIdentity()
+        self.mac = mac
+    }
+
+    /// Opens one more way in.
+    func addPath(_ kind: LinkPath.Kind = .lastAddress) async throws -> LinkPath {
+        let port = LinkBox<UInt16>(0)
+        let listener = try await LinkFakeListener(identity: identity, mac: mac.certificate) { [weak self] socket in
+            Task { await self?.serve(socket, on: port.value) }
+        }
+        port.value = listener.port
+        listeners.append(listener)
+        return LinkPath(kind, host: "127.0.0.1", port: listener.port, helperPort: 47113)!
+    }
+
+    nonisolated func credentials(mac other: MacIdentity? = nil, phone: Data? = nil) throws -> LinkCredentials {
+        try LinkCredentials(identity: other ?? mac, phoneCertificate: phone ?? identity.certificate, build: "test")
+    }
+
+    // What a test can do to the phone
+
+    func change(_ edit: @Sendable (inout Settings) -> Void) { edit(&settings) }
+
+    /// The path stays open and carries nothing, like Wi-Fi out of range.
+    func silence(_ path: LinkPath) { silentPaths.insert(path.port) }
+    func unsilence(_ path: LinkPath) { silentPaths.remove(path.port) }
+
+    /// Closes every connection, like a cable that is pulled. The path takes new ones.
+    func cut() {
+        sockets.values.forEach { $0.close() }
+        sockets = [:]
+    }
+
+    /// Nothing listens any more, and every connection is gone.
+    func stop() {
+        listeners.forEach { $0.stop() }
+        listeners = []
+        cut()
+    }
+
+    func forgetSessions() { sessions = [:] }
+
+    func sendFrame(key: Bool = false) {
+        frames += 1
+        for session in sessions.values { send(VideoFrame(timeUs: UInt64(frames), keyFrame: key, data: Data(count: 8)), to: session) }
+    }
+
+    func sendSound() {
+        frames += 1
+        for case let audio? in sessions.values.map(\.audio) where !silentPaths.contains(audio.path) {
+            audio.socket.send(AudioPacket(timeUs: UInt64(frames), data: Data(count: 8)))
+        }
+    }
+
+    func sendControl(_ message: some LinkPayload) {
+        sessions.values.compactMap(\.control).forEach { $0.socket.send(message) }
+    }
+
+    /// Bytes on the video connection as they are, for frames that are cut off or wrong.
+    func sendRawVideo(_ bytes: Data) { sessions.values.compactMap(\.video).forEach { $0.socket.send(bytes) } }
+
+    func closeVideo() { sessions.values.compactMap(\.video).forEach { $0.socket.close() } }
+
+    var openConnections: Int { sockets.count }
+    var held: Set<UUID> { Set(sessions.keys) }
+
+    // The helper
+
+    private func serve(_ socket: LinkFakeSocket, on path: UInt16) async {
+        accepted += 1
+        sockets[ObjectIdentifier(socket)] = socket
+        defer {
+            socket.close()
+            sockets[ObjectIdentifier(socket)] = nil
+        }
+        do {
+            guard case .hello(let hello)? = try await socket.next() else { return }
+            received.append(.hello(hello))
+            if settings.delay > .zero { try await Task.sleep(for: settings.delay) }
+            if !settings.answersHello || silentPaths.contains(path) { return try await wait(socket) }
+            if let other = settings.insteadOfWelcome {
+                socket.send(other)
+                return try await wait(socket)
+            }
+            if hello.channel != .control, sessions[hello.session] == nil {
+                socket.send(Failure(code: .unknownSession, detail: "no such session"))
+                return try await wait(socket)
+            }
+            await socket.open(hello.channel)
+            socket.send(Welcome(major: settings.major, minor: 0, build: "fake", model: "Fake", heldSessions: UInt8(sessions.count)))
+            if !settings.afterWelcome.isEmpty { socket.send(settings.afterWelcome) }
+            attach(socket, hello, path)
+            while let message = try await socket.next() {
+                received.append(message)
+                if !silentPaths.contains(path) { answer(message, socket, path) }
+            }
+        } catch {
+            // The Mac is gone, or a test cut the connection.
+        }
+    }
+
+    private func wait(_ socket: LinkFakeSocket) async throws {
+        while try await socket.next() != nil {}
+    }
+
+    private func attach(_ socket: LinkFakeSocket, _ hello: Hello, _ path: UInt16) {
+        guard let session = sessions[hello.session] else { return }
+        if hello.channel == .audio {
+            session.audio?.socket.close()
+            session.audio = (socket, path)
+            socket.send(AudioConfig(codec: .opus, sampleRate: 48000, channels: 2, setup: Data()))
+            return
+        }
+        guard hello.channel == .video else { return }
+        socket.send(VideoConfig(codec: .h265, width: 1080, height: 2340, parameterSets: Data([1])))
+        if session.video == nil { session.video = (socket, path) } else { session.nextVideo = (socket, path) }
+        if settings.sendsKeyFrames { sendFrame(key: true) }
+    }
+
+    private func send(_ frame: VideoFrame, to session: Session) {
+        if frame.keyFrame, let next = session.nextVideo {
+            session.video?.socket.close()
+            session.video = next
+            session.nextVideo = nil
+        }
+        guard let video = session.video, !silentPaths.contains(video.path) else { return }
+        video.socket.send(frame)
+    }
+
+    private func answer(_ message: LinkMessage, _ socket: LinkFakeSocket, _ path: UInt16) {
+        switch message {
+        case .ping(let ping):
+            socket.send(Pong(sequence: ping.sequence, macTimeUs: ping.macTimeUs, phoneTimeUs: 1))
+        case .openSession(let request):
+            if let failure = settings.openSessionFailure { return socket.send(failure) }
+            let old = sessions[request.session]
+            if let control = old?.control, control.socket !== socket { control.socket.close() }
+            let session = old ?? Session()
+            session.control = (socket, path)
+            sessions[request.session] = session
+            socket.send(SessionOpened(session: request.session, resumed: old != nil, displayId: 7, width: request.width, height: request.height))
+        case .closeSession(let request):
+            sessions[request.session] = nil
+            socket.send(SessionEnded(session: request.session, reason: .closedByMac))
+        case .requestKeyFrame:
+            sendFrame(key: true)
+        default:
+            break
+        }
+    }
+}
+
+extension LinkPath {
+    var port: UInt16 {
+        guard case .hostPort(_, let port) = endpoint else { return 0 }
+        return port.rawValue
+    }
+}
