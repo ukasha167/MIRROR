@@ -44,6 +44,52 @@ struct TrackpadScrollTests {
                 == [.touch(.move, CGPoint(x: 500, y: 1910))])
     }
 
+    /// The drag's points for `moves`, from the middle of the screen.
+    private func drag(_ moves: [CGVector]) -> [CGPoint] {
+        var t = TrackpadScrollTranslator(screen: screen)
+        let at = CGPoint(x: 500, y: 1000)
+        _ = t.handle(phase: .began, location: at, delta: .zero, wheelDelta: .zero)
+        return moves.flatMap { t.handle(phase: .changed, location: at, delta: $0, wheelDelta: .zero) }.map {
+            guard case .touch(_, let point) = $0 else { return .zero }
+            return point
+        }
+    }
+
+    @Test("A slanted swipe stays flat, so that apps turn their pages")
+    func slantedSwipe() {
+        // 30 degrees.
+        #expect(drag([CGVector(dx: -52, dy: 30), CGVector(dx: -52, dy: 30)]) == [CGPoint(x: 448, y: 1000), CGPoint(x: 396, y: 1000)])
+        #expect(drag([CGVector(dx: 30, dy: -52)]) == [CGPoint(x: 500, y: 948)])
+    }
+
+    @Test("A diagonal drag moves both ways, for maps and photos")
+    func diagonal() {
+        #expect(drag([CGVector(dx: 40, dy: 40), CGVector(dx: 40, dy: 5)]) == [CGPoint(x: 540, y: 1040), CGPoint(x: 580, y: 1045)])
+    }
+
+    @Test("A drag that turns away from its axis is let go")
+    func turnsAway() {
+        #expect(drag([CGVector(dx: 20, dy: 0), CGVector(dx: 0, dy: 40), CGVector(dx: 5, dy: 10)])
+                == [CGPoint(x: 520, y: 1000), CGPoint(x: 520, y: 1040), CGPoint(x: 525, y: 1050)])
+    }
+
+    @Test("The first pixels wait for the axis, and none is lost")
+    func firstPixels() {
+        #expect(drag([CGVector(dx: 3, dy: 2), CGVector(dx: 3, dy: 1), CGVector(dx: 6, dy: 1)]) == [CGPoint(x: 512, y: 1000)])
+    }
+
+    @Test("A sideways drag lifts once at the edge, so that it turns one page")
+    func sideEdge() {
+        var t = TrackpadScrollTranslator(screen: screen)
+        let at = CGPoint(x: 100, y: 1000), edge = CGPoint(x: TrackpadScrollTranslator.edgeMargin, y: 1000)
+        _ = t.handle(phase: .began, location: at, delta: .zero, wheelDelta: .zero)
+        #expect(t.handle(phase: .changed, location: at, delta: CGVector(dx: -200, dy: 0), wheelDelta: .zero)
+                == [.touch(.move, edge), .touch(.up, edge)])
+        #expect(t.handle(phase: .changed, location: at, delta: CGVector(dx: -50, dy: 0), wheelDelta: .zero).isEmpty)
+        #expect(t.handle(phase: .ended, location: at, delta: .zero, wheelDelta: .zero).isEmpty)
+        #expect(t.handle(phase: .began, location: at, delta: .zero, wheelDelta: .zero) == [.touch(.down, at)])
+    }
+
     @Test("A changed event without began starts a drag")
     func lateStart() {
         var t = TrackpadScrollTranslator(screen: screen)
