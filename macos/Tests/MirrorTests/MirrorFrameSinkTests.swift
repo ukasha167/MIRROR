@@ -9,10 +9,10 @@ import Testing
 @MainActor
 struct MirrorFrameSinkTests {
     /// Red above blue, in BT.709 video range.
-    private func picture() throws -> CVPixelBuffer {
+    private func picture(width: Int = 64) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
+        CVPixelBufferCreate(nil, width, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
         let buffer = try #require(made)
         CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
@@ -49,6 +49,26 @@ struct MirrorFrameSinkTests {
         view.frames.close()
         view.frames.submit(pixelBuffer: pictures[3])
         #expect(shows(view.layer, pictures[2]))
+    }
+
+    /// Core Animation drops the animations of a layer that is not on screen, so this one counts them.
+    private final class CountingLayer: CALayer {
+        nonisolated(unsafe) var fades = 0
+        override func add(_ animation: CAAnimation, forKey key: String?) {
+            if animation is CATransition { fades += 1 }
+            super.add(animation, forKey: key)
+        }
+    }
+
+    @Test("The first picture of another size fades in, and no other one")
+    func fade() throws {
+        let layer = CountingLayer()
+        let frames = MirrorFrameSink(layer: layer)
+        for (width, fades) in [(64, 0), (64, 0), (128, 1), (128, 1), (64, 2)] {
+            let picture = try picture(width: width)
+            frames.submit(pixelBuffer: picture)
+            #expect(layer.fades == fades && shows(layer, picture))
+        }
     }
 
     @Test("The window's occlusion notice reaches the frames")
