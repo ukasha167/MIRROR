@@ -36,7 +36,9 @@ final class ScrcpyArguments {
             "flex_display=true",
             // The apps of a display that closes move to the phone's screen instead of ending.
             "vd_destroy_content=false",
-            "vd_system_decorations=" + request.systemBars,
+            // Android's own taskbar would lie over Mirror Home's dock. A display with a home screen has
+            // the wallpaper without it. On an Android without such displays the server turns the bars on.
+            "vd_system_decorations=false", "vd_home=" + request.systemBars,
             // The keyboard opens on this display, not on the locked phone.
             "display_ime_policy=local",
             "clipboard_autosync=false",
