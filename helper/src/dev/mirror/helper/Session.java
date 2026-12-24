@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * onEnded runs without the lock.
  */
 final class Session implements ChildListener {
-    /** Silence after which the connections close. */
+    /** Silence after which the connections close, and picture and sound stop. */
     static final long SILENT_MS = 10_000;
     /** Silence after which the display closes. */
     static final long HOLD_MS = 70_000;
@@ -100,6 +100,11 @@ final class Session implements ChildListener {
         if (link == control && state != State.ENDED) video.requestKeyFrame();
     }
 
+    synchronized void setBitRate(ControlLink link, int bitsPerSecond) {
+        if (link == control && state != State.ENDED) video.setBitRate(bitsPerSecond);
+    }
+
+    /** Pauses the sound too: the child has one pause for both. */
     synchronized void pauseVideo(ControlLink link, boolean paused) {
         if (link == control && state != State.ENDED) video.pause(paused);
     }
@@ -122,6 +127,7 @@ final class Session implements ChildListener {
         if (audio != null) audio.close();
         audio = new AudioQueue(timers, onClose);
         if (audioConfig != null) audio.config(audioConfig);
+        video.heardAgain();
         return audio;
     }
 
@@ -239,7 +245,10 @@ final class Session implements ChildListener {
             if (state == State.ENDED) return;
             long quietMs = timers.nowMs() - lastHeardMs;
             if (quietMs < HOLD_MS) {
-                if (quietMs >= SILENT_MS) closeConnections();
+                if (quietMs >= SILENT_MS) {
+                    closeConnections();
+                    video.unheard();
+                }
                 long next = quietMs < SILENT_MS ? SILENT_MS : HOLD_MS;
                 silence = timers.after(next - quietMs, this::checkSilence);
                 return;

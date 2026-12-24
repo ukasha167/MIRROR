@@ -112,8 +112,7 @@ final class ControlConnection implements ControlLink {
     private boolean forward(LinkMessage message, Session current) {
         switch (message.type()) {
             case SET_BIT_RATE:
-                // scrcpy-server has no message for this yet. LinkReport keeps showing the real rate.
-                Trace.log("SetBitRate " + SessionRequest.clampBitRate(((SetBitRate) message).bitsPerSecond) + " has no effect");
+                current.setBitRate(this, SessionRequest.clampBitRate(((SetBitRate) message).bitsPerSecond));
                 return true;
             case REQUEST_KEY_FRAME:
                 current.requestKeyFrame(this);

@@ -34,19 +34,31 @@ import java.nio.charset.StandardCharsets;
 final class ControlMessages {
     private static final int LARGEST = 1 << 18;
     private static final int START_APP = 16;
-    private static final byte RESET_VIDEO = 17;
+    /** 124 to 127 exist only in our fork. The helper alone sends 124 to 126, so the Mac may not. */
+    private static final byte SET_VIDEO_BIT_RATE = 124;
+    private static final byte REQUEST_KEY_FRAME = 125;
+    private static final byte SET_CAPTURE_PAUSED = 126;
     private static final byte HEARTBEAT = 127;
 
     private ControlMessages() {}
 
-    /** Not in upstream scrcpy: tells our fork that its client is still there. */
+    /** Tells the server that its client is still there. */
     static byte[] heartbeat() {
         return new byte[] {HEARTBEAT};
     }
 
-    /** Starts the encoder again. Its first frame is a key frame. */
+    /** The encoder goes on, unless the picture is still: then the server starts it again. */
     static byte[] requestKeyFrame() {
-        return new byte[] {RESET_VIDEO};
+        return new byte[] {REQUEST_KEY_FRAME};
+    }
+
+    static byte[] setVideoBitRate(int bitsPerSecond) {
+        return ByteBuffer.allocate(5).put(SET_VIDEO_BIT_RATE).putInt(bitsPerSecond).array();
+    }
+
+    /** Stops the encoder and the sound. After a pause, parameter sets and a key frame come first. */
+    static byte[] setCapturePaused(boolean paused) {
+        return new byte[] {SET_CAPTURE_PAUSED, (byte) (paused ? 1 : 0)};
     }
 
     static byte[] startApp(String packageName) {

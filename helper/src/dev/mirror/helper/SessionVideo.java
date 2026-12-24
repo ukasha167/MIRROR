@@ -20,7 +20,14 @@ final class SessionVideo {
     /** Replaces the current one at the next key frame. */
     private VideoQueue next;
     private boolean attachedOnce;
+    /** The Mac wants no picture. */
     private boolean paused;
+    /** Nobody has listened since the Mac went silent. */
+    private boolean unheard;
+    private boolean childPaused;
+    /** Frames were left out, so the next ones cannot be decoded without a key frame. */
+    private boolean needsKeyFrame;
+    private int bitRate;
     private int width;
     private int height;
     private byte[] config;
@@ -28,6 +35,7 @@ final class SessionVideo {
     SessionVideo(Object lock, SessionRequest request, Timers timers) {
         this.lock = lock;
         this.request = request;
+        bitRate = request.bitRate;
         this.timers = timers;
     }
 
@@ -60,6 +68,7 @@ final class SessionVideo {
         config = Session.frame(new VideoConfig(request.videoCodec, width, height, parameterSets));
         if (current != null) current.config(config);
         if (next != null) next.config(config);
+        updatePause();
     }
 
     void frame(byte[] message, boolean keyFrame) {
@@ -68,23 +77,33 @@ final class SessionVideo {
             if (current != null) current.close();
             current = next;
             next = null;
+            needsKeyFrame = false;
+            current.frame(message, true);
+            updatePause();
+            return;
         }
-        if (current != null && !paused) current.frame(message, keyFrame);
+        if (current == null || paused) return;
+        if (keyFrame) needsKeyFrame = false;
+        if (!needsKeyFrame) current.frame(message, keyFrame);
     }
 
     /** A new connection starts unpaused. */
     void attach(VideoQueue queue) {
+        // The end of the child's pause brings a key frame.
+        boolean startsAgain = childPaused;
+        if (startsAgain) startBuffer.clear();
         paused = false;
+        heardAgain();
         if (config != null) queue.config(config);
         if (!attachedOnce) {
             attachedOnce = true;
             current = queue;
             // Without a frame yet, the encoder's first one is a key frame anyway.
-            if (!startBuffer.moveTo(queue) && config != null) requestKeyFrame();
+            if (!startBuffer.moveTo(queue) && config != null && !startsAgain) requestKeyFrame();
         } else {
             if (next != null) next.close();
             next = queue;
-            requestKeyFrame();
+            if (!startsAgain) requestKeyFrame();
         }
         scheduleReport();
     }
@@ -93,22 +112,49 @@ final class SessionVideo {
     void detach(VideoQueue queue) {
         if (current == queue) current = null;
         if (next == queue) next = null;
+        updatePause();
         scheduleReport();
     }
 
     void requestKeyFrame() {
-        child.send(ControlMessages.requestKeyFrame());
+        // The end of a pause brings one.
+        if (!childPaused) child.send(ControlMessages.requestKeyFrame());
+    }
+
+    void setBitRate(int bitsPerSecond) {
+        if (bitsPerSecond == bitRate) return;
+        bitRate = bitsPerSecond;
+        child.send(ControlMessages.setVideoBitRate(bitsPerSecond));
+    }
+
+    void pause(boolean newPaused) {
+        if (paused && !newPaused) needsKeyFrame = true;
+        paused = newPaused;
+        updatePause();
+        scheduleReport();
+    }
+
+    /** The Mac is silent: the display stays, its picture and sound stop. */
+    void unheard() {
+        unheard = true;
+        updatePause();
+    }
+
+    /** A connection for picture or sound is back. */
+    void heardAgain() {
+        unheard = false;
+        updatePause();
     }
 
     /**
-     * scrcpy-server cannot pause its encoder, so a paused session only saves the network. The
-     * frames after a pause need a new key frame.
+     * Before its first parameter sets the child has not told its size, and a new connection takes
+     * over with a key frame. A pause waits for both.
      */
-    void pause(boolean newPaused) {
-        boolean continues = paused && !newPaused;
-        paused = newPaused;
-        if (continues) requestKeyFrame();
-        scheduleReport();
+    private void updatePause() {
+        boolean wanted = unheard || (paused && config != null && next == null);
+        if (wanted == childPaused) return;
+        childPaused = wanted;
+        child.send(ControlMessages.setCapturePaused(wanted));
     }
 
     /** The control connection that gets LinkReport once a second, or null. */
@@ -139,17 +185,19 @@ final class SessionVideo {
     private void report() {
         ControlLink link;
         VideoQueue queue;
+        int rate;
         synchronized (lock) {
             if (report == null) return;
             report = null;
             link = reportLink;
             queue = current != null ? current : next;
+            rate = bitRate;
             scheduleReport();
         }
         if (link == null || queue == null) return;
         queue.check();
         VideoQueue.Report state = queue.report();
         link.send(new LinkReport(state.queuedBytes, (int) Math.min(0xffff, state.oldestMs), state.droppedFrames,
-            request.bitRate));
+            rate));
     }
 }

@@ -120,7 +120,7 @@ public final class SessionTest {
         Check.equal(1, test.starter.children.size());
 
         VideoQueue video = test.session.attachVideo(() -> {});
-        Check.equal(1, test.child.keyFrameRequests());
+        Check.equal("10", test.child.pauses());
         test.child.events.videoFrame(2, false, new byte[1]);
         test.child.events.videoFrame(3, true, new byte[1]);
         Check.equal(CONFIG, type(video.take()));
@@ -205,21 +205,6 @@ public final class SessionTest {
         test.session.detachVideo(video);
         test.ping(test.link, 3_000);
         Check.equal(3L, test.link.sent.stream().filter(message -> message instanceof LinkReport).count());
-    }
-
-    public static void aPauseEndsWithAKeyFrame() throws Exception {
-        SessionTest test = new SessionTest();
-        test.child.open(57);
-        VideoQueue video = test.session.attachVideo(() -> {});
-        test.session.pauseVideo(test.link, true);
-        test.child.events.videoFrame(2, false, new byte[] {42});
-        test.session.pauseVideo(test.link, false);
-        Check.equal(1, test.child.keyFrameRequests());
-        video.take();
-        video.take();
-        test.child.events.videoFrame(3, true, new byte[] {43});
-        byte[] next = video.take();
-        Check.equal((byte) 43, next[next.length - 1]);
     }
 
     /** A packet of 20 ms in which every sample has this value. */

@@ -38,7 +38,7 @@ final class StartBuffer {
         return usable;
     }
 
-    private void clear() {
+    void clear() {
         frames.clear();
         bytes = 0;
     }

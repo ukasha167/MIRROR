@@ -6,7 +6,7 @@ import java.lang.reflect.Method;
 /** Runs every static method without parameters of the classes below. Exits with 1 after a failure. */
 public final class AllTests {
     private static final Class<?>[] CLASSES = {
-        RuleTest.class, FilesTest.class, ScrcpyTest.class, QueueTest.class, SessionTest.class, ConnectionTest.class,
+        RuleTest.class, FilesTest.class, ScrcpyTest.class, QueueTest.class, SessionTest.class, PauseTest.class, ConnectionTest.class,
     };
 
     public static void main(String[] args) throws Exception {

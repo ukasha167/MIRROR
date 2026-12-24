@@ -14,6 +14,8 @@ import dev.mirror.link.LinkMessages.RequestKeyFrame;
 import dev.mirror.link.LinkMessages.ScrcpyControl;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SessionOpened;
+import dev.mirror.link.LinkMessages.SetBitRate;
+import dev.mirror.link.LinkMessages.SetVideoPaused;
 import dev.mirror.link.LinkMessages.VideoConfig;
 import dev.mirror.link.LinkMessages.VideoFrame;
 import java.io.IOException;
@@ -98,6 +100,9 @@ public final class ConnectionTest {
             control.send(new ScrcpyControl(new byte[] {4, 0}));
             control.send(new RequestKeyFrame());
             until("both reach the child", () -> child.count(4) == 1 && child.keyFrameRequests() == 1);
+            control.send(new SetBitRate(1_000));
+            control.send(new SetVideoPaused(true));
+            until("the lowest bit rate, then a pause", () -> child.bitRate() == 2_000_000 && child.pauses().equals("1"));
 
             control.send(new CloseSession(Samples.ID));
             Check.equal(EndReason.CLOSED_BY_MAC, control.next(SessionEnded.class).reason);

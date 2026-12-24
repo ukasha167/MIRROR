@@ -46,11 +46,25 @@ final class FakeChild implements Child {
     }
 
     int keyFrameRequests() {
-        return count(17);
+        return count(125);
     }
 
     int beats() {
         return count(127);
+    }
+
+    /** Each pause (1) and its end (0), in order. */
+    synchronized String pauses() {
+        StringBuilder all = new StringBuilder();
+        for (byte[] message : sent) if (message[0] == 126) all.append(message[1]);
+        return all.toString();
+    }
+
+    /** The last bit rate it was told, or 0. */
+    synchronized int bitRate() {
+        int last = 0;
+        for (byte[] message : sent) if (message[0] == 124) last = java.nio.ByteBuffer.wrap(message).getInt(1);
+        return last;
     }
 
     /** The first events of a real child. */
