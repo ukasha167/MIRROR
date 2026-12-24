@@ -70,6 +70,15 @@ public enum PhoneApps {
         return parse(out.stdout)
     }
 
+    /// The activity in front on `display`, such as `com.example/.Main`, from the output of
+    /// `dumpsys activity activities`. It has a block for each display, `Display #57 (activities ...`,
+    /// with the line `topResumedActivity=ActivityRecord{<hash> u0 com.example/.Main t123}`.
+    public static func front(onDisplay display: Int, in dump: String) -> String? {
+        guard let block = dump.components(separatedBy: "Display #").first(where: { $0.hasPrefix("\(display) ") }),
+              let line = block.split(separator: "\n").first(where: { $0.contains("topResumedActivity=") }) else { return nil }
+        return line.split(separator: " ").first { $0.contains("/") }.map(String.init)
+    }
+
     /// The app's icon pulled by `load`, if any.
     public static func icon(for package: String) -> URL? {
         let url = iconCache.appendingPathComponent("\(package).png")

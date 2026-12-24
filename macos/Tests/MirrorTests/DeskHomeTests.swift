@@ -123,3 +123,19 @@ struct DeskHomeTests {
         #expect(soloWindow.deskHandles(.home) && solo.homes.isEmpty)
     }
 }
+
+struct FrontActivityTests {
+    @Test("The activity in front is read for one display, not for another")
+    func front() {
+        let dump = """
+        Display #0 (activities from top to bottom):
+          * Task{a1 #1 type=home}
+        Display #57 (activities from top to bottom):
+          * Task{b2 #9 type=standard}
+            topResumedActivity=ActivityRecord{c3 u0 dev.mirror.companion/.home.HomeActivity t9}
+          Resumed activities in task display areas (from top to bottom):
+        """
+        #expect(PhoneApps.front(onDisplay: 57, in: dump) == "dev.mirror.companion/.home.HomeActivity")
+        #expect(PhoneApps.front(onDisplay: 0, in: dump) == nil && PhoneApps.front(onDisplay: 5, in: dump) == nil)
+    }
+}

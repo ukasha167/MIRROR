@@ -15,13 +15,15 @@ import CoreVideo
 //   swift run mirror-desk latency-check link [wifi]  the same over the new link; needs the cable
 //   swift run mirror-desk link-check          the new link: pair, touch, lose and resume, move
 //                                             between USB and Wi-Fi, leave nothing behind
-//                                             (both link checks replace the phone's pairing)
+//                                             (every link check replaces the phone's pairing)
+//   swift run mirror-desk home-check [folder] Mirror Home over the new link: open, find and touch
+//                                             an app, Home, Back. Saves pictures in the folder.
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -145,6 +147,10 @@ case "session-check":
 
 case "link-check":
     do { try await LinkCheck(adb: makeAdb(), server: makeServer())() } catch { fail(describe(error)) }
+
+case "home-check":
+    let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    do { try await HomeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
 
 case "latency-check" where args.dropFirst().first == "link":
     let server = makeServer()

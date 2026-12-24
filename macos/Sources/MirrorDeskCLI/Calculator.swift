@@ -17,8 +17,7 @@ struct Calculator {
     func open(on phone: PhoneEndpoint, serverPath: String) async throws {
         let config = NativeMirrorConfig(mode: Self.mode, serverPath: serverPath, transport: phone.transport, soloApp: true)
         session.onPicture = { [watch] in watch.add($0, at: .now) }
-        try await session.start(config, on: phone, app: nil)
-        session.sendControl(ScrcpyControlEncoder.startApp(packageName: Self.package))
+        try await session.start(config, on: phone, app: Self.package)
         try await Task.sleep(for: .seconds(4))
         guard size != nil else { throw CheckFailure("no picture from the phone, or its size \(watch.size) is out of range") }
     }
