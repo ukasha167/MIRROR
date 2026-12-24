@@ -34,14 +34,13 @@ struct ResizeCheck {
     }
 
     private func run(_ temporary: TemporaryLink) async throws {
-        for _ in 0..<40 where await temporary.link.phone?.screen == nil { try await Task.sleep(for: .milliseconds(50)) }
-        guard let screen = await temporary.link.phone?.screen else { throw CheckFailure("the phone did not tell the size of its screen") }
+        guard let screen = await temporary.screen() else { throw CheckFailure("the phone did not tell the size of its screen") }
         let own = AppLayout(onDisplay: 0, in: try await dump(temporary.phone))
         guard own?.width == Int(screen.width) else { throw CheckFailure("the helper says \(Int(screen.width)) dp, Android \(own?.width ?? 0) dp") }
         print("ok: the phone's screen is \(Int(screen.width)) x \(Int(screen.height)) dp")
         let window = MirrorWindowController(
             phone: temporary.phone, adbPath: adb.adbPath, serverPath: server.path, mode: .defaultDesk, phoneShape: true,
-            phoneSize: CGSize(width: screen.width, height: screen.height), session: LinkWindowSession(link: temporary.link))
+            phoneSize: screen, session: LinkWindowSession(link: temporary.link))
         window.onStatus = { print("note: \($0)") }
         defer { window.close() }
 

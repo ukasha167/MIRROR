@@ -31,7 +31,8 @@ extension MirrorWindowController {
         displayIsNew = false
         usesHome = soloApp == nil && session.hasHome
         lacksTasks = false
-        let config = NativeMirrorConfig(mode: currentMode, serverPath: serverPath, transport: phone.transport,
+        startMode = currentMode
+        let config = NativeMirrorConfig(mode: startMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
         let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
         Task {
@@ -91,7 +92,10 @@ extension MirrorWindowController {
         if mode == .panelOff, panelOffWanted {
             session.sendControl(ScrcpyControlEncoder.setDisplayPower(on: false))
         }
-        if isDesk { deskSessionStarted() }
+        guard isDesk else { return }
+        // The user may have changed the size before there was a session to tell.
+        if currentMode != startMode { sendDisplaySize() }
+        deskSessionStarted()
     }
 
     /// Repeats what the phone missed while it was away.

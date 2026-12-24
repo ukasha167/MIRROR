@@ -18,6 +18,7 @@ struct DisplayScaleTests {
             serverPath: "", mode: .defaultDesk, app: app, phoneShape: phoneShape, phoneSize: pixel, session: session)
         window.findScreen = { _ in CGRect(x: 0, y: 0, width: 1440, height: 860) }
         window.sizeDeskWindow()
+        window.startSession()
         window.received(.live)
         return window
     }
@@ -78,6 +79,17 @@ struct DisplayScaleTests {
         #expect(window.scale.zoom >= 0.499)
         for _ in 0..<20 { window.perform(.larger) }
         #expect(abs(width(window) - dp) <= dp / 200 && window.window.frame.height <= 860)
+    }
+
+    @Test("Cmd-minus never enlarges a window, also when a small screen made it open below the least zoom")
+    func smallScreen() {
+        let window = window(phoneShape: true)
+        window.findScreen = { _ in CGRect(x: 0, y: 0, width: 1024, height: 500) }
+        window.sizeDeskWindow()
+        let (width, zoom) = (window.chrome.picture.frame.width, window.scale.zoom)
+        #expect(zoom < DisplayScale.zooms.lowerBound)
+        window.perform(.smaller)
+        #expect(window.chrome.picture.frame.width <= width && window.scale.zoom <= zoom)
     }
 
     @Test("Cmd-9 gives every window the phone's shape, and Cmd-0 the one it opened with")

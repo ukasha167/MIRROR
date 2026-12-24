@@ -53,6 +53,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var status: WindowStatus { didSet { showStatus() } }
     var closing = false
     var retryTask: Task<Void, Never>?
+    /// What the session was started with.
+    var startMode = MirrorMode.panelOff
     /// The phone made a new, empty display while it was away.
     var displayIsNew = false
 

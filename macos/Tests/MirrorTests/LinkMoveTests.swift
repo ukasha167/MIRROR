@@ -126,4 +126,14 @@ struct LinkMoveTests {
         for message in [Data([1]), half, half, Data([2])] { held.add(.control(message), now: .zero) }
         #expect(held.take(now: .zero) == [.control(half), .control(Data([2]))])
     }
+
+    @Test("The last size of the window is held for as long as the move takes")
+    func heldSize() {
+        func size(_ width: UInt16) -> HeldInput.Input { .resize(ResizeDisplay(width: width, height: 1000, dpi: 240), old: Data()) }
+        var held = HeldInput()
+        for (second, input) in [(0, size(500)), (0, size(600)), (1, .control(Data([1]))), (8, .control(Data([2])))] { held.add(input, now: .seconds(second)) }
+        #expect(held.take(now: .seconds(9)) == [size(600), .control(Data([2]))])
+        for (second, width) in [(0, 500), (9, 700)] as [(Int, UInt16)] { held.add(size(width), now: .seconds(second)) }
+        #expect(held.take(now: .seconds(10)) == [size(700)])
+    }
 }

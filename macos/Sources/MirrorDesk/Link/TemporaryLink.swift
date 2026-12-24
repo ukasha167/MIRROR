@@ -47,5 +47,14 @@ public struct TemporaryLink: Sendable {
         return TemporaryLink(service: service, phone: phone)
     }
 
+    /// The size of the phone's own screen in dp. The phone tells it right after the link is ready.
+    public func screen() async -> CGSize? {
+        for _ in 0..<40 {
+            if let screen = await link.phone?.screen { return CGSize(width: screen.width, height: screen.height) }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
+    }
+
     public func remove() async throws { try await service.removeFromPhone(serial: phone.serial) }
 }

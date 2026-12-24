@@ -13,6 +13,7 @@ struct HeldInput: Sendable {
         /// `old` goes to a helper that does not know `ResizeDisplay`.
         case resize(ResizeDisplay, old: Data)
 
+        var isResize: Bool { if case .resize = self { true } else { false } }
         var size: Int { if case .control(let data) = self { data.count } else { 0 } }
     }
 
@@ -38,6 +39,9 @@ struct HeldInput: Sendable {
             bytes -= messages[old].input.size
             old += 1
         }
+        let dropped = messages.prefix(old)
         messages.removeFirst(old)
+        // The window still has its last size, however long ago it got it.
+        if let last = dropped.last(where: \.input.isResize), !messages.contains(where: \.input.isResize) { messages.insert(last, at: 0) }
     }
 }

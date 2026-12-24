@@ -83,7 +83,9 @@ extension MirrorWindowController {
     /// On a virtual display the density follows, so the phone's layout stays as it is.
     private func scale(by factor: CGFloat) {
         guard isDesk || shape != nil, !chrome.isFullScreen else { return }
-        let wanted = isDesk ? (scale.zoom * factor).clamped(to: DisplayScale.zooms) / scale.zoom : factor
+        // A large phone on a small screen may have opened below the least zoom.
+        let zooms = min(DisplayScale.zooms.lowerBound, scale.zoom)...max(DisplayScale.zooms.upperBound, scale.zoom)
+        let wanted = isDesk ? (scale.zoom * factor).clamped(to: zooms) / scale.zoom : factor
         let old = ChromeLayout.picture(in: window.frame.size)
         let new = ChromeLayout.scaled(old, by: wanted, least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size)
         if isDesk, old.width > 0 { scale.zoom *= new.width / old.width }

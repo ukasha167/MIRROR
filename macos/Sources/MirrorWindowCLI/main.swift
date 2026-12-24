@@ -47,6 +47,8 @@ let temporary: TemporaryLink? = !usesLink ? nil : blocking {
     return try await TemporaryLink.open(adb: AdbClient(adbPath: try ToolLocator.find("adb")), server: server)
 }
 
+let phoneSize: CGSize? = temporary.flatMap { link in blocking { await link.screen() } }
+
 let frames = Atomic<Int>(0)
 
 /// Prints "frames <seconds> <count so far>" once a second, for scripts/perf.sh.
@@ -90,7 +92,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = MainActor.assumeIsolated {
     let window = MirrorWindowController(phone: phone, adbPath: adbPath, serverPath: serverPath, mode: mode, app: soloApp,
-                                        phoneShape: isPhone, session: temporary.map { LinkWindowSession(link: $0.link) })
+                                        phoneShape: isPhone, phoneSize: phoneSize, session: temporary.map { LinkWindowSession(link: $0.link) })
     window.onStatus = { fputs("\($0)\n", stderr) }
     window.onClose = { exit(0) }
     if ProcessInfo.processInfo.environment["MIRROR_COUNT_FRAMES"] != nil { countFrames(of: window) }

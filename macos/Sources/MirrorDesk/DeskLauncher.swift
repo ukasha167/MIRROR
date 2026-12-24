@@ -151,15 +151,20 @@ struct DeskDockView: View {
             .buttonStyle(.plain)
             .help("All apps (⌘K)")
             Divider().frame(height: 30)
-            ForEach(model.dockApps, id: \.package) { app in
-                Button { model.launch(app) } label: { AppIcon(image: model.icon(app), name: app.name, size: 36) }
-                    .buttonStyle(.plain)
-                    .help(app.name)
-                    .contextMenu {
-                        Button("Open in New Window") { model.openWindow(app) }
+            // A window in the phone's shape has room for about five.
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(model.dockApps, id: \.package) { app in
+                        Button { model.launch(app) } label: { AppIcon(image: model.icon(app), name: app.name, size: 36) }
+                            .buttonStyle(.plain)
+                            .help(app.name)
+                            .contextMenu {
+                                Button("Open in New Window") { model.openWindow(app) }
+                            }
                     }
+                }
             }
-            Spacer()
+            .scrollIndicators(.never)
         }
         .padding(.horizontal, 12)
         .frame(height: Self.height)

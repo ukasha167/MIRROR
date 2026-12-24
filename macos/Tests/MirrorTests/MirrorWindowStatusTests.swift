@@ -174,6 +174,15 @@ struct MirrorWindowStatusTests {
         #expect(session.resizes == [last, last])
     }
 
+    @Test("A size chosen while the session starts reaches the phone once it runs")
+    func resizeAtStart() async {
+        let session = FakeSession(followsPhone: true)
+        let window = window(session)
+        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: 500, height: 700)))
+        window.received(.live)
+        #expect(session.resizes == [ResizeDisplay(width: 750, height: 1050, dpi: 240)])
+    }
+
     @Test("A window uses adb unless it is given another session")
     func defaultSession() {
         let window = MirrorWindowController(phone: usb, adbPath: "/usr/bin/false", serverPath: "", mode: .defaultDesk)
