@@ -9,6 +9,7 @@ import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
 import dev.mirror.link.LinkMessages.Hello;
 import dev.mirror.link.LinkMessages.Side;
+import dev.mirror.link.LinkMessages.PhoneScreen;
 import dev.mirror.link.LinkMessages.Welcome;
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -137,16 +138,18 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         raw.setTcpNoDelay(true);
         raw.setKeepAlive(true);
         switch (hello.channel) {
-            case CONTROL: serveControl(reader); break;
+            case CONTROL: serveControl(reader, hello); break;
             case VIDEO: serveVideo(reader, helper.sessions.find(hello.session)); break;
             case AUDIO: serveAudio(reader, helper.sessions.find(hello.session)); break;
             default: throw new AssertionError(hello.channel);
         }
     }
 
-    private void serveControl(FrameReader reader) throws IOException {
+    private void serveControl(FrameReader reader, Hello hello) throws IOException {
         ControlConnection connection = new ControlConnection(helper.sessions, this::abort, this::endSoon);
         welcome(reader, Channel.CONTROL);
+        PhoneScreen screen = hello.minor < LinkMessages.Type.PHONE_SCREEN.since ? null : helper.screen.get();
+        if (screen != null) connection.send(screen);
         control = connection;
         startWriter(connection.queue);
         try {

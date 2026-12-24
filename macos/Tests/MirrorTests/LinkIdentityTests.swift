@@ -54,6 +54,13 @@ struct LinkIdentityTests {
         #expect(try await store.identityOrNew() == first)
     }
 
+    @Test("A pairing saved before the phone told the size of its screen still loads")
+    func older() throws {
+        let saved = Data(#"{"serial":"SER1","model":"Fake","certificate":"","port":1,"addresses":[]}"#.utf8)
+        let phone = try JSONDecoder().decode(PairedPhone.self, from: saved)
+        #expect(phone == PairedPhone(serial: "SER1", model: "Fake", certificate: Data(), port: 1) && phone.screen == nil)
+    }
+
     @Test("Addresses: latest first, no repeats, at most four")
     func addresses() {
         var phone = PairedPhone(serial: "SER1", model: "Fake", certificate: Data(), port: 1)

@@ -37,10 +37,8 @@ final class SessionRequest {
 
     /** Throws IllegalArgumentException with a text for the Mac. */
     static SessionRequest of(OpenSession message) {
-        check("width", message.width, 64, 8192);
-        check("height", message.height, 64, 8192);
-        check("dpi", message.dpi, 72, 1000);
-        check("maxFps", message.maxFps, 1, 240);
+        checkDisplay("OpenSession", message.width, message.height, message.dpi);
+        check("OpenSession", "maxFps", message.maxFps, 1, 240);
         if (message.session.getMostSignificantBits() == 0 && message.session.getLeastSignificantBits() == 0) {
             throw new IllegalArgumentException("OpenSession has an id of zeros. Expected a random one.");
         }
@@ -50,13 +48,20 @@ final class SessionRequest {
         return new SessionRequest(message);
     }
 
+    /** Throws IllegalArgumentException with a text for the Mac. */
+    static void checkDisplay(String message, int width, int height, int dpi) {
+        check(message, "width", width, 64, 8192);
+        check(message, "height", height, 64, 8192);
+        check(message, "dpi", dpi, 72, 1000);
+    }
+
     static int clampBitRate(long bitsPerSecond) {
         return (int) Math.max(LOWEST_BIT_RATE, Math.min(HIGHEST_BIT_RATE, bitsPerSecond));
     }
 
-    private static void check(String field, int value, int smallest, int largest) {
+    private static void check(String message, String field, int value, int smallest, int largest) {
         if (value < smallest || value > largest) {
-            throw new IllegalArgumentException("OpenSession has " + value + " in field " + field + ". Expected "
+            throw new IllegalArgumentException(message + " has " + value + " in field " + field + ". Expected "
                 + smallest + " to " + largest + ".");
         }
     }

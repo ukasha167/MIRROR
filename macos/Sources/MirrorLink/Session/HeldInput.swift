@@ -10,6 +10,8 @@ struct HeldInput: Sendable {
         case control(Data)
         case openHome
         case tasks(TaskRequest)
+        /// `old` goes to a helper that does not know `ResizeDisplay`.
+        case resize(ResizeDisplay, old: Data)
 
         var size: Int { if case .control(let data) = self { data.count } else { 0 } }
     }

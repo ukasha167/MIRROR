@@ -12,6 +12,8 @@ public struct PairedPhone: Sendable, Equatable, Codable {
     /// Addresses that worked, latest first.
     public var addresses: [String]
     public var lastSeen: Date?
+    /// Nil until a helper of version 1.3 or later has told it.
+    public var screen: ScreenSize?
 
     static let mostAddresses = 4
 
@@ -27,6 +29,21 @@ public struct PairedPhone: Sendable, Equatable, Codable {
     /// Puts `address` first and forgets the oldest ones.
     mutating func remember(_ address: String) {
         addresses = Array(([address] + addresses.filter { $0 != address }).prefix(Self.mostAddresses))
+    }
+}
+
+/// The size of a phone's own screen, held upright.
+public struct ScreenSize: Sendable, Equatable, Codable {
+    /// In dp, Android's unit of length.
+    public let width: Double
+    public let height: Double
+
+    /// Nil for a size that no phone has: windows are made from it.
+    init?(_ screen: PhoneScreen) {
+        guard screen.dpi > 0 else { return nil }
+        width = Double(screen.width) * 160 / Double(screen.dpi)
+        height = Double(screen.height) * 160 / Double(screen.dpi)
+        guard (240...1200).contains(width), (240...1800).contains(height) else { return nil }
     }
 }
 

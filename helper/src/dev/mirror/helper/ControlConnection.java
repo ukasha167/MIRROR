@@ -11,6 +11,7 @@ import dev.mirror.link.LinkMessages.ListTasks;
 import dev.mirror.link.LinkMessages.OpenSession;
 import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
+import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.ScrcpyControl;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SetBitRate;
@@ -83,6 +84,7 @@ final class ControlConnection implements ControlLink {
             case REQUEST_KEY_FRAME:
             case SET_VIDEO_PAUSED:
             case OPEN_HOME:
+            case RESIZE_DISPLAY:
             case SCRCPY_CONTROL:
             case LIST_TASKS:
             case GET_TASK_PICTURE:
@@ -130,6 +132,8 @@ final class ControlConnection implements ControlLink {
             case OPEN_HOME:
                 current.openHome(this);
                 return true;
+            case RESIZE_DISPLAY:
+                return resize((ResizeDisplay) message, current);
             case LIST_TASKS:
                 if (current.isDrivenBy(this)) current.tasks.list(((ListTasks) message).request);
                 return true;
@@ -147,6 +151,16 @@ final class ControlConnection implements ControlLink {
                 return true;
             }
         }
+    }
+
+    private boolean resize(ResizeDisplay message, Session current) {
+        try {
+            SessionRequest.checkDisplay("ResizeDisplay", message.width, message.height, message.dpi);
+        } catch (IllegalArgumentException e) {
+            return refuse(ErrorCode.MALFORMED_MESSAGE, e.getMessage());
+        }
+        current.sendToChild(this, ControlMessages.resizeDisplay(message.width, message.height, message.dpi));
+        return true;
     }
 
     private boolean refuse(ErrorCode code, String detail) {

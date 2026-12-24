@@ -162,7 +162,7 @@ actor LinkFakePhone {
             attach(socket, hello, path)
             while let message = try await socket.next() {
                 // Like the helper: input counts only on the session's newest control connection.
-                if [.scrcpyControl, .openHome, .listTasks].contains(message.payload.messageType) {
+                if [.scrcpyControl, .openHome, .listTasks, .resizeDisplay].contains(message.payload.messageType) {
                     if settings.inputDelay > .zero { try await Task.sleep(for: settings.inputDelay) }
                     if !drivesSession(socket) { continue }
                 }

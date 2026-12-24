@@ -78,6 +78,21 @@ struct LinkPhoneLinkTests {
         #expect(await reaches([.notSetUp, .away, .ready, .away]))
     }
 
+    @Test("The size of the phone's screen is remembered, and one that no phone has is not")
+    func screen() async throws {
+        await phone.change { $0.afterWelcome = try! PhoneScreen(width: 1440, height: 3120, dpi: 0).frame() + PhoneScreen(width: 1080, height: 2340, dpi: 420).frame() }
+        wifi.paths.value = [try await phone.addPath()]
+        try await link.start()
+        #expect(await linkEventually { await store.phone()?.screen != nil })
+        let screen = try #require(await link.phone?.screen)
+        #expect(Int(screen.width) == 411 && Int(screen.height) == 891)
+        // Whoever draws windows hears of it.
+        #expect(await reaches([.notSetUp, .away, .ready, .ready]))
+        for (width, height, dpi) in [(0, 0, 160), (100, 100, 1000), (8000, 8000, 160)] as [(UInt16, UInt16, UInt16)] {
+            #expect(ScreenSize(PhoneScreen(width: width, height: height, dpi: dpi)) == nil)
+        }
+    }
+
     @Test("Live, ready again after the window closes, and no ping without a session")
     func closing() async throws {
         let session = try await startLive()

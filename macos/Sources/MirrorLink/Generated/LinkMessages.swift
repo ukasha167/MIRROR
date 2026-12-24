@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 2
+    public static let minor: UInt8 = 3
 }
 
 /// The largest payload in bytes.
@@ -98,6 +98,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case linkReport = 25
     case openHome = 26
     case homeResult = 27
+    case resizeDisplay = 28
+    case phoneScreen = 29
     case videoConfig = 32
     case videoFrame = 33
     case audioConfig = 48
@@ -115,6 +117,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         switch self {
         case .openHome: 1
         case .homeResult: 1
+        case .resizeDisplay: 3
+        case .phoneScreen: 3
         case .listTasks: 2
         case .taskInfo: 2
         case .taskList: 2
@@ -145,6 +149,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .linkReport: .phone
         case .openHome: .mac
         case .homeResult: .phone
+        case .resizeDisplay: .mac
+        case .phoneScreen: .phone
         case .videoConfig: .phone
         case .videoFrame: .phone
         case .audioConfig: .phone
@@ -179,6 +185,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .linkReport: .control
         case .openHome: .control
         case .homeResult: .control
+        case .resizeDisplay: .control
+        case .phoneScreen: .control
         case .videoConfig: .video
         case .videoFrame: .video
         case .audioConfig: .audio
@@ -212,6 +220,8 @@ public enum LinkMessage: Sendable, Equatable {
     case linkReport(LinkReport)
     case openHome(OpenHome)
     case homeResult(HomeResult)
+    case resizeDisplay(ResizeDisplay)
+    case phoneScreen(PhoneScreen)
     case videoConfig(VideoConfig)
     case videoFrame(VideoFrame)
     case audioConfig(AudioConfig)
@@ -243,6 +253,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .linkReport: self = .linkReport(try LinkReport(from: &reader))
         case .openHome: self = .openHome(OpenHome(from: &reader))
         case .homeResult: self = .homeResult(try HomeResult(from: &reader))
+        case .resizeDisplay: self = .resizeDisplay(try ResizeDisplay(from: &reader))
+        case .phoneScreen: self = .phoneScreen(try PhoneScreen(from: &reader))
         case .videoConfig: self = .videoConfig(try VideoConfig(from: &reader))
         case .videoFrame: self = .videoFrame(try VideoFrame(from: &reader))
         case .audioConfig: self = .audioConfig(try AudioConfig(from: &reader))
@@ -276,6 +288,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .linkReport(let payload): payload
         case .openHome(let payload): payload
         case .homeResult(let payload): payload
+        case .resizeDisplay(let payload): payload
+        case .phoneScreen(let payload): payload
         case .videoConfig(let payload): payload
         case .videoFrame(let payload): payload
         case .audioConfig(let payload): payload
@@ -683,6 +697,56 @@ public struct HomeResult: LinkPayload {
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.enumeration(outcome, "outcome")
         try writer.string(detail, "detail")
+    }
+}
+
+public struct ResizeDisplay: LinkPayload {
+    public static let type = LinkMessageType.resizeDisplay
+    public var width: UInt16
+    public var height: UInt16
+    public var dpi: UInt16
+
+    public init(width: UInt16, height: UInt16, dpi: UInt16) {
+        self.width = width
+        self.height = height
+        self.dpi = dpi
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        dpi = try reader.u16("dpi")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+        try writer.u16(dpi, "dpi")
+    }
+}
+
+public struct PhoneScreen: LinkPayload {
+    public static let type = LinkMessageType.phoneScreen
+    public var width: UInt16
+    public var height: UInt16
+    public var dpi: UInt16
+
+    public init(width: UInt16, height: UInt16, dpi: UInt16) {
+        self.width = width
+        self.height = height
+        self.dpi = dpi
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        dpi = try reader.u16("dpi")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+        try writer.u16(dpi, "dpi")
     }
 }
 

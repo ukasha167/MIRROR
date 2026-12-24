@@ -257,6 +257,9 @@ public actor LinkSession {
             if isCurrent { adjustBitRate(report) }
         case .scrcpyDevice(let device):
             eventFeed.yield(.device(device.message))
+        case .phoneScreen:
+            // `PhoneLink` has it from its own connection.
+            break
         case .homeResult(let result):
             eventFeed.yield(.home(result))
         case .taskInfo, .taskList, .taskPicture, .taskResult:

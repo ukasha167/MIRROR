@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 2;
+    public static final int MINOR = 3;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -204,6 +204,8 @@ public final class LinkMessages {
         LINK_REPORT(25, 0, Side.PHONE, Channel.CONTROL),
         OPEN_HOME(26, 1, Side.MAC, Channel.CONTROL),
         HOME_RESULT(27, 1, Side.PHONE, Channel.CONTROL),
+        RESIZE_DISPLAY(28, 3, Side.MAC, Channel.CONTROL),
+        PHONE_SCREEN(29, 3, Side.PHONE, Channel.CONTROL),
         VIDEO_CONFIG(32, 0, Side.PHONE, Channel.VIDEO),
         VIDEO_FRAME(33, 0, Side.PHONE, Channel.VIDEO),
         AUDIO_CONFIG(48, 0, Side.PHONE, Channel.AUDIO),
@@ -250,6 +252,8 @@ public final class LinkMessages {
                 case 25: return LINK_REPORT;
                 case 26: return OPEN_HOME;
                 case 27: return HOME_RESULT;
+                case 28: return RESIZE_DISPLAY;
+                case 29: return PHONE_SCREEN;
                 case 32: return VIDEO_CONFIG;
                 case 33: return VIDEO_FRAME;
                 case 48: return AUDIO_CONFIG;
@@ -285,6 +289,8 @@ public final class LinkMessages {
             case LINK_REPORT: return new LinkReport(reader);
             case OPEN_HOME: return new OpenHome();
             case HOME_RESULT: return new HomeResult(reader);
+            case RESIZE_DISPLAY: return new ResizeDisplay(reader);
+            case PHONE_SCREEN: return new PhoneScreen(reader);
             case VIDEO_CONFIG: return new VideoConfig(reader);
             case VIDEO_FRAME: return new VideoFrame(reader);
             case AUDIO_CONFIG: return new AudioConfig(reader);
@@ -937,6 +943,86 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.HOME_RESULT, outcome, detail);
+        }
+    }
+
+    public static final class ResizeDisplay implements LinkMessage {
+        public final int width;
+        public final int height;
+        public final int dpi;
+
+        public ResizeDisplay(int width, int height, int dpi) {
+            this.width = width;
+            this.height = height;
+            this.dpi = dpi;
+        }
+
+        ResizeDisplay(PayloadReader reader) throws LinkException {
+            width = reader.u16("width");
+            height = reader.u16("height");
+            dpi = reader.u16("dpi");
+        }
+
+        @Override public Type type() {
+            return Type.RESIZE_DISPLAY;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.u16(dpi, "dpi");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ResizeDisplay)) return false;
+            ResizeDisplay other = (ResizeDisplay) object;
+            return width == other.width
+                && height == other.height
+                && dpi == other.dpi;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.RESIZE_DISPLAY, width, height, dpi);
+        }
+    }
+
+    public static final class PhoneScreen implements LinkMessage {
+        public final int width;
+        public final int height;
+        public final int dpi;
+
+        public PhoneScreen(int width, int height, int dpi) {
+            this.width = width;
+            this.height = height;
+            this.dpi = dpi;
+        }
+
+        PhoneScreen(PayloadReader reader) throws LinkException {
+            width = reader.u16("width");
+            height = reader.u16("height");
+            dpi = reader.u16("dpi");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_SCREEN;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.u16(dpi, "dpi");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneScreen)) return false;
+            PhoneScreen other = (PhoneScreen) object;
+            return width == other.width
+                && height == other.height
+                && dpi == other.dpi;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_SCREEN, width, height, dpi);
         }
     }
 

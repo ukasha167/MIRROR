@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.2
+# Mirror link protocol, version 1.3
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -98,6 +98,15 @@ New in 1.1. `OpenHome` brings Mirror Home, the launcher in Mirror's Android app,
 | `failed` | Android refused. `detail` says why. | Shows its own launcher |
 
 The Mac sends `OpenHome` when the display is new and no app was asked for, and when the user presses Home. A resumed session keeps what is on its display. A helper of version 1.0 would skip the message without an answer, so the Mac reads `Welcome.minor` first and does not send it.
+
+## Size of the display
+
+New in 1.3. Sizes are in pixels. `dpi` is Android's density: 160 means one pixel for each dp.
+
+- `PhoneScreen` is the phone's own screen, upright. The helper sends it on the control channel right after `Welcome`, to a Mac of version 1.3 or later. It is missing when the helper cannot read the size. The Mac makes a display of the same shape from it.
+- `ResizeDisplay` gives the session's display another size and density. The limits are those of `OpenSession`. The apps stay open and Android gives them the layout for the new width. A `VideoConfig` with the new size and a key frame follow, except when only the density changed: then the picture goes on.
+- The Mac sends it once the user stops dragging. Each new size starts the encoder again.
+- A helper of version 1.2 would skip `ResizeDisplay`, so the Mac sends it scrcpy's own resize message, which keeps the density.
 
 ## App Switcher
 

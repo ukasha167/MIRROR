@@ -27,6 +27,12 @@ extension LinkSession {
         try sendInput(.tasks(request))
     }
 
+    /// Gives the display another size and density, in order with the other input. A helper that is too
+    /// old gets the scrcpy control message `old` instead.
+    public func resize(_ size: ResizeDisplay, old: Data) throws(LinkFailure) {
+        try sendInput(.resize(size, old: old))
+    }
+
     private func sendInput(_ input: HeldInput.Input) throws(LinkFailure) {
         if held != nil {
             held?.add(input, now: clock.now)
@@ -44,6 +50,12 @@ extension LinkSession {
         case .tasks(.list(let message)): try control.send(message)
         case .tasks(.picture(let message)): try control.send(message)
         case .tasks(.command(let message)): try control.send(message)
+        case .resize(let size, let old):
+            do throws(LinkFailure) {
+                try control.send(size)
+            } catch .notSupported {
+                try control.send(ScrcpyControl(message: old))
+            }
         }
     }
 

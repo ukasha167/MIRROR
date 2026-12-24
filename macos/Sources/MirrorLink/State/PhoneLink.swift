@@ -25,7 +25,7 @@ public actor PhoneLink {
         }
     }
 
-    /// The present state, then each change. For one reader.
+    /// The present state, then each change. Comes again when `phone.screen` changes. For one reader.
     public nonisolated let states: AsyncStream<LinkState>
     public private(set) var phone: PairedPhone?
     /// Why the last search found nothing. Nil after a success.
@@ -242,12 +242,21 @@ public actor PhoneLink {
         try? await store.save(phone)
     }
 
+    private func heard(_ message: PhoneScreen) async {
+        guard let screen = ScreenSize(message), phone != nil, phone?.screen != screen else { return }
+        phone?.screen = screen
+        stateFeed.yield(status.state)
+        try? await store.save(phone)
+    }
+
     private func keepIdle(_ connection: LinkConnection) {
         dropIdle()
         idle = connection
         Task { [weak self] in
-            // The phone has nothing to say here. Reading shows when the connection ends.
-            while (try? await connection.next()) != nil {}
+            // Here the phone tells only the size of its screen. Reading also shows when the connection ends.
+            while let message = try? await connection.next() {
+                if case .phoneScreen(let screen) = message { await self?.heard(screen) }
+            }
             await self?.idleClosed(connection)
         }
     }

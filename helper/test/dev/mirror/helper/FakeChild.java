@@ -45,6 +45,13 @@ final class FakeChild implements Child {
         return count;
     }
 
+    /** The last message of this type, or null. */
+    synchronized byte[] last(int type) {
+        byte[] last = null;
+        for (byte[] message : sent) if (message[0] == type) last = message;
+        return last;
+    }
+
     int keyFrameRequests() {
         return count(125);
     }

@@ -34,7 +34,8 @@ import java.nio.charset.StandardCharsets;
 final class ControlMessages {
     private static final int LARGEST = 1 << 18;
     private static final int START_APP = 16;
-    /** 124 to 127 exist only in our fork. The helper alone sends 124 to 126, so the Mac may not. */
+    /** 123 to 127 exist only in our fork. The helper alone sends 123 to 126, so the Mac may not. */
+    private static final byte RESIZE_DISPLAY = 123;
     private static final byte SET_VIDEO_BIT_RATE = 124;
     private static final byte REQUEST_KEY_FRAME = 125;
     private static final byte SET_CAPTURE_PAUSED = 126;
@@ -50,6 +51,12 @@ final class ControlMessages {
     /** The encoder goes on, unless the picture is still: then the server starts it again. */
     static byte[] requestKeyFrame() {
         return new byte[] {REQUEST_KEY_FRAME};
+    }
+
+    /** Unlike message 21, it sets the density too. */
+    static byte[] resizeDisplay(int width, int height, int dpi) {
+        return ByteBuffer.allocate(7).put(RESIZE_DISPLAY).putShort((short) width).putShort((short) height)
+            .putShort((short) dpi).array();
     }
 
     static byte[] setVideoBitRate(int bitsPerSecond) {

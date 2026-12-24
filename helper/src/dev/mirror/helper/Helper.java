@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.PhoneScreen;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetAddress;
@@ -7,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
+import java.util.function.Supplier;
 
 /** The listening half of the helper: accepts connections and holds what they share. */
 final class Helper {
@@ -21,15 +23,18 @@ final class Helper {
     final String build;
     final String model;
     final Cork.Maker corks;
+    /** Gives null when the size is not known. */
+    final Supplier<PhoneScreen> screen;
     final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
-    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, Cork.Maker corks, int port,
-            String build, String model) throws IOException, GeneralSecurityException {
+    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, Cork.Maker corks,
+            Supplier<PhoneScreen> screen, int port, String build, String model) throws IOException, GeneralSecurityException {
         this.timers = timers;
         this.build = build;
         this.model = model;
         this.corks = corks;
+        this.screen = screen;
         tls = new PinnedTls(identity.key, identity.phone, identity.mac);
         sessions = new SessionRegistry(timers, starter, home, tasks, new TaskWorkers());
         server = bind(port);

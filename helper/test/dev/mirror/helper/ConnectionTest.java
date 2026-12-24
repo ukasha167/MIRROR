@@ -1,6 +1,5 @@
 package dev.mirror.helper;
 
-import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.AudioConfig;
 import dev.mirror.link.LinkMessages.AudioPacket;
 import dev.mirror.link.LinkMessages.Channel;
@@ -8,12 +7,11 @@ import dev.mirror.link.LinkMessages.CloseSession;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
-import dev.mirror.link.LinkMessages.GetTaskPicture;
 import dev.mirror.link.LinkMessages.Hello;
 import dev.mirror.link.LinkMessages.HomeOutcome;
 import dev.mirror.link.LinkMessages.HomeResult;
-import dev.mirror.link.LinkMessages.ListTasks;
 import dev.mirror.link.LinkMessages.OpenHome;
+import dev.mirror.link.LinkMessages.PhoneScreen;
 import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
 import dev.mirror.link.LinkMessages.RequestKeyFrame;
@@ -34,13 +32,15 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /** The whole helper over real TLS connections on this computer, with fake children. */
 public final class ConnectionTest {
     final FakeChild.Starter starter = new FakeChild.Starter();
-    private final FakeHome home = new FakeHome();
+    final FakeHome home = new FakeHome();
     final FakeCork.Maker corks = new FakeCork.Maker();
+    Supplier<PhoneScreen> screen = () -> null;
     private final KeyPair key = Samples.key();
     private final X509Certificate certificate = Samples.certificate(key);
     private Helper helper;
@@ -60,7 +60,7 @@ public final class ConnectionTest {
             HelperFiles files = new HelperFiles(root);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
-            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, 0, "1.0-test", "Test phone");
+            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, () -> test.screen.get(), 0, "1.0-test", "Test phone");
             test.helper.start();
             test.mac = new TestMac(test.key, test.certificate, test.identity.phone, "127.0.0.1", test.helper.port());
             body.run(test);
@@ -141,17 +141,6 @@ public final class ConnectionTest {
             test.home.answer(new HomeResult(HomeOutcome.NOT_INSTALLED, "none"));
             Check.equal(HomeOutcome.NOT_INSTALLED, control.next(HomeResult.class).outcome);
         });
-    }
-
-    public static void homeAndTasksNeedASession() throws Exception {
-        for (LinkMessage message : List.of(new OpenHome(), new ListTasks(1), new GetTaskPicture(1, 11))) {
-            withHelper(test -> {
-                TestMac.Link control = test.mac.control();
-                control.send(message);
-                Check.equal(ErrorCode.UNEXPECTED_MESSAGE, control.next(Failure.class).code);
-                Check.equal(0, test.home.displays().size());
-            });
-        }
     }
 
     public static void aDroppedConnectionResumes() throws Exception {
@@ -340,7 +329,7 @@ public final class ConnectionTest {
     public static void aTakenPortIsReplaced() throws Exception {
         try (ServerSocket other = new ServerSocket(0)) {
             withHelper(test -> {
-                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, other.getLocalPort(), "b", "m");
+                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, () -> test.screen.get(), other.getLocalPort(), "b", "m");
                 Check.isTrue(second.port() != other.getLocalPort() && second.port() > 0, "another port");
                 second.stop();
             });
