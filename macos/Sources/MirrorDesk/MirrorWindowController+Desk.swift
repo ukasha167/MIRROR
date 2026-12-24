@@ -34,6 +34,7 @@ extension MirrorWindowController {
             overview.topAnchor.constraint(equalTo: surface.topAnchor),
             overview.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
         ])
+        addSwitcher(to: content)
         window.contentView = content
         window.contentMinSize = NSSize(width: 480, height: 360)
         addStatusLabel(over: content)
@@ -46,7 +47,10 @@ extension MirrorWindowController {
         apps.launcherShown = !usesHome
         launcherObserver = apps.$launcherShown.sink { [weak self, weak launcher] shown in
             launcher?.isHidden = !shown
-            if shown { self?.apps.overview = nil }
+            if shown {
+                self?.apps.overview = nil
+                self?.switcher?.model.close()
+            }
             // Mirror Home needs no list, so it is loaded for the first look at this launcher.
             if shown, self?.displayID != nil { self?.loadApps() }
             if !shown, let self { self.window.makeFirstResponder(self.surface) }
@@ -97,6 +101,7 @@ extension MirrorWindowController {
     func showHome() {
         apps.launcherShown = false
         apps.overview = nil
+        switcher?.model.close()
         session.openHome()
     }
 
@@ -156,7 +161,7 @@ extension MirrorWindowController {
             apps.launcherShown.toggle()
             return true
         case .overview:
-            if apps.overview != nil { apps.overview = nil } else { showOverview() }
+            toggleSwitcher()
             return true
         case .sendKey:
             return false

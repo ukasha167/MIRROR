@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Desk mode's Overview: one card per app open on the virtual display, front app first.
+/// Desk mode's Overview over adb: one card per app open on the virtual display, front app first.
 /// Click a card to bring that app forward; × closes it.
 struct DeskOverviewView: View {
     @ObservedObject var model: DeskAppsModel

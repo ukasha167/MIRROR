@@ -57,6 +57,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var resizeWork: DispatchWorkItem?
     var launcherObserver: Any?
     var overviewObserver: Any?
+    /// The App Switcher (see MirrorWindowController+Switcher.swift). Nil over adb.
+    var switcher: SwitcherView?
+    /// The phone cannot list its apps for the switcher. Until the next session.
+    var lacksTasks = false
 
     /// Without a `session` the window mirrors over adb.
     public init(phone: PhoneEndpoint, adbPath: String, serverPath: String, mode: MirrorMode, app: PhoneApp? = nil,
@@ -212,6 +216,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         powerWatcher?.stop()
         powerWatcher = nil
         resizeWork?.cancel()
+        switcher?.model.close()
         session.stop()
         surface.frames.close()
         onClose?()

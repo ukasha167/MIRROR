@@ -30,6 +30,7 @@ extension MirrorWindowController {
         displayID = nil
         displayIsNew = false
         usesHome = soloApp == nil && session.hasHome
+        lacksTasks = false
         let config = NativeMirrorConfig(mode: currentMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
         let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
@@ -52,7 +53,10 @@ extension MirrorWindowController {
         case .size(let size):
             videoSizeChanged(size)
         case .display(let id):
-            if let displayID, displayID != id { displayIsNew = true }
+            if let displayID, displayID != id {
+                displayIsNew = true
+                switcher?.model.close()
+            }
             displayID = id
         case .live:
             live()
@@ -62,6 +66,10 @@ extension MirrorWindowController {
             if status == .live || status == .weak { status = .reconnecting }
         case .noHome(let reason):
             homeIsMissing(reason)
+        case .task(let answer):
+            switcher?.model.received(answer)
+        case .noTasks:
+            tasksAreMissing()
         case .note(let text):
             onStatus?(text)
         case .ended(let reason):
@@ -108,6 +116,7 @@ extension MirrorWindowController {
         let pause: Duration = if session.followsPhone, case .connecting = status { .seconds(3) } else { .seconds(1) }
         let once = session.followsPhone
         status = .lost
+        switcher?.model.close()
         stopWatchingPowerKey()
         session.stop()
         onStatus?("Mirror lost the phone: \(reason)")
