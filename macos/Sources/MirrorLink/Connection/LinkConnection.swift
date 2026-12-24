@@ -78,7 +78,7 @@ public actor LinkConnection {
             // Copies, because an actor's own state cannot be lent across a suspension.
             var reader = reader, chunk = chunk
             self.chunk = Data()
-            let message = try await Self.read(&reader, &chunk, socket, waitingFor: "messages on \(channel)")
+            let message = try await Self.read(&reader, &chunk, socket, waitingFor: "messages on \(self.channel)")
             self.reader = reader
             self.chunk = chunk
             switch message {
@@ -117,17 +117,21 @@ public actor LinkConnection {
         socket.finish()
     }
 
+    /// Where a task that calls `next` in a loop should run.
+    nonisolated var executor: any TaskExecutor { socket.executor }
+
     /// The phone's address without a port, for the next time. Nil when there is none.
     nonisolated var remoteHost: String? { socket.remoteHost }
 
     private static func read(
-        _ reader: inout FrameReader, _ chunk: inout Data, _ socket: LinkSocket, waitingFor: String
+        _ reader: inout FrameReader, _ chunk: inout Data, _ socket: LinkSocket,
+        waitingFor: @autoclosure @escaping @Sendable () -> String
     ) async throws -> LinkMessage? {
         while true {
             if let message = try reader.next(from: &chunk) { return message }
             // One wake-up for the rest of a frame, however many packets it takes.
             let least = min(reader.missing, chunkSize)
-            guard let more = try await socket.receive(atLeast: least, atMost: chunkSize, waitingFor: waitingFor) else {
+            guard let more = try await socket.receive(atLeast: least, atMost: chunkSize, waitingFor: waitingFor()) else {
                 try reader.finish()
                 return nil
             }

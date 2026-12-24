@@ -5,9 +5,14 @@ import Testing
 /// Remembers what the session delivers, as short text.
 final class LinkTestSink: LinkMediaSink {
     let log = LinkBox<[String]>([])
+    /// The queue that delivered the last picture.
+    let queue = LinkBox("")
 
     func videoConfig(_ config: VideoConfig) { add("config") }
-    func videoFrame(_ frame: VideoFrame) { add(frame.keyFrame ? "key \(frame.timeUs)" : "\(frame.timeUs)") }
+    func videoFrame(_ frame: VideoFrame) {
+        queue.edit { $0 = String(cString: __dispatch_queue_get_label(nil)) }
+        add(frame.keyFrame ? "key \(frame.timeUs)" : "\(frame.timeUs)")
+    }
     func audioConfig(_ config: AudioConfig) { add("sound config") }
     func audioPacket(_ packet: AudioPacket) { add("sound \(packet.timeUs)") }
 
@@ -59,6 +64,14 @@ struct LinkSessionTests {
         #expect(sink.pictures == ["config", "key 1"] + (2...51).map(String.init))
         #expect(await sink.has("sound 52"))
         #expect(await phone.openConnections == 3)
+    }
+
+    @Test("A picture is decoded on the queue where it arrived, without waking another thread")
+    func sameThread() async throws {
+        try await session.move(to: phone.addPath())
+        await phone.sendFrame()
+        #expect(await sink.has("2"))
+        #expect(sink.queue.value == "dev.mirror.link")
     }
 
     @Test("Mirror Home: the phone's answer arrives as an event, and an older helper gets no message")

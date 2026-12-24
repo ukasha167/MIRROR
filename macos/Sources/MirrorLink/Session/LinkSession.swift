@@ -213,7 +213,7 @@ public actor LinkSession {
     }
 
     private func read(_ connection: LinkConnection, _ number: Int) {
-        Task { [weak self] in
+        Task(executorPreference: connection.executor) { [weak self] in
             var failure: LinkFailure?
             do throws(LinkFailure) {
                 while let message = try await connection.next() { await self?.receive(message, from: number) }

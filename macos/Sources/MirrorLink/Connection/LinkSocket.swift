@@ -9,16 +9,23 @@ import os
 /// and only `PhoneLink` may decide that.
 final class LinkSocket: Sendable {
     private let connection: NWConnection
-    private let queue = DispatchQueue(label: "dev.mirror.link", qos: .userInteractive)
+    private let queue: DispatchQueue
+    /// Runs a task on the queue where the bytes arrive. A task that reads there goes on in the same
+    /// thread. Anywhere else each read wakes another thread, which costs more than the decryption.
+    let executor: QueueExecutor
     private let refusal: OSAllocatedUnfairLock<LinkFailure?>
     private let unsent = OSAllocatedUnfairLock(initialState: 0)
 
     init(plain endpoint: NWEndpoint) {
+        queue = Self.makeQueue()
+        executor = QueueExecutor(queue)
         refusal = OSAllocatedUnfairLock(initialState: nil)
         connection = NWConnection(to: endpoint, using: .tcp)
     }
 
     init(_ path: LinkPath, credentials: LinkCredentials) {
+        queue = Self.makeQueue()
+        executor = QueueExecutor(queue)
         refusal = OSAllocatedUnfairLock(initialState: nil)
         connection = NWConnection(to: path.endpoint, using: LinkTLS.parameters(
             identity: credentials.identity, peer: credentials.phoneCertificate, queue: queue, refused: refusal
@@ -28,6 +35,8 @@ final class LinkSocket: Sendable {
     deinit {
         connection.cancel()
     }
+
+    private static func makeQueue() -> DispatchQueue { DispatchQueue(label: "dev.mirror.link", qos: .userInteractive) }
 
     /// Returns after the handshake. In TLS 1.3 the phone checks our certificate after that, so its
     /// refusal arrives with the first `receive`.
@@ -60,7 +69,9 @@ final class LinkSocket: Sendable {
 
     /// Returns when `least` bytes are here, or fewer when the connection ends. Nil when the phone
     /// closed its side. Cancelling the task closes the connection.
-    func receive(atLeast least: Int = 1, atMost size: Int, waitingFor: String) async throws(LinkFailure) -> Data? {
+    func receive(
+        atLeast least: Int = 1, atMost size: Int, waitingFor: @autoclosure @escaping @Sendable () -> String
+    ) async throws(LinkFailure) -> Data? {
         let result: Result<Data?, LinkFailure> = await withTaskCancellationHandler {
             await withCheckedContinuation { done in
                 connection.receive(minimumIncompleteLength: least, maximumLength: size) { [connection] data, _, complete, error in
@@ -68,7 +79,7 @@ final class LinkSocket: Sendable {
                         done.resume(returning: .success(data))
                     } else if let error {
                         done.resume(returning: .failure(
-                            LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: waitingFor)
+                            LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: waitingFor())
                         ))
                     } else {
                         done.resume(returning: complete ? .success(nil) : .success(Data()))
