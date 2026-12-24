@@ -28,14 +28,14 @@ public actor PhoneLink {
     public var state: LinkState { status.state }
 
     private let store: any PairingStore
-    private let finders: [any LinkFinder]
+    let finders: [any LinkFinder]
     private let triggers: [any LinkTrigger]
     private let build: String
-    private let clock: any LinkClock
+    let clock: any LinkClock
     private let stateFeed: AsyncStream<LinkState>.Continuation
 
     private var status = LinkStatus()
-    private var credentials: LinkCredentials?
+    var credentials: LinkCredentials?
     private var watchers: [Task<Void, Never>] = []
     private var sessions: [UUID: Entry] = [:]
     /// A control connection without a session. It proves that the helper answers.
@@ -252,6 +252,8 @@ public actor PhoneLink {
     }
 
     // Sessions
+
+    var openSessions: [LinkSession] { sessions.values.filter { !$0.isOpening }.map(\.session) }
 
     private func received(_ signal: LinkSession.Signal, from id: UUID) {
         guard sessions[id] != nil else { return }

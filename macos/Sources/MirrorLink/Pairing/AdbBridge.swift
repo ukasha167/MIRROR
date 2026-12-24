@@ -8,6 +8,13 @@ public struct AttachedPhone: Equatable, Sendable {
     public var isOnCable: Bool
     public var model: String?
 
+    public init(serial: String, state: String = "device", isOnCable: Bool = true, model: String?) {
+        self.serial = serial
+        self.state = state
+        self.isOnCable = isOnCable
+        self.model = model
+    }
+
     /// After Wi-Fi returns, adb keeps the old address as `offline` beside the new one.
     var isUsable: Bool { state == "device" && isOnCable }
 

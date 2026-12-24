@@ -28,7 +28,7 @@ public struct SystemLinkClock: LinkClock {
 
 /// Runs `work` and gives up with `failure` after `limit`. `work` has to end soon when it is
 /// cancelled, because this function returns only after it did.
-func withDeadline<Value: Sendable>(
+public func withDeadline<Value: Sendable>(
     _ limit: Duration, _ clock: any LinkClock, else failure: LinkFailure,
     _ work: @escaping @Sendable () async throws -> Value
 ) async throws -> Value {

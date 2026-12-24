@@ -8,8 +8,19 @@ extension LinkSession {
         case device(Data)
         /// The picture goes on without sound.
         case soundFailed(LinkFailure)
+        /// Comes with each change. A session starts out `good`.
+        case quality(Quality)
         /// Always the last event.
         case ended(End)
+    }
+
+    /// How well this session reaches the phone. `PhoneLink.state` is about all sessions together.
+    public enum Quality: Equatable, Sendable {
+        case good
+        /// The phone answers late, or the network is slower than the lowest bit rate.
+        case weak
+        /// The phone is silent. The session goes on when it comes back.
+        case lost
     }
 
     public enum End: Equatable, Sendable {

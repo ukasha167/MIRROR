@@ -20,7 +20,7 @@ public struct LinkPath: Hashable, Sendable {
     }
 
     /// Nil when `host` is empty or the port is 0.
-    init?(_ kind: Kind, host: String, port: UInt16, helperPort: UInt16? = nil) {
+    public init?(_ kind: Kind, host: String, port: UInt16, helperPort: UInt16? = nil) {
         guard !host.isEmpty, let port = NWEndpoint.Port(rawValue: port), port != .any else { return nil }
         self.init(kind, .hostPort(host: NWEndpoint.Host(host), port: port), helperPort: helperPort)
     }

@@ -17,7 +17,7 @@ public struct HelperFiles: Sendable {
 /// Pairs a phone on the cable, and starts the helper of a paired one.
 public struct UsbPairing: Sendable {
     private static let folder = "/data/local/tmp/mirror-helper/"
-    private static let start = "CLASSPATH=\(folder)helper.jar app_process / dev.mirror.helper.Main start"
+    private static let program = "CLASSPATH=\(folder)helper.jar app_process / dev.mirror.helper.Main"
 
     private let adb: any AdbBridge
     private let files: HelperFiles
@@ -58,12 +58,22 @@ public struct UsbPairing: Sendable {
         return answer.port
     }
 
+    /// Ends every session and the helper, and deletes all its files on the phone, the pairing included.
+    public func remove(serial: String) async throws {
+        let folder = Self.folder.dropLast()
+        let output = try await adb.run(
+            "\(Self.program) forget; rm -rf \(folder); [ -e \(folder) ] && echo left", serial: serial)
+        let lines = output.split(whereSeparator: \.isNewline)
+        if lines.last == "left" { throw PairingFailure.helper("its folder is still on the phone") }
+        if let error = lines.last(where: { $0.hasPrefix("{\"error\"") }) { throw PairingFailure.helper(String(error.prefix(300))) }
+    }
+
     private func install(serial: String) async throws {
         try await adb.push(files.helper, to: Self.folder + "helper.jar", serial: serial)
         try await adb.push(files.scrcpyServer, to: Self.folder + "scrcpy-server", serial: serial)
     }
 
     private func startHelper(serial: String) async throws -> HelperAnswer {
-        try HelperAnswer(output: try await adb.run(Self.start, serial: serial))
+        try HelperAnswer(output: try await adb.run("\(Self.program) start", serial: serial))
     }
 }

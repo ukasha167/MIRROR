@@ -26,6 +26,7 @@ public actor LinkSession {
     private var bitRate: BitRateControl
     private var ticker: Task<Void, Never>?
     private var signalled = LinkHealth.good
+    private var quality = Quality.good
     private var isPaused = false
     /// True after the first picture arrived. From then on a new path resumes the session.
     private var hasOpened = false
@@ -68,7 +69,8 @@ public actor LinkSession {
         return UUID(uuid: bytes)
     }
 
-    var path: LinkPath? { current?.path }
+    /// The path in use, or nil while there is none.
+    public var path: LinkPath? { current?.path }
 
     // What the app can do
 
@@ -90,6 +92,13 @@ public actor LinkSession {
     /// Ends the session on the phone too.
     public func close() {
         end(.closedOnMac)
+    }
+
+    /// Closes the connections without a word to the phone, as a network that ends does. The link
+    /// then looks for the phone and resumes the session. Only checks on a real phone need this.
+    public func dropConnections() {
+        guard !hasEnded else { return }
+        loseCurrent()
     }
 
     private func send(_ message: some LinkPayload) throws(LinkFailure) {
@@ -175,6 +184,7 @@ public actor LinkSession {
         hasOpened = true
         signalled = .good
         signalFeed.yield(.health(.good))
+        reportQuality()
         takeover?.yield(.success(()))
         takeover = nil
         startTicker()
@@ -270,6 +280,7 @@ public actor LinkSession {
         bitRate = old.next(report, roundTrip: roundTrip)
         if bitRate.target != old.target { try? send(SetBitRate(bitsPerSecond: bitRate.target)) }
         if bitRate.isStarved != old.isStarved { signalFeed.yield(.starved(bitRate.isStarved)) }
+        reportQuality()
     }
 
     // Time
@@ -293,9 +304,21 @@ public actor LinkSession {
     }
 
     private func signalHealth() {
+        reportQuality()
         guard beat.health != signalled else { return }
         signalled = beat.health
         signalFeed.yield(.health(beat.health))
+    }
+
+    private func reportQuality() {
+        let now: Quality = switch beat.health {
+        case .lost: .lost
+        case .late: .weak
+        case .good: bitRate.isStarved ? .weak : .good
+        }
+        guard now != quality else { return }
+        quality = now
+        eventFeed.yield(.quality(now))
     }
 
     private func end(_ reason: End) {
