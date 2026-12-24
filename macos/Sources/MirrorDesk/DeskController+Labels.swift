@@ -1,0 +1,64 @@
+import Foundation
+
+/// The words in the menu.
+extension DeskController {
+    /// One line for the menu, such as "Quick Share: receiving photo.jpg from Pixel 7 Pro".
+    public var quickShareLabel: String {
+        switch quickShare {
+        case .off: "Quick Share: off"
+        case .visible: "Quick Share: visible as \(Host.current().localizedName ?? "this Mac")"
+        case .waiting(let device, let summary): "Quick Share: \(device) wants to send \(summary)"
+        case .receiving(let device, let summary): "Quick Share: receiving \(summary) from \(device)"
+        case .received(let summary): "Quick Share: received \(summary)"
+        case .failed(let device, let message): "Quick Share from \(device) failed: \(message)"
+        }
+    }
+
+    public var phoneLabel: String {
+        guard let phone else { return status }
+        return "\(phone.model) (\(phone.transport == .usb ? "USB" : "Wi-Fi"))"
+    }
+
+    /// Short menu bar title while sending, such as "42%". The menu bar item draws it at a
+    /// fixed width, so the icons beside it stay put while the number changes.
+    public var transferBadge: String? {
+        if case .progress(let status) = transfer { return Self.percent(status.fraction) }
+        return nil
+    }
+
+    /// "  4%", " 42%", "100%": padded with figure spaces (U+2007, as wide as a digit) so the
+    /// title keeps one width from 0 to 100.
+    static func percent(_ fraction: Double) -> String {
+        let digits = String(Int((fraction * 100).rounded(.down)).clamped(to: 0...100))
+        return String(repeating: "\u{2007}", count: 3 - digits.count) + digits + "%"
+    }
+
+    /// File name cut in the middle to 32 characters, keeping the extension. A long name made
+    /// the whole menu as wide as the screen (hand test).
+    static func short(_ name: String, limit: Int = 32) -> String {
+        guard name.count > limit else { return name }
+        let tail = 12
+        return "\(name.prefix(limit - tail - 1))…\(name.suffix(tail))"
+    }
+
+    /// Menu line for the transfer, or nil when there is nothing to show.
+    public var transferLabel: String? {
+        switch transfer {
+        case .idle: return nil
+        case .progress(let s):
+            let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
+            let via = phone?.transport == .usb ? "USB" : "Wi-Fi"
+            return "Sending \(Self.short(s.fileName))\(more): \(Self.bytes(s.sent)) of \(Self.bytes(s.total)) over \(via)"
+        case .finished(let name, let remotePath):
+            let saved = (remotePath as NSString).lastPathComponent
+            let renamed = saved == name ? "" : " as \(Self.short(saved))"
+            return "\(Self.short(name)) is in Download on the phone\(renamed)"
+        case .failed(let name, let message): return "\(Self.short(name)) not sent: \(message)"
+        case .stopped(let name): return "Stopped sending \(Self.short(name))"
+        }
+    }
+
+    public var isSending: Bool { if case .progress = transfer { true } else { false } }
+
+    static func bytes(_ n: Int64) -> String { ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+}
