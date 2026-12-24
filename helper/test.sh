@@ -19,3 +19,4 @@ sources=$(grep -L 'import android\.' src/dev/mirror/helper/*.java | grep -v -e /
 javac --release 11 -Xlint:all -Werror -d "$classes" $sources ../protocol/java/dev/mirror/link/*.java test/dev/mirror/helper/*.java \
     test/phone/dev/mirror/helper/*.java
 java -ea -cp "$classes" dev.mirror.helper.AllTests
+test/stand-ins.sh "$classes"

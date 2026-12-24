@@ -80,10 +80,18 @@ final class PhoneSession {
         opened = control.next(SessionOpened.class);
         openedMs = (System.nanoTime() - start) / 1e6;
         touches = new Touches(opened.width, opened.height, 16, message -> control.send(new ScrcpyControl(message)),
-            () -> PhoneCheck.requireInFront(app, opened.displayId));
+            () -> OwnApps.requireInFront(app, opened.displayId));
         control.socket.setSoTimeout(0);
         Threads.start("control", this::readControl);
+        try {
+            openMedia(mac, sound, start);
+        } finally {
+            // Also after a failure, so that check.sh ends the app. The times are taken by now.
+            OwnApps.note(app, opened.displayId);
+        }
+    }
 
+    private void openMedia(TestMac mac, AudioCodec sound, long start) throws Exception {
         video = mac.open(Channel.VIDEO, id);
         config = video.next(VideoConfig.class);
         firstFrame = video.next(VideoFrame.class);

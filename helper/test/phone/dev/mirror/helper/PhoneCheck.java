@@ -31,8 +31,21 @@ public final class PhoneCheck {
         mac = new TestMac(key, own, SelfSigned.parse(Base64.getDecoder().decode(phoneCertificate)), host, port);
     }
 
-    /** Arguments: make-key DIR, or check|media|time|hold DIR HOST PORT CERTIFICATE. */
+    /** Arguments: closed APP..., end, make-key DIR, or check|media|time|hold DIR HOST PORT CERTIFICATE. */
     public static void main(String[] args) throws Exception {
+        if (args[0].equals("closed")) {
+            try {
+                for (int i = 1; i < args.length; i++) OwnApps.requireClosed(args[i]);
+            } catch (IOException | IllegalArgumentException e) {
+                System.err.println("FAILED: " + e.getMessage());
+                System.exit(1);
+            }
+            return;
+        }
+        if (args[0].equals("end")) {
+            OwnApps.endAll();
+            return;
+        }
         Path work = Paths.get(args[1]);
         if (args[0].equals("make-key")) {
             KeyPair key = Samples.key();
@@ -56,12 +69,6 @@ public final class PhoneCheck {
         String out = new String(adb.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         adb.waitFor();
         return out;
-    }
-
-    /** Throws unless the app is in front. The error does not name the other one, which is the owner's. */
-    static void requireInFront(String app, long display) throws Exception {
-        if (PhoneDump.isInFront(app, display, shell("dumpsys activity activities"))) return;
-        throw new IOException(app + " is not in front any more, so the check stopped touching the screen");
     }
 
     /** scrcpy-server processes with the options that only the helper uses together. */

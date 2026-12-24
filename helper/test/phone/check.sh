@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the helper on a real phone: pairing, sessions, resume, silence, stop, and that nothing
 # is left. Takes about 7 minutes. Opens virtual displays only and leaves the phone locked.
+# Refuses while one of its apps, Calculator and Settings, is open on the phone: it would take it over.
 #
 # Usage:
 #   helper/test/phone/check.sh          everything, over USB
@@ -32,20 +33,30 @@ processes() { phone 'ps -A -o ARGS' | grep '^app_process' | grep -cE 'dev\.mirro
 if phone "[ -e $DIR ]"; then fail "$DIR exists: a helper is installed. Remove it first."; fi
 
 WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+# Where OwnApps.java writes down the apps that the checks open.
+export TASKS="$WORK/tasks"
 FORWARD=""
 finish() {
+    # First, while their display is there: Android moves the apps of a closing one to the phone's own.
+    client end || true
     [[ -z "$FORWARD" ]] || adb -s "$SERIAL" forward --remove "tcp:$FORWARD" || true
     helper stop >/dev/null || true
     phone "rm -rf $DIR" || true
     rm -rf "$WORK"
 }
-trap finish EXIT
-
 # shellcheck disable=SC2046
 javac --release 11 -d "$WORK/classes" $(grep -L 'import android\.' "$ROOT"/helper/src/dev/mirror/helper/*.java |
     grep -v -e /Commands.java -e /Main.java -e /ScrcpyStarter.java) "$ROOT"/protocol/java/dev/mirror/link/*.java \
     "$ROOT"/helper/test/dev/mirror/helper/*.java "$ROOT"/helper/test/phone/dev/mirror/helper/*.java
 client() { java -cp "$WORK/classes" dev.mirror.helper.PhoneCheck "$@"; }
+
+APPS=("${APP:-com.google.android.calculator}" com.android.settings)
+[[ "$WHAT" != media ]] || APPS=(com.android.settings)
+[[ "$WHAT" != time ]] || APPS=("${APPS[0]}")
+client closed "${APPS[@]}"
+# From here on something changes on the phone.
+trap finish EXIT
 
 client make-key "$WORK"
 displays() { phone "dumpsys display | grep -oE 'mDisplayId=[0-9]+' | sort -u" | tr -d '\r'; }
@@ -80,6 +91,8 @@ client check "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE"
 [[ "$(helper stop | field stopped)" == true ]] || fail "stop"
 [[ "$(processes)" == 0 ]] || fail "$(processes) processes left after stop"
 echo "ok: stop ended the helper and its last session"
+# The next session starts the app anew.
+client end
 
 # A helper that is killed: its servers end by themselves, and the next start cleans up.
 PID="$(helper start | field pid)"
@@ -87,7 +100,9 @@ client hold "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE" >/dev/null &
 HOLD=$!
 for _ in $(seq 40); do [[ "$(processes)" == 2 ]] && break; sleep 0.25; done
 [[ "$(processes)" == 2 ]] || fail "no session to kill"
-sleep 1
+# Android puts the apps of a killed session in front on the phone. So the app ends first.
+for _ in $(seq 40); do [[ -s "$TASKS" ]] && break; sleep 0.25; done
+client end
 phone "touch $DIR/server-4d52ffff.jar; kill -9 $PID"
 kill "$HOLD" 2>/dev/null || true
 wait "$HOLD" 2>/dev/null || true
