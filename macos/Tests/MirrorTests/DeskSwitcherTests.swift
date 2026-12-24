@@ -56,6 +56,19 @@ struct DeskSwitcherTests {
         #expect(session.homes.count == 2 && switcher.model.state == .closed)
     }
 
+    @Test("An app from the dock closes the switcher, which would cover it")
+    func dock() throws {
+        let session = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)
+        let window = window(session)
+        _ = window.deskHandles(.recents)
+        try answer(window, session, ["Mail", "Maps"])
+        // What `launch` does, without its note in the user's defaults.
+        window.apps.launcherShown = false
+        window.apps.open(PhoneApp(name: "Bank", package: "com.example.bank", isSystem: false))
+        #expect(window.switcher?.model.state == .closed && window.window.firstResponder === window.surface)
+        #expect(session.sent.last == ScrcpyControlEncoder.startApp(packageName: "com.example.bank"))
+    }
+
     @Test("Home, a new display and a lost phone close the switcher")
     func closes() throws {
         let session = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)

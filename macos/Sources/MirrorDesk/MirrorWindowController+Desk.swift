@@ -133,6 +133,8 @@ extension MirrorWindowController {
 
     func open(_ app: PhoneApp) {
         lastApp = app.package
+        // The dock stays in reach beside the switcher, which would cover the app.
+        switcher?.model.close()
         // START_APP opens the app on this session's display, or brings its task to the front.
         session.sendControl(ScrcpyControlEncoder.startApp(packageName: app.package))
     }
