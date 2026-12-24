@@ -1,8 +1,10 @@
 import AppKit
 import CoreGraphics
+import CoreVideo
+import MirrorLink
 import MirrorRenderer
 
-/// For `mirror-desk switcher-check`: the real window with the real switcher, without a place on screen.
+/// For `mirror-desk switcher-check` and `resize-check`: the real window, without a place on screen.
 extension MirrorWindowController {
     /// One card as the user would see it.
     package struct SeenCard {
@@ -27,6 +29,22 @@ extension MirrorWindowController {
     package func type(_ text: String) { session.sendControl(ScrcpyControlEncoder.injectText(text)) }
     package func pressRecents() { send(.recents) }
     package func pressHome() { send(.home) }
+
+    package var picture: CVPixelBuffer? { surface.frames.shown }
+    /// The size that the phone said its pictures have.
+    package var pictureSize: CGSize { surface.videoSize }
+    /// The display that the window wants now.
+    package var wantedDisplay: ResizeDisplay? {
+        guard case .desk(let width, let height, let dpi) = currentMode else { return nil }
+        return ResizeDisplay(width: UInt16(width), height: UInt16(height), dpi: UInt16(dpi))
+    }
+
+    /// Gives the window another width, as a dragged edge does.
+    package func drag(toDp width: CGFloat) {
+        window.setContentSize(CGSize(width: width * scale.zoom, height: window.frame.height))
+    }
+    package func pressPhoneSize() { perform(.phoneSize) }
+    package func pressSmaller() { perform(.smaller) }
 
     /// Nil while the switcher is closed or its list is on its way.
     package var seenCards: [SeenCard]? {

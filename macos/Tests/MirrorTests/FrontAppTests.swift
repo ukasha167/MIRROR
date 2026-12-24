@@ -51,4 +51,20 @@ struct FrontAppTests {
         #expect(try run(["com.example.calculator2/.Main"]) == ["stopped: another app is in front"])
         #expect(try run([]) == ["stopped: another app is in front"])
     }
+
+    @Test("The layout of an app is read from its display's block, front task first")
+    func layout() {
+        let dump = """
+        Display #57 (activities from top to bottom):
+          * Task{a1 #8 type=standard}
+              CurrentConfiguration={1.15 410mcc1mnc [en_US] ldltr sw700dp w1000dp h700dp 262dpi nrm long}
+          * Task{b2 #9 type=standard}
+              CurrentConfiguration={1.15 410mcc1mnc [en_US] ldltr sw411dp w411dp h891dp 420dpi nrm long}
+        Display #0 (activities from top to bottom):
+              CurrentConfiguration={1.15 410mcc1mnc [en_US] ldltr sw457dp w457dp h990dp 378dpi nrml long}
+        """
+        let wide = AppLayout(onDisplay: 57, in: dump), own = AppLayout(onDisplay: 0, in: dump)
+        #expect(wide?.width == 1000 && wide?.dpi == 262 && own?.width == 457 && own?.dpi == 378)
+        #expect(AppLayout(onDisplay: 5, in: dump) == nil && AppLayout(onDisplay: 7, in: "Display #7 (empty)") == nil)
+    }
 }

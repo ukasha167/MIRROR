@@ -20,12 +20,14 @@ import MirrorRenderer
 //                                             an app, Home, Back. Saves pictures in the folder.
 //   swift run mirror-desk switcher-check [folder]  the App Switcher over the new link, with Calculator
 //                                             and Clock: list, pictures, switch, end, close the window
+//   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
+//                                             desktop width, back, smaller. Saves pictures in the folder.
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | switcher-check [folder] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -114,6 +116,10 @@ case "link-check":
 case "home-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
     do { try await HomeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
+
+case "resize-check":
+    let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    do { try await ResizeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
 
 case "switcher-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
