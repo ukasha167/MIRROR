@@ -7,6 +7,7 @@ import Foundation
 public actor LinkSession {
     /// How long a new path may take from `SessionOpened` to its first key frame.
     static let keyFrameLimit = Duration.seconds(5)
+    static let emptyDisplayWait = Duration.milliseconds(500)
 
     public nonisolated let id: UUID
     public nonisolated let events: AsyncStream<Event>
@@ -72,8 +73,7 @@ public actor LinkSession {
     /// The path in use, or nil while there is none.
     public var path: LinkPath? { current?.path }
 
-    // What the app can do
-
+    // For the app
     /// Sends one scrcpy control message. Throws while no connection is up.
     public func sendControl(_ message: Data) throws(LinkFailure) {
         try send(ScrcpyControl(message: message))
@@ -102,14 +102,16 @@ public actor LinkSession {
     }
 
     private func send(_ message: some LinkPayload) throws(LinkFailure) {
-        guard let current else { throw .notConnected }
-        try current.control.send(message)
+        guard let control else { throw .notConnected }
+        try control.send(message)
     }
 
     // What PhoneLink does
 
-    /// Opens the session on `path`, or moves it there. Returns when the first key frame of the new
-    /// path was delivered. Until then the old path delivers, and after an error it goes on.
+    /// Opens the session on `path`, or moves it there. While an old path works, it delivers until
+    /// the first key frame of the new one, and goes on after an error. Without one there is nothing
+    /// to protect, so this waits for a picture only `emptyDisplayWait`: a display with nothing on it
+    /// sends none until an app draws, and a slow app may take longer than any limit here.
     /// A newer call ends an older one with `cancelled`.
     func move(to path: LinkPath) async throws(LinkFailure) {
         guard !hasEnded else { throw .notConnected }
@@ -136,9 +138,13 @@ public actor LinkSession {
             if let audio = route.audio { read(audio, number) }
 
             let waiting = LinkFailure.silent(waitingFor: "a key frame from \(path)", after: Self.keyFrameLimit)
-            try await withDeadline(Self.keyFrameLimit, clock, else: waiting) {
-                for await result in results { return try result.get() }
-                throw LinkFailure.cancelled
+            do {
+                try await withDeadline(current == nil ? Self.emptyDisplayWait : Self.keyFrameLimit, clock, else: waiting) {
+                    for await result in results { return try result.get() }
+                    throw LinkFailure.cancelled
+                }
+            } catch let failure as LinkFailure where failure == waiting && moving == number && (current == nil || currentIsBroken) {
+                takeOver(number)
             }
         } catch {
             let failure = LinkFailure(error)
@@ -154,6 +160,9 @@ public actor LinkSession {
     func giveUp() {
         end(.lost)
     }
+
+    /// Where the Mac sends. The phone closes the old one as soon as a new path resumes the session.
+    private var control: LinkConnection? { (next ?? current)?.control }
 
     // Routes
 
@@ -242,7 +251,7 @@ public actor LinkSession {
     private func receive(_ message: LinkMessage, from number: Int) {
         let isCurrent = number == current?.number
         guard !hasEnded, isCurrent || number == next?.number else { return }
-        if isCurrent {
+        if current != nil {
             beat.heard(now: clock.now)
             signalHealth()
         }
@@ -250,7 +259,7 @@ public actor LinkSession {
         case .videoConfig, .videoFrame, .audioConfig, .audioPacket:
             gate.pass(message, from: number).forEach { deliver($0) }
         case .pong(let pong):
-            if isCurrent, let time = beat.roundTrip(pong, now: clock.now) { roundTrip = time }
+            if current != nil, let time = beat.roundTrip(pong, now: clock.now) { roundTrip = time }
         case .linkReport(let report):
             if isCurrent { adjustBitRate(report) }
         case .scrcpyDevice(let device):
@@ -296,9 +305,9 @@ public actor LinkSession {
 
     /// Nil when there is nothing to wait for any more.
     private func tick() -> Duration? {
-        guard !hasEnded, let current, !Task.isCancelled else { return nil }
+        guard !hasEnded, current != nil, !Task.isCancelled else { return nil }
         // A dead connection reports its error to the reader.
-        if let ping = beat.step(now: clock.now) { try? current.control.send(ping) }
+        if let ping = beat.step(now: clock.now) { try? control?.send(ping) }
         signalHealth()
         return beat.nextStep
     }

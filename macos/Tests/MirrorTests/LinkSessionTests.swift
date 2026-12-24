@@ -61,6 +61,39 @@ struct LinkSessionTests {
         #expect(await phone.openConnections == 3)
     }
 
+    @Test("An empty display sends no picture: the session opens, and the first picture shows when it comes")
+    func opensWithoutPicture() async throws {
+        await phone.change { $0.sendsKeyFrames = false }
+        let path = try await phone.addPath()
+        let opening = Task { try await session.move(to: path) }
+        let limit = clock.now + LinkSession.emptyDisplayWait
+        #expect(await linkEventually { clock.waits.contains(limit) })
+        clock.advance(LinkSession.emptyDisplayWait)
+        try await opening.value
+        try await session.sendControl(Data([0]))
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 1 })
+        #expect(sink.pictures.isEmpty)
+        await phone.sendFrame(key: true)
+        #expect(await linkEventually { sink.pictures.last?.hasPrefix("key") == true })
+        #expect(sink.pictures.first == "config")
+    }
+
+    @Test("Input sent during a move takes the new path: the phone has closed the old one")
+    func inputDuringMove() async throws {
+        try await session.move(to: phone.addPath())
+        await phone.change { $0.sendsKeyFrames = false; $0.keyFrame.timeUs = 1 }
+        let path = try await phone.addPath(.usb)
+        let moving = Task { try await session.move(to: path) }
+        #expect(await linkEventually { await phone.isSwitching })
+        // The new path opens a moment after the phone closed the old one, so try more than once.
+        #expect(await linkEventually {
+            try? await session.sendControl(Data([7]))
+            return await phone.count(.scrcpyControl) > 0
+        })
+        await phone.sendFrame(key: true)
+        try await moving.value
+    }
+
     @Test("Pings every 500 ms and measures the round trip")
     func pinging() async throws {
         try await session.move(to: phone.addPath())
