@@ -7,8 +7,19 @@ final class Threads {
 
     private Threads() {}
 
+    /**
+     * An error in the body ends only its own thread. Android would end the whole process, and
+     * with it the sessions of every other connection.
+     */
     static Thread create(String name, Runnable body) {
-        Thread thread = new Thread(null, body, name, STACK_BYTES);
+        Runnable guarded = () -> {
+            try {
+                body.run();
+            } catch (RuntimeException e) {
+                Trace.log("Thread " + name + " failed", e);
+            }
+        };
+        Thread thread = new Thread(null, guarded, name, STACK_BYTES);
         thread.setDaemon(true);
         return thread;
     }

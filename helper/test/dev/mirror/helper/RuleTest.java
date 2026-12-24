@@ -62,6 +62,20 @@ public final class RuleTest {
         Check.isTrue(gate.enter(mac), "a place came free");
     }
 
+    public static void anErrorEndsOnlyItsThread() throws Exception {
+        Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        boolean[] reached = new boolean[1];
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> reached[0] = true);
+        try {
+            Threads.start("test", () -> {
+                throw new IllegalStateException("test");
+            }).join();
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before);
+        }
+        Check.isTrue(!reached[0], "Android ends the process in this handler");
+    }
+
     public static void requestValues() {
         Check.fails("width", () -> SessionRequest.of(Samples.open(Samples.ID, 0, 800, "")));
         Check.fails("height", () -> SessionRequest.of(Samples.open(Samples.ID, 800, 9000, "")));
