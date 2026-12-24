@@ -41,6 +41,7 @@ struct ChromeViewTests {
         #expect(window.window.frame.height == picture.height + ChromeLayout.strip)
         #expect(window.window.styleMask.isSuperset(of: [.titled, .closable, .miniaturizable, .resizable]))
         #expect(!window.window.isOpaque && window.window.titleVisibility == .hidden && window.window.title == "Pixel 7 Pro")
+        #expect(!window.window.hasShadow, "macOS would work it out again for each video frame")
         #expect(window.window.standardWindowButton(.closeButton)?.isHidden == true)
         #expect(window.chrome.picture.layer?.cornerRadius == ChromeLayout.corner && window.chrome.picture.layer?.borderWidth == 1)
         #expect(window.surface.registeredDraggedTypes == [.fileURL])

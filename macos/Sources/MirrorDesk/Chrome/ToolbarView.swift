@@ -14,8 +14,6 @@ final class ToolbarView: NSView {
     var onFocus: (Bool) -> Void = { _ in }
     /// The keyboard goes back to the picture.
     var onLeave: () -> Void = {}
-    /// The last animation ended.
-    var onSettled: () -> Void = {}
 
     private(set) var isShown = false
     /// In full screen the toolbar comes from above the picture, otherwise from behind it.
@@ -212,9 +210,6 @@ final class ToolbarView: NSView {
         isShown = shown
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        CATransaction.setCompletionBlock { [weak self] in
-            MainActor.assumeIsolated { if self?.isShown == shown { self?.onSettled() } }
-        }
         alphaValue = CGFloat(to.opacity)
         layer?.add(Self.spring("opacity", from.opacity, to.opacity), forKey: "fade")
         if reducesMotion() {

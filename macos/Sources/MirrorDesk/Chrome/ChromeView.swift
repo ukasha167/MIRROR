@@ -36,8 +36,6 @@ final class ChromeView: NSView {
             self?.toolbar.show($0)
             self?.place()
         }
-        // The shadow of a clear window follows what is in it, but only when told.
-        toolbar.onSettled = { [weak self] in self?.window?.invalidateShadow() }
         colour()
     }
 

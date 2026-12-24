@@ -19,6 +19,9 @@ final class PhoneWindow: NSWindow {
         for button in [ButtonType.closeButton, .miniaturizeButton, .zoomButton] { standardWindowButton(button)?.isHidden = true }
         isOpaque = false
         backgroundColor = .clear
+        // The shadow of a clear window follows what is in it. macOS would work it out again for each video
+        // frame, which nearly doubles the GPU time.
+        hasShadow = false
         collectionBehavior = [.fullScreenPrimary]
     }
 
