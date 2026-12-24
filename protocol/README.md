@@ -16,6 +16,7 @@ Status: draft. Nothing in the released app uses it yet.
 
 - TLS 1.3 over TCP. Each side presents a certificate and accepts exactly one from the other: the one saved at pairing. A wrong certificate ends the TLS handshake, before any message is read.
 - The helper listens. The Mac connects.
+- The helper refuses connections over mobile data, over a VPN and at a public address. The Mac uses the phone's private or link-local address.
 - One TCP connection per channel: `control`, then `video` and `audio` for an open session. A full video queue cannot delay a touch.
 - The first message on each connection is `Hello`. It names the channel. On `control` its `session` is all zeros. On `video` and `audio` it is the id of an open session.
 - The helper answers with `Welcome`, or with `Failure` and a close.
@@ -83,6 +84,8 @@ A session is a virtual display with its apps, an encoder and the sound capture. 
 If the helper no longer holds the id, it opens a new display, and `resumed` is false.
 
 One helper holds at most 8 sessions.
+
+A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused` and `ScrcpyControl` count for that session. The Mac opens one control connection for each window.
 
 ## Rate control
 
