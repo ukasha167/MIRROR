@@ -1,10 +1,9 @@
-import AppKit
-
-/// Android navigation as buttons in the window's title bar. Android hides its own taskbar
+/// Android navigation as buttons in the window's toolbar. Android hides its own taskbar
 /// while the phone is locked, so desk mode depends on these.
 ///
 /// Shortcuts follow scrcpy's (Cmd in place of scrcpy's Alt): Cmd+B, Cmd+H, Cmd+S, Cmd+N.
-/// Cmd+K opens the Apps menu.
+/// Cmd+K opens the Apps menu. Home and App switcher also have iPhone Mirroring's Cmd+1 and Cmd+2.
+/// `WindowShortcut` reads the keys.
 enum NavigationButtons {
     enum Button: CaseIterable {
         case back, home, recents, notifications, apps
@@ -23,7 +22,7 @@ enum NavigationButtons {
             switch self {
             case .back: "Back"
             case .home: "Home"
-            case .recents: "Recent apps"
+            case .recents: "App switcher"
             case .notifications: "Notifications"
             case .apps: "Open an app"
             }
@@ -39,9 +38,22 @@ enum NavigationButtons {
             }
         }
 
+        /// iPhone Mirroring's key for the same thing.
+        var digit: String? {
+            switch self {
+            case .home: "1"
+            case .recents: "2"
+            case .back, .notifications, .apps: nil
+            }
+        }
+
+        var help: String { "\(label) (⌘\(digit ?? key.uppercased()))" }
+
         /// Desk mode: the notification shade exists only on the phone's own screen. Recents
         /// opens a Mac-drawn Overview (Android has none on a virtual display); Apps opens the
         /// Mac-drawn launcher.
+        ///
+        /// Quick settings and the Recents shelf belong after `recents`, once they exist.
         static func forMode(desk: Bool) -> [Button] {
             desk ? [.back, .home, .recents, .apps] : [.back, .home, .recents, .notifications]
         }
@@ -59,44 +71,4 @@ enum NavigationButtons {
         default: .sendKey
         }
     }
-
-    @MainActor
-    static func controller(buttons: [Button], action: @escaping (Button) -> Void) -> NSTitlebarAccessoryViewController {
-        let views = buttons.map { button -> NSButton in
-            let view = ClosureButton { _ in action(button) }
-            view.image = NSImage(systemSymbolName: button.symbol, accessibilityDescription: button.label)
-            view.bezelStyle = .texturedRounded
-            view.isBordered = false
-            view.keyEquivalent = button.key
-            view.keyEquivalentModifierMask = .command
-            view.toolTip = "\(button.label) (⌘\(button.key.uppercased()))"
-            view.widthAnchor.constraint(equalToConstant: 28).isActive = true
-            return view
-        }
-        let stack = NSStackView(views: views)
-        stack.orientation = .horizontal
-        stack.spacing = 2
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 8)
-        // Title bar accessories keep the frame they start with; a zero frame hides them.
-        stack.frame = NSRect(x: 0, y: 0, width: CGFloat(views.count) * 30 + 8, height: 28)
-        let controller = NSTitlebarAccessoryViewController()
-        controller.view = stack
-        controller.layoutAttribute = .trailing
-        return controller
-    }
-}
-
-private final class ClosureButton: NSButton {
-    private let handler: (NSButton) -> Void
-
-    init(handler: @escaping (NSButton) -> Void) {
-        self.handler = handler
-        super.init(frame: .zero)
-        target = self
-        action = #selector(fire)
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    @objc private func fire() { handler(self) }
 }

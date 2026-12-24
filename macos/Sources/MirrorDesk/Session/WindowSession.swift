@@ -83,6 +83,6 @@ enum WindowStatus: Equatable {
         }
     }
 
-    /// Shown in the title bar, where it hides nothing.
+    /// Shown in the toolbar above the picture, where it hides nothing.
     var subtitle: String { self == .weak ? "Weak signal" : "" }
 }

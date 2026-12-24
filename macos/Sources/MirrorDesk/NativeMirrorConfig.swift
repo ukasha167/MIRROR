@@ -55,7 +55,7 @@ public struct NativeMirrorConfig: Equatable, Sendable {
                      // The keyboard opens on this display, not on the locked phone.
                      "display_ime_policy=local"]
             // Android's status bar and taskbar covered the bottom of a solo app (Instagram's tabs
-            // in the hand test). The window's title bar has Back instead.
+            // in the hand test). The window's toolbar has Back instead.
             if soloApp { args.append("vd_system_decorations=false") }
         case .panelOff:
             args += ["stay_awake=true", "screen_off_timeout=\(Self.panelOffScreenTimeoutMs)"]

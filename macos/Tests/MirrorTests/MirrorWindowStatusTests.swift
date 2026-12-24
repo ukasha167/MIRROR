@@ -158,7 +158,7 @@ struct MirrorWindowStatusTests {
         let session = FakeSession(followsPhone: followsPhone)
         let window = window(session)
         window.received(.live)
-        window.window.setContentSize(NSSize(width: 500, height: 700))
+        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: 500, height: 700)))
         window.deskWindowResized()
         #expect(await linkEventually { await session.sent.contains(ScrcpyControlEncoder.resizeDisplay(width: 750, height: 1050)) })
     }

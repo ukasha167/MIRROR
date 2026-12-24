@@ -1,0 +1,122 @@
+import AppKit
+import MirrorRenderer
+
+/// The toolbar, the shortcuts and the size of the window. `Chrome/` holds the views.
+extension MirrorWindowController {
+    func connectChrome() {
+        let toolbar = chrome.toolbar
+        toolbar.title = window.title
+        window.buttons = toolbar.windowButtons
+        window.onShortcut = { [weak self] in self?.shortcut($0) ?? false }
+        toolbar.onButton = { [weak self] in self?.send($0) }
+        toolbar.onWindowButton = { [weak self] in self?.pressed($0) }
+        toolbar.onLeave = { [weak self] in self?.leaveToolbar() }
+    }
+
+    private func pressed(_ button: WindowButtons.Kind) {
+        switch button {
+        case .close: window.close()
+        case .minimize: window.miniaturize(nil)
+        case .zoom: if chrome.isFullScreen { window.toggleFullScreen(nil) } else { window.zoom(nil) }
+        }
+    }
+
+    private func leaveToolbar() { window.makeFirstResponder(surface) }
+
+    /// "Weak signal" stood in the title bar. The toolbar stays out while there is something to tell.
+    /// In full screen it would cover the picture.
+    func showNotice() {
+        chrome.toolbar.subtitle = status.subtitle
+        chrome.reveal.set(.notice, !status.subtitle.isEmpty && !chrome.isFullScreen)
+    }
+
+    // MARK: - Shortcuts
+
+    func shortcut(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown, let shortcut = WindowShortcut(event, buttons: buttons) else { return false }
+        if !event.isARepeat || shortcut.repeats { perform(shortcut) }
+        return true
+    }
+
+    func perform(_ shortcut: WindowShortcut) {
+        switch shortcut {
+        case .button(let button): send(button)
+        case .larger: scale(by: Self.sizeStep)
+        case .smaller: scale(by: 1 / Self.sizeStep)
+        case .defaultSize: resize(to: defaultPictureSize)
+        case .close: window.close()
+        case .minimize: if !chrome.isFullScreen { window.miniaturize(nil) }
+        case .fullScreen: window.toggleFullScreen(nil)
+        case .toolbar: if chrome.toolbar.hasFocus { leaveToolbar() } else { chrome.toolbar.focus() }
+        }
+    }
+
+    // MARK: - Size
+
+    /// One step of Cmd-plus.
+    private static let sizeStep: CGFloat = 1.15
+
+    var screenFrame: CGRect {
+        (window.screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    }
+
+    /// The shape that the picture has to keep. Nil in desk mode: there the window sets the display's
+    /// size, not the other way round.
+    private var shape: CGSize? { isDesk || surface.videoSize == .zero ? nil : surface.videoSize }
+
+    /// A phone fills 85% of the screen. Nil before the first picture.
+    private var defaultPictureSize: CGSize? {
+        if isDesk { return deskPictureSize }
+        guard let shape else { return nil }
+        return ChromeLayout.fit(shape, in: CGSize(width: screenFrame.width * 0.85, height: screenFrame.height * 0.85))
+    }
+
+    func videoSizeChanged(_ size: CGSize) {
+        let isNew = surface.videoSize != size
+        surface.videoSize = size
+        if isNew, !isDesk { resize(to: defaultPictureSize) }
+    }
+
+    private func scale(by factor: CGFloat) {
+        guard isDesk || shape != nil else { return }
+        resize(to: ChromeLayout.scaled(ChromeLayout.picture(in: window.frame.size), by: factor,
+                                       least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size))
+    }
+
+    private func resize(to picture: CGSize?) {
+        guard let picture, !chrome.isFullScreen else { return }
+        window.setFrame(ChromeLayout.place(ChromeLayout.window(for: picture), around: window.frame, on: screenFrame), display: true)
+    }
+
+    // MARK: - NSWindowDelegate
+
+    public func windowWillStartLiveResize(_ notification: Notification) { dragStart = window.frame.size }
+    public func windowDidEndLiveResize(_ notification: Notification) { dragStart = nil }
+
+    public func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard let shape, !chrome.isFullScreen else { return frameSize }
+        return ChromeLayout.drag(from: dragStart ?? sender.frame.size, to: frameSize, shape: shape)
+    }
+
+    public func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
+        guard let shape else { return newFrame }
+        let size = ChromeLayout.window(for: ChromeLayout.fit(shape, in: ChromeLayout.picture(in: newFrame.size)))
+        return ChromeLayout.place(size, around: window.frame, on: newFrame)
+    }
+
+    public func windowWillEnterFullScreen(_ notification: Notification) { setFullScreen(true) }
+    public func windowWillExitFullScreen(_ notification: Notification) { setFullScreen(false) }
+    public func windowDidFailToEnterFullScreen(_ window: NSWindow) { setFullScreen(false) }
+    public func windowDidFailToExitFullScreen(_ window: NSWindow) { setFullScreen(true) }
+
+    private func setFullScreen(_ isFullScreen: Bool) {
+        if chrome.toolbar.hasFocus { leaveToolbar() }
+        chrome.isFullScreen = isFullScreen
+        showNotice()
+    }
+
+    public func windowWillMiniaturize(_ notification: Notification) { chrome.reveal.hideNow() }
+    public func windowDidDeminiaturize(_ notification: Notification) { showNotice() }
+
+    public func windowDidResignKey(_ notification: Notification) { if chrome.toolbar.hasFocus { leaveToolbar() } }
+}

@@ -29,7 +29,13 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let session: any WindowSession
     let surface = MirrorSurfaceView()
     private let statusLabel = NSTextField(labelWithString: "")
-    let window: NSWindow
+    let window: PhoneWindow
+
+    // The toolbar and the window's size (see MirrorWindowController+Chrome.swift).
+    let chrome: ChromeView
+    let buttons: [NavigationButtons.Button]
+    /// The window's size when the user began to drag an edge.
+    var dragStart: CGSize?
 
     // Session state (see MirrorWindowController+Session.swift).
     var status: WindowStatus { didSet { showStatus() } }
@@ -73,21 +79,18 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         self.session = session ?? ScrcpyWindowSession(adbPath: adbPath)
         status = .connecting(phone.transport)
         usesHome = app == nil && self.session.hasHome
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 800),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
+        window = PhoneWindow(picture: CGSize(width: 400, height: 800))
+        buttons = app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
+        chrome = ChromeView(buttons: buttons)
         super.init()
         window.title = app?.name ?? (isDesk ? "\(phone.model) desk" : phone.model)
         lastApp = app?.package
-        window.isReleasedWhenClosed = false
         window.delegate = self
-        window.backgroundColor = .black
-        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentView = chrome
+        window.contentMinSize = ChromeLayout.window(for: CGSize(width: ChromeLayout.minWidth, height: 100))
         if soloApp != nil || !isDesk { buildPhoneContent() } else { buildDeskContent() }
         connectInput()
-        window.addTitlebarAccessoryViewController(NavigationButtons.controller(
-            buttons: app != nil ? [.back] : NavigationButtons.Button.forMode(desk: isDesk),
-            action: { [weak self] in self?.send($0) }))
+        connectChrome()
     }
 
     var isDesk: Bool { mode != .panelOff }
@@ -105,10 +108,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // MARK: - Layout
 
     private func buildPhoneContent() {
-        let content = NSView()
-        pin(surface, in: content)
-        window.contentView = content
-        addStatusLabel(over: content)
+        pin(surface, in: chrome.picture)
+        addStatusLabel(over: chrome.picture)
     }
 
     func pin(_ view: NSView, in parent: NSView) {
@@ -161,31 +162,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         statusLabel.backgroundColor = NSColor.black.withAlphaComponent(0.6)
         statusLabel.drawsBackground = status == .reconnecting
         window.subtitle = status.subtitle
+        showNotice()
     }
 
-    // MARK: - Size and buttons
-
-
-    func videoSizeChanged(_ size: CGSize) {
-        let first = surface.videoSize == .zero
-        surface.videoSize = size
-        // Desk mode: the window sets the display's size, not the other way round.
-        if !isDesk, first || window.contentAspectRatio != size { fit(size) }
-    }
-
-    /// Sizes the window to the video's shape, as large as 85% of the screen allows.
-    private func fit(_ video: CGSize) {
-        guard video.width > 0, video.height > 0 else { return }
-        window.contentAspectRatio = video
-        let screen = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
-        let scale = min(screen.width * 0.85 / video.width, screen.height * 0.85 / video.height)
-        let size = CGSize(width: (video.width * scale).rounded(), height: (video.height * scale).rounded())
-        let old = window.frame
-        window.setContentSize(size)
-        // Keep the window's centre where it was when the phone rotates.
-        let new = window.frame
-        window.setFrameOrigin(NSPoint(x: old.midX - new.width / 2, y: old.midY - new.height / 2))
-    }
+    // MARK: - Buttons
 
     func send(_ button: NavigationButtons.Button) {
         if isDesk, deskHandles(button) { return }
@@ -216,6 +196,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         powerWatcher?.stop()
         powerWatcher = nil
         resizeWork?.cancel()
+        chrome.reveal.hideNow()
         switcher?.model.close()
         session.stop()
         surface.frames.close()

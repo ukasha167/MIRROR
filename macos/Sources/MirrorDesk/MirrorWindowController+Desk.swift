@@ -7,7 +7,7 @@ import SwiftUI
 extension MirrorWindowController {
     /// Video area plus dock, then the launcher over the video.
     func buildDeskContent() {
-        let content = NSView()
+        let content = chrome.picture
         let dock = NSHostingView(rootView: DeskDockView(model: apps))
         let launcher = NSHostingView(rootView: DeskLauncherView(model: apps))
         let overview = NSHostingView(rootView: DeskOverviewView(model: apps))
@@ -35,8 +35,7 @@ extension MirrorWindowController {
             overview.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
         ])
         addSwitcher(to: content)
-        window.contentView = content
-        window.contentMinSize = NSSize(width: 480, height: 360)
+        window.contentMinSize = ChromeLayout.window(for: CGSize(width: 480, height: 360))
         addStatusLabel(over: content)
         apps.open = { [weak self] in self?.open($0) }
         apps.openWindow = { [weak self] in self?.onOpenAppWindow?($0) }
@@ -63,17 +62,14 @@ extension MirrorWindowController {
     }
 
     /// 1100 x 688 points of video (16:10) or 70% of the screen, whichever is smaller.
-    func sizeDeskWindow() {
-        if soloApp != nil {
-            // Phone-shaped, so the app picks its phone layout (420 dp wide).
-            window.setContentSize(NSSize(width: 420, height: 760))
-            return
-        }
-        let screen = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
-        let width = min(1100, screen.width * 0.7)
-        let video = CGSize(width: width.rounded(), height: (width * 10 / 16).rounded())
-        window.setContentSize(NSSize(width: video.width, height: video.height + DeskDockView.height))
+    var deskPictureSize: CGSize {
+        // Phone-shaped, so the app picks its phone layout (420 dp wide).
+        if soloApp != nil { return CGSize(width: 420, height: 760) }
+        let width = min(1100, screenFrame.width * 0.7)
+        return CGSize(width: width.rounded(), height: (width * 10 / 16).rounded() + DeskDockView.height)
     }
+
+    func sizeDeskWindow() { window.setContentSize(ChromeLayout.window(for: deskPictureSize)) }
 
     /// Desk mode sized to the video area as it is now, so a reconnect keeps the window's shape.
     var currentMode: MirrorMode {
