@@ -9,15 +9,20 @@ public actor PhoneLink {
     /// Short, because a new try finds a network that came back sooner than an old one does.
     static let reconnectLimit = Duration.seconds(2)
     static let reconnectPause = Duration.milliseconds(250)
-    /// The phone releases a display after 70 s of silence.
-    static let giveUpAfter = Duration.seconds(70)
 
-    private struct Entry {
+    struct Entry {
         let session: LinkSession
         var health = LinkHealth.good
+        /// Nil while the phone answers.
+        var lostAt: Duration?
         var isStarved = false
         /// Until the first picture. Such a session is not moved: it fails or succeeds where it is.
         var isOpening = true
+
+        mutating func heard(_ new: LinkHealth, now: Duration) {
+            health = new
+            lostAt = new == .lost ? lostAt ?? now : nil
+        }
     }
 
     /// The present state, then each change. For one reader.
@@ -37,12 +42,12 @@ public actor PhoneLink {
     private var status = LinkStatus()
     var credentials: LinkCredentials?
     private var watchers: [Task<Void, Never>] = []
-    private var sessions: [UUID: Entry] = [:]
+    var sessions: [UUID: Entry] = [:]
     /// A control connection without a session. It proves that the helper answers.
     private var idle: LinkConnection?
     private var search: (number: Int, scope: LinkEffect.Scope, task: Task<Void, Never>)?
     private var searchCount = 0
-    private var giveUp: Task<Void, Never>?
+    var giveUp: Task<Void, Never>?
 
     /// `build` is this app's build, for the phone's log.
     public init(
@@ -135,7 +140,7 @@ public actor PhoneLink {
 
     // State
 
-    private func handle(_ event: LinkEvent) {
+    func handle(_ event: LinkEvent) {
         let (next, effects) = status.after(event)
         let old = status.state
         status = next
@@ -152,11 +157,7 @@ public actor PhoneLink {
         case .search(let scope): startSearch(scope)
         case .searchAgainSoon: startSearch(.everywhere, after: Self.reconnectPause)
         case .stopSearch: stopSearch()
-        case .giveUpLater:
-            giveUp = Task { [weak self, clock] in
-                do { try await clock.sleep(for: Self.giveUpAfter) } catch { return }
-                await self?.handle(.gaveUp)
-            }
+        case .giveUpLater: giveUpLater()
         case .dropIdleConnection: dropIdle()
         case .endSessions:
             for entry in sessions.values { Task { await entry.session.giveUp() } }
@@ -260,17 +261,22 @@ public actor PhoneLink {
     private func received(_ signal: LinkSession.Signal, from id: UUID) {
         guard sessions[id] != nil else { return }
         switch signal {
-        case .health(let health): sessions[id]?.health = health
+        case .health(let health):
+            sessions[id]?.heard(health, now: clock.now)
         case .starved(let starved): sessions[id]?.isStarved = starved
         case .ended:
             sessions[id] = nil
             if sessions.isEmpty { return handle(.sessionsEnded) }
         }
         reportHealth()
+        // With another session lost already the state does not change, and its search may be over.
+        if sessions[id]?.health == .lost, status.state == .reconnecting, search?.scope != .everywhere {
+            startSearch(.everywhere)
+        }
     }
 
     /// The link is as good as its worst session.
-    private func reportHealth() {
+    func reportHealth() {
         let open = sessions.values.filter { !$0.isOpening }
         guard let worst = open.map(\.health).max() else { return }
         handle(.starved(open.contains(where: \.isStarved)))
