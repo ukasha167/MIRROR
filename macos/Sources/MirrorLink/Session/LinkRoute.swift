@@ -70,7 +70,8 @@ struct LinkRoute: Sendable {
             case .scrcpyDevice:
                 // The clipboard, from a session that was running already.
                 early.append(message)
-            case .linkReport:
+            case .linkReport, .phoneScreen:
+                // The size of the phone's screen comes on every control connection. `PhoneLink` reads it on its own.
                 break
             default:
                 throw LinkFailure.unexpected(message.payload.messageType, expected: "SessionOpened for this session")

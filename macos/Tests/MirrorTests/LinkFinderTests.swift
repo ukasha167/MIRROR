@@ -32,7 +32,7 @@ struct LinkSearchTests {
     private let paired: PairedPhone
 
     init() throws {
-        phone = try LinkFakePhone(mac: MacIdentity())
+        phone = try LinkFakePhone(mac: MacIdentity(), quiet: true)
         paired = PairedPhone(serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1)
     }
 
@@ -54,7 +54,7 @@ struct LinkSearchTests {
 
     @Test("A stranger and a silent phone do not win")
     func strangers() async throws {
-        let stranger = try LinkFakePhone(mac: phone.mac), silent = try LinkFakePhone(mac: phone.mac)
+        let stranger = try LinkFakePhone(mac: phone.mac, quiet: true), silent = try LinkFakePhone(mac: phone.mac, quiet: true)
         await silent.change { $0.answersHello = false }
         let real = try await phone.addPath(.lastAddress)
         let winner = try await search([

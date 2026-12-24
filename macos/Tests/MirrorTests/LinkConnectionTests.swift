@@ -10,7 +10,7 @@ struct LinkConnectionTests {
 
     init() throws {
         mac = try MacIdentity()
-        phone = try LinkFakePhone(mac: mac)
+        phone = try LinkFakePhone(mac: mac, quiet: true)
     }
 
     private func open(_ path: LinkPath, _ credentials: LinkCredentials? = nil) async throws(LinkFailure) -> LinkConnection {

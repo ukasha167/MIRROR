@@ -16,6 +16,8 @@ actor LinkFakePhone {
         var tasks: [TaskInfo] = []
         /// False: the phone takes the connection and says nothing.
         var answersHello = true
+        /// Sent right after Welcome on each control connection, as the helper does since 1.3.
+        var screen: PhoneScreen? = PhoneScreen(width: 1080, height: 2340, dpi: 420)
         /// Sent right after Welcome on every connection.
         var afterWelcome = Data()
         /// Sent in place of Welcome.
@@ -50,7 +52,9 @@ actor LinkFakePhone {
     private(set) var received: [LinkMessage] = []
     private(set) var accepted = 0
 
-    init(mac: MacIdentity) throws {
+    /// `quiet` leaves out what no test of single connections asks for.
+    init(mac: MacIdentity, quiet: Bool = false) throws {
+        if quiet { settings.screen = nil }
         identity = try MacIdentity()
         self.mac = mac
     }
@@ -158,6 +162,7 @@ actor LinkFakePhone {
             }
             await socket.open(hello.channel)
             socket.send(Welcome(major: settings.major, minor: settings.minor, build: "fake", model: "Fake", heldSessions: UInt8(sessions.count)))
+            if hello.channel == .control, settings.minor >= 3, let screen = settings.screen { socket.send(screen) }
             if !settings.afterWelcome.isEmpty { socket.send(settings.afterWelcome) }
             attach(socket, hello, path)
             while let message = try await socket.next() {

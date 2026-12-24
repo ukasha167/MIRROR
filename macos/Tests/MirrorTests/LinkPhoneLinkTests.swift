@@ -27,7 +27,7 @@ struct LinkPhoneLinkTests {
 
     init() throws {
         let mac = try MacIdentity()
-        phone = try LinkFakePhone(mac: mac)
+        phone = try LinkFakePhone(mac: mac, quiet: true)
         store = MemoryPairingStore(identity: mac, phone: PairedPhone(
             serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1
         ))
