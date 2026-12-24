@@ -1,0 +1,28 @@
+[submodule "third_party/NearDrop"]
+	path = third_party/NearDrop
+	url = https://github.com/grishka/NearDrop.git
+	shallow = true
+[submodule "third_party/adb_client"]
+	path = third_party/adb_client
+	url = https://github.com/cocool97/adb_client.git
+	shallow = true
+[submodule "third_party/cameraextension"]
+	path = third_party/cameraextension
+	url = https://github.com/ldenoue/cameraextension.git
+	shallow = true
+[submodule "third_party/libASPL"]
+	path = third_party/libASPL
+	url = https://github.com/gavv/libASPL.git
+	shallow = true
+[submodule "third_party/mtp-rs"]
+	path = third_party/mtp-rs
+	url = https://github.com/vdavid/mtp-rs.git
+	shallow = true
+[submodule "third_party/protocol"]
+	path = third_party/protocol
+	url = https://github.com/localsend/protocol.git
+	shallow = true
+[submodule "third_party/scrcpy"]
+	path = third_party/scrcpy
+	url = https://github.com/Genymobile/scrcpy.git
+	shallow = true
