@@ -15,7 +15,7 @@ import Foundation
 /// type, side, channel. After an error the reader gives the same error again: close the connection.
 public struct FrameReader: Sendable {
     static let headerSize = 8
-    private static let optionalFlag: UInt16 = 1
+    static let optionalFlag: UInt16 = 1
 
     private enum State {
         case header

@@ -10,7 +10,7 @@ public struct PayloadWriter: Sendable {
         self.type = type
         frame = Data()
         append(type.rawValue)
-        append(UInt16(0)) // flags
+        append(type.since > 0 ? FrameReader.optionalFlag : 0)
         append(UInt32(0)) // length, set by finish()
     }
 

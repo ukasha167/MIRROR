@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -126,34 +126,59 @@ public final class LinkMessages {
         }
     }
 
-    public enum Type {
-        HELLO(1, Side.MAC, null),
-        WELCOME(2, Side.PHONE, null),
-        FAILURE(3, Side.PHONE, null),
-        PING(4, Side.MAC, Channel.CONTROL),
-        PONG(5, Side.PHONE, Channel.CONTROL),
-        OPEN_SESSION(16, Side.MAC, Channel.CONTROL),
-        SESSION_OPENED(17, Side.PHONE, Channel.CONTROL),
-        CLOSE_SESSION(18, Side.MAC, Channel.CONTROL),
-        SESSION_ENDED(19, Side.PHONE, Channel.CONTROL),
-        SET_BIT_RATE(20, Side.MAC, Channel.CONTROL),
-        REQUEST_KEY_FRAME(21, Side.MAC, Channel.CONTROL),
-        SET_VIDEO_PAUSED(22, Side.MAC, Channel.CONTROL),
-        SCRCPY_CONTROL(23, Side.MAC, Channel.CONTROL),
-        SCRCPY_DEVICE(24, Side.PHONE, Channel.CONTROL),
-        LINK_REPORT(25, Side.PHONE, Channel.CONTROL),
-        VIDEO_CONFIG(32, Side.PHONE, Channel.VIDEO),
-        VIDEO_FRAME(33, Side.PHONE, Channel.VIDEO),
-        AUDIO_CONFIG(48, Side.PHONE, Channel.AUDIO),
-        AUDIO_PACKET(49, Side.PHONE, Channel.AUDIO);
+    public enum HomeOutcome {
+        OPENED(1),
+        NOT_INSTALLED(2),
+        FAILED(3);
 
         public final int value;
+
+        HomeOutcome(int value) {
+            this.value = value;
+        }
+
+        static HomeOutcome read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (HomeOutcome known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("HomeOutcome", field, value);
+        }
+    }
+
+    public enum Type {
+        HELLO(1, 0, Side.MAC, null),
+        WELCOME(2, 0, Side.PHONE, null),
+        FAILURE(3, 0, Side.PHONE, null),
+        PING(4, 0, Side.MAC, Channel.CONTROL),
+        PONG(5, 0, Side.PHONE, Channel.CONTROL),
+        OPEN_SESSION(16, 0, Side.MAC, Channel.CONTROL),
+        SESSION_OPENED(17, 0, Side.PHONE, Channel.CONTROL),
+        CLOSE_SESSION(18, 0, Side.MAC, Channel.CONTROL),
+        SESSION_ENDED(19, 0, Side.PHONE, Channel.CONTROL),
+        SET_BIT_RATE(20, 0, Side.MAC, Channel.CONTROL),
+        REQUEST_KEY_FRAME(21, 0, Side.MAC, Channel.CONTROL),
+        SET_VIDEO_PAUSED(22, 0, Side.MAC, Channel.CONTROL),
+        SCRCPY_CONTROL(23, 0, Side.MAC, Channel.CONTROL),
+        SCRCPY_DEVICE(24, 0, Side.PHONE, Channel.CONTROL),
+        LINK_REPORT(25, 0, Side.PHONE, Channel.CONTROL),
+        OPEN_HOME(26, 1, Side.MAC, Channel.CONTROL),
+        HOME_RESULT(27, 1, Side.PHONE, Channel.CONTROL),
+        VIDEO_CONFIG(32, 0, Side.PHONE, Channel.VIDEO),
+        VIDEO_FRAME(33, 0, Side.PHONE, Channel.VIDEO),
+        AUDIO_CONFIG(48, 0, Side.PHONE, Channel.AUDIO),
+        AUDIO_PACKET(49, 0, Side.PHONE, Channel.AUDIO);
+
+        public final int value;
+        /** The minor version that added it. Above 0, an older reader may skip it. */
+        public final int since;
         public final Side sender;
         /** Null for a message that travels on every channel. */
         public final Channel channel;
 
-        Type(int value, Side sender, Channel channel) {
+        Type(int value, int since, Side sender, Channel channel) {
             this.value = value;
+            this.since = since;
             this.sender = sender;
             this.channel = channel;
         }
@@ -176,6 +201,8 @@ public final class LinkMessages {
                 case 23: return SCRCPY_CONTROL;
                 case 24: return SCRCPY_DEVICE;
                 case 25: return LINK_REPORT;
+                case 26: return OPEN_HOME;
+                case 27: return HOME_RESULT;
                 case 32: return VIDEO_CONFIG;
                 case 33: return VIDEO_FRAME;
                 case 48: return AUDIO_CONFIG;
@@ -202,6 +229,8 @@ public final class LinkMessages {
             case SCRCPY_CONTROL: return new ScrcpyControl(reader);
             case SCRCPY_DEVICE: return new ScrcpyDevice(reader);
             case LINK_REPORT: return new LinkReport(reader);
+            case OPEN_HOME: return new OpenHome();
+            case HOME_RESULT: return new HomeResult(reader);
             case VIDEO_CONFIG: return new VideoConfig(reader);
             case VIDEO_FRAME: return new VideoFrame(reader);
             case AUDIO_CONFIG: return new AudioConfig(reader);
@@ -792,6 +821,61 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.LINK_REPORT, queuedBytes, oldestQueuedMs, droppedFrames, bitRate);
+        }
+    }
+
+    public static final class OpenHome implements LinkMessage {
+        public OpenHome() {
+        }
+
+        @Override public Type type() {
+            return Type.OPEN_HOME;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof OpenHome;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPEN_HOME);
+        }
+    }
+
+    public static final class HomeResult implements LinkMessage {
+        public final HomeOutcome outcome;
+        public final String detail;
+
+        public HomeResult(HomeOutcome outcome, String detail) {
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        HomeResult(PayloadReader reader) throws LinkException {
+            outcome = HomeOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.HOME_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof HomeResult)) return false;
+            HomeResult other = (HomeResult) object;
+            return Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HOME_RESULT, outcome, detail);
         }
     }
 

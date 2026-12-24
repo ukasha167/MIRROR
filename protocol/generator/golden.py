@@ -17,7 +17,8 @@ def render(schema):
     ]
     for message in schema["messages"]:
         payload = sample(message, schema["enums"])
-        frame = message["type"].to_bytes(2, "big") + bytes(2) + len(payload).to_bytes(4, "big") + payload
+        flags = 1 if message.get("since", 0) > 0 else 0
+        frame = message["type"].to_bytes(2, "big") + flags.to_bytes(2, "big") + len(payload).to_bytes(4, "big") + payload
         lines.append(f"{message['name']} {frame.hex()}")
     return "\n".join(lines) + "\n"
 

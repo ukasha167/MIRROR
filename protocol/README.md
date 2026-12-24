@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1
+# Mirror link protocol, version 1.1
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -61,7 +61,7 @@ A payload may be longer than its known fields: a newer minor version added field
 
 - Same `major`: both sides work together. The lower `minor` decides which messages are used.
 - Different `major`: the helper sends `Failure` with `unsupportedVersion`. The Mac installs the helper it carries and starts it.
-- A new optional message sets flag bit 0. The flag does not excuse a known type from the wrong side or channel. No message in 1.0 sets it. A change that old readers cannot skip raises `major`.
+- A new optional message sets flag bit 0. Its `since` in `link.json` is the minor version that added it, and the generated code sets the flag from that. The flag does not excuse a known type from the wrong side or channel. No message of 1.0 sets it. A change that old readers cannot skip raises `major`.
 
 ## Session
 
@@ -85,7 +85,19 @@ If the helper no longer holds the id, it opens a new display, and `resumed` is f
 
 One helper holds at most 8 sessions.
 
-A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused` and `ScrcpyControl` count for that session. The Mac opens one control connection for each window.
+A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused`, `OpenHome` and `ScrcpyControl` count for that session. The Mac opens one control connection for each window.
+
+## Mirror Home
+
+New in 1.1. `OpenHome` brings Mirror Home, the launcher in Mirror's Android app, to the front of the session's display. The helper answers each one with `HomeResult`, or several with one when they arrive while Home still opens.
+
+| `outcome` | Meaning | What the Mac does |
+| --- | --- | --- |
+| `opened` | Android started it | Nothing |
+| `notInstalled` | The phone has no Mirror app, or one without Mirror Home | Shows its own launcher |
+| `failed` | Android refused. `detail` says why. | Shows its own launcher |
+
+The Mac sends `OpenHome` when the display is new and no app was asked for, and when the user presses Home. A resumed session keeps what is on its display. A helper of version 1.0 would skip the message without an answer, so the Mac reads `Welcome.minor` first and does not send it.
 
 ## Rate control
 

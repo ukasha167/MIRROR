@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 0 },
+  "version": { "major": 1, "minor": 1 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -10,7 +10,8 @@
       "unsupportedVersion": 1, "malformedMessage": 2, "messageTooLarge": 3, "unexpectedMessage": 4,
       "unknownSession": 5, "tooManySessions": 6, "displayFailed": 7, "encoderFailed": 8, "helperStopping": 9
     },
-    "EndReason": { "closedByMac": 1, "macSilent": 2, "stoppedOnPhone": 3, "displayLost": 4, "helperStopping": 5 }
+    "EndReason": { "closedByMac": 1, "macSilent": 2, "stoppedOnPhone": 3, "displayLost": 4, "helperStopping": 5 },
+    "HomeOutcome": { "opened": 1, "notInstalled": 2, "failed": 3 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -39,6 +40,9 @@
     { "name": "ScrcpyDevice", "type": 24, "channel": "control", "from": "phone", "fields": [ ["message", "bytes"] ] },
     { "name": "LinkReport", "type": 25, "channel": "control", "from": "phone", "fields": [
       ["queuedBytes", "u32"], ["oldestQueuedMs", "u16"], ["droppedFrames", "u32"], ["bitRate", "u32"] ] },
+    { "name": "OpenHome", "type": 26, "since": 1, "channel": "control", "from": "mac", "fields": [] },
+    { "name": "HomeResult", "type": 27, "since": 1, "channel": "control", "from": "phone", "fields": [
+      ["outcome", "HomeOutcome"], ["detail", "string"] ] },
     { "name": "VideoConfig", "type": 32, "channel": "video", "from": "phone", "fields": [
       ["codec", "VideoCodec"], ["width", "u16"], ["height", "u16"], ["parameterSets", "bytes"] ] },
     { "name": "VideoFrame", "type": 33, "channel": "video", "from": "phone", "fields": [

@@ -89,18 +89,21 @@ def message_type(messages):
     rows = []
     for m in messages:
         channel = "null" if m["channel"] == "any" else "Channel." + constant(m["channel"])
-        rows.append(f"    {constant(m['name'])}({m['type']}, Side.{constant(m['from'])}, {channel})")
+        rows.append(f"    {constant(m['name'])}({m['type']}, {m.get('since', 0)}, Side.{constant(m['from'])}, {channel})")
     return "\n".join([
         "public enum Type {",
         ",\n".join(rows) + ";",
         "",
         "    public final int value;",
+        "    /** The minor version that added it. Above 0, an older reader may skip it. */",
+        "    public final int since;",
         "    public final Side sender;",
         "    /** Null for a message that travels on every channel. */",
         "    public final Channel channel;",
         "",
-        "    Type(int value, Side sender, Channel channel) {",
+        "    Type(int value, int since, Side sender, Channel channel) {",
         "        this.value = value;",
+        "        this.since = since;",
         "        this.sender = sender;",
         "        this.channel = channel;",
         "    }",

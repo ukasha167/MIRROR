@@ -23,7 +23,7 @@ import java.nio.ByteBuffer;
  */
 public final class FrameReader {
     static final int HEADER_SIZE = 8;
-    private static final int OPTIONAL_FLAG = 1;
+    static final int OPTIONAL_FLAG = 1;
 
     private final InputStream in;
     private final LinkMessages.Side sender;

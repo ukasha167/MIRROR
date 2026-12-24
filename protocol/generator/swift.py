@@ -58,6 +58,13 @@ def enum(name, cases):
 def message_type(messages):
     lines = ["public enum LinkMessageType: UInt16, CaseIterable, Sendable {"]
     lines += [f"    case {lower_first(m['name'])} = {m['type']}" for m in messages]
+    newer = [m for m in messages if m.get("since", 0) > 0]
+    lines += [
+        "", "    /// The minor version that added it. Above 0, an older reader may skip it.",
+        "    public var since: UInt8 {", "        switch self {",
+        *(f"        case .{lower_first(m['name'])}: {m['since']}" for m in newer),
+        "        default: 0", "        }", "    }",
+    ]
     lines += ["", "    public var sender: LinkSide {", "        switch self {"]
     lines += [f"        case .{lower_first(m['name'])}: .{m['from']}" for m in messages]
     lines += [

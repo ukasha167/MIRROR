@@ -47,6 +47,7 @@ public final class LinkTest {
         test("short and longer payloads", LinkTest::payloadLengths);
         test("bad field values", LinkTest::badValues);
         test("unknown types", LinkTest::unknownTypes);
+        test("an older reader may skip each message of a newer minor version", LinkTest::newerMessages);
         test("wrong side and wrong channel", LinkTest::wrongPlace);
         test("Welcome and a video message in one read", LinkTest::openBetweenMessages);
         test("random damage", LinkTest::fuzz);
@@ -168,6 +169,15 @@ public final class LinkTest {
         fails(Kind.UNKNOWN_TYPE, () -> readOne(Type.PING, frame(UNKNOWN, 0xfffe, new byte[3])));
         byte[] skipped = join(frame(UNKNOWN, OPTIONAL, new byte[20000]), frame(UNKNOWN, OPTIONAL, new byte[0]));
         equal(readOne(Type.PING, join(skipped, golden.get(Type.PING))), readOne(Type.PING));
+    }
+
+    /** Flag bit 0 is all that a reader without the type goes by. */
+    private static void newerMessages() throws IOException {
+        for (Type type : Type.values()) {
+            int flags = ByteBuffer.wrap(golden.get(type)).getShort(2);
+            check(flags == (type.since > 0 ? OPTIONAL : 0), type + " has the flags " + flags);
+        }
+        check(Type.OPEN_HOME.since == 1 && Type.HOME_RESULT.since == 1 && Type.LINK_REPORT.since == 0, "since");
     }
 
     private static void wrongPlace() {

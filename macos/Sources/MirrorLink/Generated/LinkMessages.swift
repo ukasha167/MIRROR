@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 0
+    public static let minor: UInt8 = 1
 }
 
 /// The largest payload in bytes.
@@ -62,6 +62,12 @@ public enum EndReason: UInt8, CaseIterable, Sendable {
     case helperStopping = 5
 }
 
+public enum HomeOutcome: UInt8, CaseIterable, Sendable {
+    case opened = 1
+    case notInstalled = 2
+    case failed = 3
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -78,10 +84,21 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case scrcpyControl = 23
     case scrcpyDevice = 24
     case linkReport = 25
+    case openHome = 26
+    case homeResult = 27
     case videoConfig = 32
     case videoFrame = 33
     case audioConfig = 48
     case audioPacket = 49
+
+    /// The minor version that added it. Above 0, an older reader may skip it.
+    public var since: UInt8 {
+        switch self {
+        case .openHome: 1
+        case .homeResult: 1
+        default: 0
+        }
+    }
 
     public var sender: LinkSide {
         switch self {
@@ -100,6 +117,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .scrcpyControl: .mac
         case .scrcpyDevice: .phone
         case .linkReport: .phone
+        case .openHome: .mac
+        case .homeResult: .phone
         case .videoConfig: .phone
         case .videoFrame: .phone
         case .audioConfig: .phone
@@ -125,6 +144,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .scrcpyControl: .control
         case .scrcpyDevice: .control
         case .linkReport: .control
+        case .openHome: .control
+        case .homeResult: .control
         case .videoConfig: .video
         case .videoFrame: .video
         case .audioConfig: .audio
@@ -149,6 +170,8 @@ public enum LinkMessage: Sendable, Equatable {
     case scrcpyControl(ScrcpyControl)
     case scrcpyDevice(ScrcpyDevice)
     case linkReport(LinkReport)
+    case openHome(OpenHome)
+    case homeResult(HomeResult)
     case videoConfig(VideoConfig)
     case videoFrame(VideoFrame)
     case audioConfig(AudioConfig)
@@ -171,6 +194,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .scrcpyControl: self = .scrcpyControl(try ScrcpyControl(from: &reader))
         case .scrcpyDevice: self = .scrcpyDevice(try ScrcpyDevice(from: &reader))
         case .linkReport: self = .linkReport(try LinkReport(from: &reader))
+        case .openHome: self = .openHome(OpenHome(from: &reader))
+        case .homeResult: self = .homeResult(try HomeResult(from: &reader))
         case .videoConfig: self = .videoConfig(try VideoConfig(from: &reader))
         case .videoFrame: self = .videoFrame(try VideoFrame(from: &reader))
         case .audioConfig: self = .audioConfig(try AudioConfig(from: &reader))
@@ -195,6 +220,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .scrcpyControl(let payload): payload
         case .scrcpyDevice(let payload): payload
         case .linkReport(let payload): payload
+        case .openHome(let payload): payload
+        case .homeResult(let payload): payload
         case .videoConfig(let payload): payload
         case .videoFrame(let payload): payload
         case .audioConfig(let payload): payload
@@ -564,6 +591,37 @@ public struct LinkReport: LinkPayload {
         try writer.u16(oldestQueuedMs, "oldestQueuedMs")
         try writer.u32(droppedFrames, "droppedFrames")
         try writer.u32(bitRate, "bitRate")
+    }
+}
+
+public struct OpenHome: LinkPayload {
+    public static let type = LinkMessageType.openHome
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct HomeResult: LinkPayload {
+    public static let type = LinkMessageType.homeResult
+    public var outcome: HomeOutcome
+    public var detail: String
+
+    public init(outcome: HomeOutcome, detail: String) {
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
     }
 }
 

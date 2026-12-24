@@ -84,15 +84,17 @@ def validate(schema):
     for key, value in schema["limits"].items():
         require(is_int(value, 1, 2**31 - 9), f"limit {key}: expected 1 to 2^31 - 9, got {value!r}")
 
+    minor = schema["version"]["minor"]
     names, types = set(), {}
     require(isinstance(schema["messages"], list), "messages: expected a list")
     for message in schema["messages"]:
-        check_message(message, enums, channels, names, types)
+        check_message(message, minor, enums, channels, names, types)
 
 
-def check_message(message, enums, channels, names, types):
-    check_keys("message", message, {"name", "type", "channel", "from", "fields"})
-    name, number = message["name"], message["type"]
+def check_message(message, minor, enums, channels, names, types):
+    """A message without "since" exists since minor version 0."""
+    check_keys("message", {"since": 0, **message}, {"name", "type", "since", "channel", "from", "fields"})
+    name, number, since = message["name"], message["type"], message.get("since", 0)
     check_name("message", name, UPPER)
     require(name not in names, f"message {name}: the name is used twice")
     require(name not in enums, f"message {name}: an enum has the same name")
@@ -100,6 +102,7 @@ def check_message(message, enums, channels, names, types):
     require(is_int(number, 0, 65535), f"message {name}: type {number!r} is not a u16")
     require(number not in types, f"message {name}: type {number} belongs to {types.get(number)}")
     types[number] = name
+    require(is_int(since, 0, minor), f"message {name}: since is {since!r}, expected a minor version of 0 to {minor}")
     require(message["channel"] in {ANY_CHANNEL, *channels}, f"message {name}: unknown channel {message['channel']!r}")
     require(message["from"] in SIDES, f"message {name}: unknown side {message['from']!r}")
 

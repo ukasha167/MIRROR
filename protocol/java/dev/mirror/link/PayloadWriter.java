@@ -19,7 +19,7 @@ public final class PayloadWriter {
         // Hello, Welcome and Failure have to fit the limit that applies before Welcome.
         limit = type.channel == null ? LinkMessages.LIMIT_BEFORE_WELCOME : type.channel.limit;
         frame.putShort((short) type.value);
-        frame.putShort((short) 0); // flags
+        frame.putShort((short) (type.since > 0 ? FrameReader.OPTIONAL_FLAG : 0));
         frame.putInt(0); // length, set by finish()
     }
 
