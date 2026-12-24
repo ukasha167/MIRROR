@@ -1,0 +1,93 @@
+# Mirror link protocol, version 1
+
+The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
+
+| Path | What it holds |
+| --- | --- |
+| `generate.py`, `generator/` | Checks `link.json` and writes the files below. `--check` exits 1 when one is out of date. |
+| `../macos/Sources/MirrorLink` | Swift codec, with the generated types in `Generated/` |
+| `java/dev/mirror/link` | Java 11 codec for the helper and the Android app. `LinkMessages.java` is generated. |
+| `golden.txt` | One generated sample frame per message. The Swift and Java tests both read it. |
+| `test.sh` | Runs `generate.py --check` and the Java tests. The Swift tests run with `swift test`. |
+
+Status: draft. Nothing in the released app uses it yet.
+
+## Connections
+
+- TLS 1.3 over TCP. Each side presents a certificate and accepts exactly one from the other: the one saved at pairing. A wrong certificate ends the TLS handshake, before any message is read.
+- The helper listens. The Mac connects.
+- One TCP connection per channel: `control`, then `video` and `audio` for an open session. A full video queue cannot delay a touch.
+- The first message on each connection is `Hello`. It names the channel. On `control` its `session` is all zeros. On `video` and `audio` it is the id of an open session.
+- The helper answers with `Welcome`, or with `Failure` and a close.
+- `Hello`, `Welcome` and `Failure` travel on every connection, so their channel in `link.json` is `any`. Before `Welcome` no other known message is accepted.
+- The codec does not remember the order of messages. The code that owns a connection refuses a second `Hello` or `Welcome`.
+- A connection that has not sent a complete `Hello` within 5 s is closed.
+
+## Frame
+
+Every number is big-endian.
+
+| Bytes | Field | Meaning |
+| --- | --- | --- |
+| 0 to 1 | type | `u16`, from `link.json` |
+| 2 to 3 | flags | `u16`. Bit 0: a reader that does not know this type may skip it. Other bits are 0 and are ignored. |
+| 4 to 7 | length | `u32`, bytes of payload that follow |
+| 8 on | payload | The fields in the order of `link.json`, with no padding |
+
+| Field type | Layout |
+| --- | --- |
+| `u8`, `u16`, `u32`, `u64` | 1, 2, 4 or 8 bytes |
+| `bool` | 1 byte, 0 or 1. Any other value is an error. |
+| an enum | 1 byte. A value that is not in the list is an error. |
+| `id` | 16 bytes, a random UUID. A reader accepts any 16 bytes. |
+| `string` | `u16` length, then that many bytes of UTF-8 |
+| `bytes` | `u32` length, then that many bytes |
+
+## Limits
+
+The reader checks the header before it reserves memory for the payload: first `length`, then type, side and channel. The limit also holds for a message that is skipped.
+
+| When | Largest payload |
+| --- | --- |
+| Before `Welcome`, and any `Hello`, `Welcome` or `Failure` that is written | 4 KiB |
+| `control` | 1 MiB |
+| `video` | 8 MiB |
+| `audio` | 64 KiB |
+
+A payload may be longer than its known fields: a newer minor version added fields at the end, and the reader ignores them. A payload that is too short, a type from the wrong channel, and a type from the wrong side are errors. The reader closes the connection after an error. The helper sends `Failure` first.
+
+## Versions
+
+- Same `major`: both sides work together. The lower `minor` decides which messages are used.
+- Different `major`: the helper sends `Failure` with `unsupportedVersion`. The Mac installs the helper it carries and starts it.
+- A new optional message sets flag bit 0. The flag does not excuse a known type from the wrong side or channel. No message in 1.0 sets it. A change that old readers cannot skip raises `major`.
+
+## Session
+
+A session is a virtual display with its apps, an encoder and the sound capture. It has a random id made by the Mac and does not belong to a connection.
+
+1. The Mac sends `OpenSession`. The helper makes the display and answers `SessionOpened`.
+2. The Mac opens `video`, and `audio` if it asked for sound. The helper sends `VideoConfig` and a key frame first.
+3. While a session is open the Mac sends `Ping` every 500 ms and the helper answers each with `Pong`. With no session open there are no pings, so an idle phone can sleep.
+4. `CloseSession` ends the session at once.
+
+| Silence | What happens |
+| --- | --- |
+| Mac hears nothing for 700 ms after a due `Pong` | The Mac shows a weak signal |
+| Mac hears nothing for 2 s | The Mac shows "Reconnecting" and tries every known path |
+| Helper hears nothing for 10 s | The helper stops the encoder and the sound, and closes the session's connections |
+| Helper hears nothing for 70 s | The helper releases the display and ends the session |
+
+**Resume and switching networks.** The Mac opens a new `control` connection on any path and sends `OpenSession` with the same id. The helper answers `SessionOpened` with `resumed` set. New `video` and `audio` connections replace the old ones: the helper starts the new one with `VideoConfig` and a key frame, then closes the old one. The Mac shows the old picture until that key frame is decoded.
+
+If the helper no longer holds the id, it opens a new display, and `resumed` is false.
+
+One helper holds at most 8 sessions.
+
+## Rate control
+
+The helper sends `LinkReport` once a second while video runs. The Mac decides and sends `SetBitRate`, between 2 and 24 Mbit/s. When the oldest queued frame is over 250 ms old, the helper drops the queue and sends a key frame.
+
+## Input
+
+`ScrcpyControl` carries one scrcpy control message unchanged, and `ScrcpyDevice` one device message. M3 replaces them with Mirror's own input messages.

@@ -1,0 +1,51 @@
+{
+  "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
+  "version": { "major": 1, "minor": 0 },
+  "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
+  "enums": {
+    "Channel": { "control": 1, "video": 2, "audio": 3 },
+    "VideoCodec": { "h264": 1, "h265": 2 },
+    "AudioCodec": { "none": 0, "pcm": 1, "opus": 2 },
+    "ErrorCode": {
+      "unsupportedVersion": 1, "malformedMessage": 2, "messageTooLarge": 3, "unexpectedMessage": 4,
+      "unknownSession": 5, "tooManySessions": 6, "displayFailed": 7, "encoderFailed": 8, "helperStopping": 9
+    },
+    "EndReason": { "closedByMac": 1, "macSilent": 2, "stoppedOnPhone": 3, "displayLost": 4, "helperStopping": 5 }
+  },
+  "messages": [
+    { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
+      ["major", "u8"], ["minor", "u8"], ["channel", "Channel"], ["session", "id"], ["build", "string"] ] },
+    { "name": "Welcome", "type": 2, "channel": "any", "from": "phone", "fields": [
+      ["major", "u8"], ["minor", "u8"], ["build", "string"], ["model", "string"], ["heldSessions", "u8"] ] },
+    { "name": "Failure", "type": 3, "channel": "any", "from": "phone", "fields": [
+      ["code", "ErrorCode"], ["detail", "string"] ] },
+    { "name": "Ping", "type": 4, "channel": "control", "from": "mac", "fields": [
+      ["sequence", "u32"], ["macTimeUs", "u64"] ] },
+    { "name": "Pong", "type": 5, "channel": "control", "from": "phone", "fields": [
+      ["sequence", "u32"], ["macTimeUs", "u64"], ["phoneTimeUs", "u64"] ] },
+    { "name": "OpenSession", "type": 16, "channel": "control", "from": "mac", "fields": [
+      ["session", "id"], ["width", "u16"], ["height", "u16"], ["dpi", "u16"], ["maxFps", "u8"],
+      ["systemBars", "bool"], ["videoCodec", "VideoCodec"], ["bitRate", "u32"], ["audioCodec", "AudioCodec"],
+      ["startApp", "string"] ] },
+    { "name": "SessionOpened", "type": 17, "channel": "control", "from": "phone", "fields": [
+      ["session", "id"], ["resumed", "bool"], ["displayId", "u32"], ["width", "u16"], ["height", "u16"] ] },
+    { "name": "CloseSession", "type": 18, "channel": "control", "from": "mac", "fields": [ ["session", "id"] ] },
+    { "name": "SessionEnded", "type": 19, "channel": "control", "from": "phone", "fields": [
+      ["session", "id"], ["reason", "EndReason"] ] },
+    { "name": "SetBitRate", "type": 20, "channel": "control", "from": "mac", "fields": [ ["bitsPerSecond", "u32"] ] },
+    { "name": "RequestKeyFrame", "type": 21, "channel": "control", "from": "mac", "fields": [] },
+    { "name": "SetVideoPaused", "type": 22, "channel": "control", "from": "mac", "fields": [ ["paused", "bool"] ] },
+    { "name": "ScrcpyControl", "type": 23, "channel": "control", "from": "mac", "fields": [ ["message", "bytes"] ] },
+    { "name": "ScrcpyDevice", "type": 24, "channel": "control", "from": "phone", "fields": [ ["message", "bytes"] ] },
+    { "name": "LinkReport", "type": 25, "channel": "control", "from": "phone", "fields": [
+      ["queuedBytes", "u32"], ["oldestQueuedMs", "u16"], ["droppedFrames", "u32"], ["bitRate", "u32"] ] },
+    { "name": "VideoConfig", "type": 32, "channel": "video", "from": "phone", "fields": [
+      ["codec", "VideoCodec"], ["width", "u16"], ["height", "u16"], ["parameterSets", "bytes"] ] },
+    { "name": "VideoFrame", "type": 33, "channel": "video", "from": "phone", "fields": [
+      ["timeUs", "u64"], ["keyFrame", "bool"], ["data", "bytes"] ] },
+    { "name": "AudioConfig", "type": 48, "channel": "audio", "from": "phone", "fields": [
+      ["codec", "AudioCodec"], ["sampleRate", "u32"], ["channels", "u8"], ["setup", "bytes"] ] },
+    { "name": "AudioPacket", "type": 49, "channel": "audio", "from": "phone", "fields": [
+      ["timeUs", "u64"], ["data", "bytes"] ] }
+  ]
+}
