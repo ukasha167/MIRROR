@@ -57,6 +57,7 @@ struct HomeCheck {
         print("ok: Home brings Mirror Home back")
 
         try await openCalculator(desk)
+        try await desk.expect(Calculator.package + "/", "before Back")
         desk.press(.back)
         try await desk.expect(Self.home, "after Back in the app")
         desk.press(.back)
@@ -83,6 +84,7 @@ struct HomeCheck {
     }
 
     private func openCalculator(_ desk: HomeDesk) async throws {
+        try await desk.expect(Self.home, "before typing")
         desk.session.sendControl(ScrcpyControlEncoder.injectText("calculator"))
         try await Task.sleep(for: .seconds(1))
         try desk.save("search")

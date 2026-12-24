@@ -49,6 +49,7 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 - Use `./gradlew`, never a system `gradle`.
 - A bug fix comes with an automated test that failed before the fix. If only a phone can show the bug, add the check to `mirror-desk`.
 - Every unit test runs without a phone. Put adb, sockets and USB behind a protocol or interface with an in-memory fake.
+- A phone check looks which app is in front before every touch or key, and stops when it is not its own (`FrontApp.swift`). Android opens an incoming call on the display that was used last.
 - Say what you ran and what you did not. "Builds" is not "works on the phone".
 
 ## Rules for the product

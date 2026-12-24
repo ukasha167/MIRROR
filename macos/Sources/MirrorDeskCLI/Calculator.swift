@@ -11,12 +11,19 @@ struct Calculator {
     static let key = (x: 37, y: 75)
 
     let session: any WindowSession
+    let front: FrontApp
     let watch = ChangeWatch()
+    private let display = LastDisplay()
 
     /// Set `session.onEvent` before this. Returns when the app had time to open.
     func open(on phone: PhoneEndpoint, serverPath: String) async throws {
         let config = NativeMirrorConfig(mode: Self.mode, serverPath: serverPath, transport: phone.transport, soloApp: true)
         session.onPicture = { [watch] in watch.add($0, at: .now) }
+        let onEvent = session.onEvent
+        session.onEvent = { [display] event in
+            if case .display(let id) = event { display.id = id }
+            onEvent?(event)
+        }
         try await session.start(config, on: phone, app: Self.package)
         try await Task.sleep(for: .seconds(4))
         guard size != nil else { throw CheckFailure("no picture from the phone, or its size \(watch.size) is out of range") }
@@ -28,8 +35,10 @@ struct Calculator {
         return (width, height)
     }
 
-    /// Presses "5" and returns the time until a frame in which it looks different. Takes 400 ms.
+    /// Presses "5" and returns the time until a frame in which it looks different. Takes 500 ms.
+    /// Throws and presses nothing when another app is in front.
     func press() async throws -> Duration? {
+        try await front.require(Self.package, on: display.id)
         let sent = ContinuousClock.now
         watch.arm()
         touch(.down)
@@ -44,6 +53,15 @@ struct Calculator {
         session.sendControl(ScrcpyControlEncoder.injectTouch(
             action: action, pointerId: 0, x: Int32(width) * Int32(Self.key.x) / 100, y: Int32(height) * Int32(Self.key.y) / 100,
             screenWidth: width, screenHeight: height, pressure: action == .up ? 0 : 1, actionButton: 0, buttons: 0))
+    }
+}
+
+private final class LastDisplay: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Int?
+    var id: Int? {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }
 

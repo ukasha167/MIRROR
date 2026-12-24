@@ -37,7 +37,7 @@ struct LinkCheck {
         let (link, phone) = (temporary.link, temporary.phone)
         let events = EventLog()
         session.onEvent = { events.add($0) }
-        let calculator = Calculator(session: session)
+        let calculator = Calculator(session: session, front: FrontApp(adb: adb, serial: phone.serial))
         try await calculator.open(on: phone, serverPath: server.path)
         guard let display = events.displays.last else { throw CheckFailure("the phone named no display") }
         print("ok: Calculator on display \(display), \(calculator.watch.times.count) frames decoded")
@@ -76,17 +76,20 @@ struct LinkCheck {
         _ link: PhoneLink, _ session: LinkSession, _ calculator: Calculator, _ display: Int, _ phone: PhoneEndpoint
     ) async throws {
         let (x, y) = (1080 * Calculator.key.x / 100, 2340 * Calculator.key.y / 100)
+        let loop = FrontApp.loop("input -d \(display) tap \(x) \(y)", while: Calculator.package, on: display)
         // `timeout` ends it on the phone even when this program dies.
         let taps = Task { [adb] in
             try await ProcessCommandRunner().run(adb.adbPath, [
-                "-s", phone.serial, "shell", "timeout 15 sh -c 'while :; do input -d \(display) tap \(x) \(y); done'",
+                "-s", phone.serial, "shell", "timeout 15 sh -c '\(loop)'",
             ])
         }
         try await Task.sleep(for: .seconds(1))
         try await part("still on USB", session, .usb, calculator) {}
         try await part("USB to Wi-Fi", session, .lastAddress, calculator) { try await link.moveSessions(to: .lastAddress) }
         try await part("Wi-Fi to USB", session, .usb, calculator) { try await link.moveSessions(to: .usb) }
-        _ = try await taps.value
+        guard try await !taps.value.stdout.contains(FrontApp.stopped) else {
+            throw CheckFailure("another app came to the front during the moves, so the check stopped touching the screen")
+        }
     }
 
     private func part(

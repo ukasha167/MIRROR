@@ -70,6 +70,7 @@ let package = Package(
                 "MirrorRenderer",
                 "MirrorDesk",
                 "MirrorLink",
+                "MirrorDeskCLI",
                 "NearbyShare"
             ],
             path: "Tests/MirrorTests"

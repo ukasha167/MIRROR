@@ -78,11 +78,15 @@ window() {
   sleep 4
   cpu "$name, still picture" 12 0.5
   # The loop runs on the phone, so starting adb does not slow the scrolling down.
-  $ADB -s $SERIAL shell "while :; do input -d $id swipe 500 900 500 300 180; input -d $id swipe 500 300 500 900 180; done" >/dev/null 2>&1 &
+  # It stops when another app, such as a call, comes to the front (FrontApp.swift has the same loop).
+  $ADB -s $SERIAL shell "front() { case \"\$(dumpsys activity activities | sed -n '/^Display #$id /,/^Display #/p' |
+      grep topResumedActivity= | head -n 1)\" in *' com.android.settings/'*) return 0;; esac; return 1; }
+    while front; do input -d $id swipe 500 900 500 300 180; input -d $id swipe 500 300 500 900 180; done" >/dev/null 2>&1 &
   SCROLL=$!
   sleep 2
   local lines=$(wc -l < $LOG)
   cpu "$name, scrolling" 12 $gate
+  kill -0 $SCROLL 2>/dev/null || { echo "$name: another app came to the front, so the scrolling stopped. The figure above does not count."; exit 1; }
   # The gate is for 60 frames a second. Fewer frames cost less, so read the two together.
   tail -n +$((lines + 1)) $LOG | awk '$1 == "frames" { if (!t) { t = $2; n = $3 } u = $2; m = $3 }
     END { if (u > t) printf "%-38s %7.1f fps\n", "'$name', frames drawn", (m - n) / (u - t) }'

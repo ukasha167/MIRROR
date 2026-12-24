@@ -159,12 +159,13 @@ case "switcher-check":
     do { try await SwitcherCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
 
 case "latency-check" where args.dropFirst().first == "link":
+    let adb = makeAdb()
     let server = makeServer()
     do {
-        let temporary = try await TemporaryLink.open(adb: makeAdb(), server: server)
+        let temporary = try await TemporaryLink.open(adb: adb, server: server)
         let wifi = args.dropFirst(2).first == "wifi"
         do {
-            let check = LatencyCheck(session: LinkWindowSession(link: temporary.link), serverPath: server.path,
+            let check = LatencyCheck(session: LinkWindowSession(link: temporary.link), adb: adb, serverPath: server.path,
                                      phone: temporary.phone, route: "the link on \(wifi ? "Wi-Fi" : "USB")")
             try await check { if wifi { try await temporary.link.moveSessions(to: .lastAddress) } }
         } catch {
@@ -187,7 +188,7 @@ case "latency-check":
         } else {
             phone = try await PhoneLocator(adb: adb).locate()
         }
-        try await LatencyCheck(session: ScrcpyWindowSession(adbPath: adb.adbPath), serverPath: server.path,
+        try await LatencyCheck(session: ScrcpyWindowSession(adbPath: adb.adbPath), adb: adb, serverPath: server.path,
                                phone: phone, route: "\(phone.transport)")()
     } catch { fail("\(error)") }
 

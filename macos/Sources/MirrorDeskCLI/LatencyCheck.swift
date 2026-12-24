@@ -7,6 +7,7 @@ import MirrorDesk
 /// top. Takes about 50 s per run.
 struct LatencyCheck {
     let session: any WindowSession
+    let adb: AdbClient
     let serverPath: String
     let phone: PhoneEndpoint
     /// How the touches travel, for the result.
@@ -16,7 +17,7 @@ struct LatencyCheck {
 
     /// `prepare` runs once the app is open and before the first press.
     func callAsFunction(prepare: () async throws -> Void = {}) async throws {
-        let calculator = Calculator(session: session)
+        let calculator = Calculator(session: session, front: FrontApp(adb: adb, serial: phone.serial))
         defer { session.stop() }
         try await calculator.open(on: phone, serverPath: serverPath)
         try await prepare()
