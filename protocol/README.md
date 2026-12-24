@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.1
+# Mirror link protocol, version 1.2
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -85,7 +85,7 @@ If the helper no longer holds the id, it opens a new display, and `resumed` is f
 
 One helper holds at most 8 sessions.
 
-A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused`, `OpenHome` and `ScrcpyControl` count for that session. The Mac opens one control connection for each window.
+A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused`, `OpenHome`, `ScrcpyControl` and the messages about tasks count for that session. The Mac opens one control connection for each window.
 
 ## Mirror Home
 
@@ -98,6 +98,28 @@ New in 1.1. `OpenHome` brings Mirror Home, the launcher in Mirror's Android app,
 | `failed` | Android refused. `detail` says why. | Shows its own launcher |
 
 The Mac sends `OpenHome` when the display is new and no app was asked for, and when the user presses Home. A resumed session keeps what is on its display. A helper of version 1.0 would skip the message without an answer, so the Mac reads `Welcome.minor` first and does not send it.
+
+## App Switcher
+
+New in 1.2. A task is an app that is open on the session's display. Mirror Home is not in the list. The Mac chooses each `request` number and the answer repeats it, so an answer that comes late is known as such.
+
+| The Mac sends | The phone answers |
+| --- | --- |
+| `ListTasks` | One `TaskInfo` for each app, front first, then `TaskList` with their `count` |
+| `GetTaskPicture` | `TaskPicture`, or `TaskResult` when it cannot |
+| `TaskCommand` | `TaskResult` |
+
+| `outcome` | Meaning | What the Mac does |
+| --- | --- | --- |
+| `done` | Android did it | Nothing |
+| `notOnDisplay` | The task is not on this session's display now. The phone's owner has other apps open, and the Mac may not reach them. | Takes the card away |
+| `notSupported` | This Android version lacks the calls | Shows its own list of apps over adb |
+| `failed` | Android refused. `detail` says why. | Asks for the list again |
+
+- `TaskPicture` holds a JPEG of at most 48 KiB and an icon as PNG of at most 20 KiB. The Mac asks for the next one when the last one is here, so a ping waits behind one picture at most.
+- `jpeg` is empty, with `width` and `height` 0, for an app that blocks screenshots and for one that Android has no picture of. `hasPicture` in `TaskInfo` says so before. `icon` may be empty too.
+- There is no message for the background. `OpenHome` covers an app and it keeps running. When a session ends, the helper sends its apps to the background of the phone.
+- A helper of version 1.1 would skip these messages without an answer, so the Mac reads `Welcome.minor` first and does not send them.
 
 ## Rate control
 

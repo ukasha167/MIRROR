@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 1 },
+  "version": { "major": 1, "minor": 2 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -11,7 +11,9 @@
       "unknownSession": 5, "tooManySessions": 6, "displayFailed": 7, "encoderFailed": 8, "helperStopping": 9
     },
     "EndReason": { "closedByMac": 1, "macSilent": 2, "stoppedOnPhone": 3, "displayLost": 4, "helperStopping": 5 },
-    "HomeOutcome": { "opened": 1, "notInstalled": 2, "failed": 3 }
+    "HomeOutcome": { "opened": 1, "notInstalled": 2, "failed": 3 },
+    "TaskAction": { "bringToFront": 1, "end": 2 },
+    "TaskOutcome": { "done": 1, "notOnDisplay": 2, "notSupported": 3, "failed": 4 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -50,6 +52,20 @@
     { "name": "AudioConfig", "type": 48, "channel": "audio", "from": "phone", "fields": [
       ["codec", "AudioCodec"], ["sampleRate", "u32"], ["channels", "u8"], ["setup", "bytes"] ] },
     { "name": "AudioPacket", "type": 49, "channel": "audio", "from": "phone", "fields": [
-      ["timeUs", "u64"], ["data", "bytes"] ] }
+      ["timeUs", "u64"], ["data", "bytes"] ] },
+    { "name": "ListTasks", "type": 64, "since": 2, "channel": "control", "from": "mac", "fields": [ ["request", "u32"] ] },
+    { "name": "TaskInfo", "type": 65, "since": 2, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["task", "u32"], ["app", "string"], ["label", "string"], ["visible", "bool"],
+      ["hasPicture", "bool"] ] },
+    { "name": "TaskList", "type": 66, "since": 2, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["count", "u8"], ["detail", "string"] ] },
+    { "name": "GetTaskPicture", "type": 67, "since": 2, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["task", "u32"] ] },
+    { "name": "TaskPicture", "type": 68, "since": 2, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["task", "u32"], ["width", "u16"], ["height", "u16"], ["jpeg", "bytes"], ["icon", "bytes"] ] },
+    { "name": "TaskCommand", "type": 69, "since": 2, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["task", "u32"], ["action", "TaskAction"] ] },
+    { "name": "TaskResult", "type": 70, "since": 2, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["task", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] }
   ]
 }

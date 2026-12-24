@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 1
+    public static let minor: UInt8 = 2
 }
 
 /// The largest payload in bytes.
@@ -68,6 +68,18 @@ public enum HomeOutcome: UInt8, CaseIterable, Sendable {
     case failed = 3
 }
 
+public enum TaskAction: UInt8, CaseIterable, Sendable {
+    case bringToFront = 1
+    case end = 2
+}
+
+public enum TaskOutcome: UInt8, CaseIterable, Sendable {
+    case done = 1
+    case notOnDisplay = 2
+    case notSupported = 3
+    case failed = 4
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -90,12 +102,26 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case videoFrame = 33
     case audioConfig = 48
     case audioPacket = 49
+    case listTasks = 64
+    case taskInfo = 65
+    case taskList = 66
+    case getTaskPicture = 67
+    case taskPicture = 68
+    case taskCommand = 69
+    case taskResult = 70
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
         switch self {
         case .openHome: 1
         case .homeResult: 1
+        case .listTasks: 2
+        case .taskInfo: 2
+        case .taskList: 2
+        case .getTaskPicture: 2
+        case .taskPicture: 2
+        case .taskCommand: 2
+        case .taskResult: 2
         default: 0
         }
     }
@@ -123,6 +149,13 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .videoFrame: .phone
         case .audioConfig: .phone
         case .audioPacket: .phone
+        case .listTasks: .mac
+        case .taskInfo: .phone
+        case .taskList: .phone
+        case .getTaskPicture: .mac
+        case .taskPicture: .phone
+        case .taskCommand: .mac
+        case .taskResult: .phone
         }
     }
 
@@ -150,6 +183,13 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .videoFrame: .video
         case .audioConfig: .audio
         case .audioPacket: .audio
+        case .listTasks: .control
+        case .taskInfo: .control
+        case .taskList: .control
+        case .getTaskPicture: .control
+        case .taskPicture: .control
+        case .taskCommand: .control
+        case .taskResult: .control
         }
     }
 }
@@ -176,6 +216,13 @@ public enum LinkMessage: Sendable, Equatable {
     case videoFrame(VideoFrame)
     case audioConfig(AudioConfig)
     case audioPacket(AudioPacket)
+    case listTasks(ListTasks)
+    case taskInfo(TaskInfo)
+    case taskList(TaskList)
+    case getTaskPicture(GetTaskPicture)
+    case taskPicture(TaskPicture)
+    case taskCommand(TaskCommand)
+    case taskResult(TaskResult)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -200,6 +247,13 @@ public enum LinkMessage: Sendable, Equatable {
         case .videoFrame: self = .videoFrame(try VideoFrame(from: &reader))
         case .audioConfig: self = .audioConfig(try AudioConfig(from: &reader))
         case .audioPacket: self = .audioPacket(try AudioPacket(from: &reader))
+        case .listTasks: self = .listTasks(try ListTasks(from: &reader))
+        case .taskInfo: self = .taskInfo(try TaskInfo(from: &reader))
+        case .taskList: self = .taskList(try TaskList(from: &reader))
+        case .getTaskPicture: self = .getTaskPicture(try GetTaskPicture(from: &reader))
+        case .taskPicture: self = .taskPicture(try TaskPicture(from: &reader))
+        case .taskCommand: self = .taskCommand(try TaskCommand(from: &reader))
+        case .taskResult: self = .taskResult(try TaskResult(from: &reader))
         }
     }
 
@@ -226,6 +280,13 @@ public enum LinkMessage: Sendable, Equatable {
         case .videoFrame(let payload): payload
         case .audioConfig(let payload): payload
         case .audioPacket(let payload): payload
+        case .listTasks(let payload): payload
+        case .taskInfo(let payload): payload
+        case .taskList(let payload): payload
+        case .getTaskPicture(let payload): payload
+        case .taskPicture(let payload): payload
+        case .taskCommand(let payload): payload
+        case .taskResult(let payload): payload
         }
     }
 }
@@ -726,5 +787,200 @@ public struct AudioPacket: LinkPayload {
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.u64(timeUs, "timeUs")
         try writer.bytes(data, "data")
+    }
+}
+
+public struct ListTasks: LinkPayload {
+    public static let type = LinkMessageType.listTasks
+    public var request: UInt32
+
+    public init(request: UInt32) {
+        self.request = request
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+    }
+}
+
+public struct TaskInfo: LinkPayload {
+    public static let type = LinkMessageType.taskInfo
+    public var request: UInt32
+    public var task: UInt32
+    public var app: String
+    public var label: String
+    public var visible: Bool
+    public var hasPicture: Bool
+
+    public init(request: UInt32, task: UInt32, app: String, label: String, visible: Bool, hasPicture: Bool) {
+        self.request = request
+        self.task = task
+        self.app = app
+        self.label = label
+        self.visible = visible
+        self.hasPicture = hasPicture
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        task = try reader.u32("task")
+        app = try reader.string("app")
+        label = try reader.string("label")
+        visible = try reader.bool("visible")
+        hasPicture = try reader.bool("hasPicture")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(task, "task")
+        try writer.string(app, "app")
+        try writer.string(label, "label")
+        try writer.bool(visible, "visible")
+        try writer.bool(hasPicture, "hasPicture")
+    }
+}
+
+public struct TaskList: LinkPayload {
+    public static let type = LinkMessageType.taskList
+    public var request: UInt32
+    public var outcome: TaskOutcome
+    public var count: UInt8
+    public var detail: String
+
+    public init(request: UInt32, outcome: TaskOutcome, count: UInt8, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.count = count
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        count = try reader.u8("count")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.u8(count, "count")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct GetTaskPicture: LinkPayload {
+    public static let type = LinkMessageType.getTaskPicture
+    public var request: UInt32
+    public var task: UInt32
+
+    public init(request: UInt32, task: UInt32) {
+        self.request = request
+        self.task = task
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        task = try reader.u32("task")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(task, "task")
+    }
+}
+
+public struct TaskPicture: LinkPayload {
+    public static let type = LinkMessageType.taskPicture
+    public var request: UInt32
+    public var task: UInt32
+    public var width: UInt16
+    public var height: UInt16
+    public var jpeg: Data
+    public var icon: Data
+
+    public init(request: UInt32, task: UInt32, width: UInt16, height: UInt16, jpeg: Data, icon: Data) {
+        self.request = request
+        self.task = task
+        self.width = width
+        self.height = height
+        self.jpeg = jpeg
+        self.icon = icon
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        task = try reader.u32("task")
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        jpeg = try reader.bytes("jpeg")
+        icon = try reader.bytes("icon")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(task, "task")
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+        try writer.bytes(jpeg, "jpeg")
+        try writer.bytes(icon, "icon")
+    }
+}
+
+public struct TaskCommand: LinkPayload {
+    public static let type = LinkMessageType.taskCommand
+    public var request: UInt32
+    public var task: UInt32
+    public var action: TaskAction
+
+    public init(request: UInt32, task: UInt32, action: TaskAction) {
+        self.request = request
+        self.task = task
+        self.action = action
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        task = try reader.u32("task")
+        action = try reader.enumeration("action")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(task, "task")
+        try writer.enumeration(action, "action")
+    }
+}
+
+public struct TaskResult: LinkPayload {
+    public static let type = LinkMessageType.taskResult
+    public var request: UInt32
+    public var task: UInt32
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(request: UInt32, task: UInt32, outcome: TaskOutcome, detail: String) {
+        self.request = request
+        self.task = task
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        task = try reader.u32("task")
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(task, "task")
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
     }
 }

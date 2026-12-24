@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 1;
+    public static final int MINOR = 2;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -146,6 +146,46 @@ public final class LinkMessages {
         }
     }
 
+    public enum TaskAction {
+        BRING_TO_FRONT(1),
+        END(2);
+
+        public final int value;
+
+        TaskAction(int value) {
+            this.value = value;
+        }
+
+        static TaskAction read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (TaskAction known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("TaskAction", field, value);
+        }
+    }
+
+    public enum TaskOutcome {
+        DONE(1),
+        NOT_ON_DISPLAY(2),
+        NOT_SUPPORTED(3),
+        FAILED(4);
+
+        public final int value;
+
+        TaskOutcome(int value) {
+            this.value = value;
+        }
+
+        static TaskOutcome read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (TaskOutcome known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("TaskOutcome", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -167,7 +207,14 @@ public final class LinkMessages {
         VIDEO_CONFIG(32, 0, Side.PHONE, Channel.VIDEO),
         VIDEO_FRAME(33, 0, Side.PHONE, Channel.VIDEO),
         AUDIO_CONFIG(48, 0, Side.PHONE, Channel.AUDIO),
-        AUDIO_PACKET(49, 0, Side.PHONE, Channel.AUDIO);
+        AUDIO_PACKET(49, 0, Side.PHONE, Channel.AUDIO),
+        LIST_TASKS(64, 2, Side.MAC, Channel.CONTROL),
+        TASK_INFO(65, 2, Side.PHONE, Channel.CONTROL),
+        TASK_LIST(66, 2, Side.PHONE, Channel.CONTROL),
+        GET_TASK_PICTURE(67, 2, Side.MAC, Channel.CONTROL),
+        TASK_PICTURE(68, 2, Side.PHONE, Channel.CONTROL),
+        TASK_COMMAND(69, 2, Side.MAC, Channel.CONTROL),
+        TASK_RESULT(70, 2, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -207,6 +254,13 @@ public final class LinkMessages {
                 case 33: return VIDEO_FRAME;
                 case 48: return AUDIO_CONFIG;
                 case 49: return AUDIO_PACKET;
+                case 64: return LIST_TASKS;
+                case 65: return TASK_INFO;
+                case 66: return TASK_LIST;
+                case 67: return GET_TASK_PICTURE;
+                case 68: return TASK_PICTURE;
+                case 69: return TASK_COMMAND;
+                case 70: return TASK_RESULT;
                 default: return null;
             }
         }
@@ -235,6 +289,13 @@ public final class LinkMessages {
             case VIDEO_FRAME: return new VideoFrame(reader);
             case AUDIO_CONFIG: return new AudioConfig(reader);
             case AUDIO_PACKET: return new AudioPacket(reader);
+            case LIST_TASKS: return new ListTasks(reader);
+            case TASK_INFO: return new TaskInfo(reader);
+            case TASK_LIST: return new TaskList(reader);
+            case GET_TASK_PICTURE: return new GetTaskPicture(reader);
+            case TASK_PICTURE: return new TaskPicture(reader);
+            case TASK_COMMAND: return new TaskCommand(reader);
+            case TASK_RESULT: return new TaskResult(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -1041,6 +1102,311 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.AUDIO_PACKET, timeUs, Arrays.hashCode(data));
+        }
+    }
+
+    public static final class ListTasks implements LinkMessage {
+        public final long request;
+
+        public ListTasks(long request) {
+            this.request = request;
+        }
+
+        ListTasks(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+        }
+
+        @Override public Type type() {
+            return Type.LIST_TASKS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ListTasks)) return false;
+            ListTasks other = (ListTasks) object;
+            return request == other.request;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LIST_TASKS, request);
+        }
+    }
+
+    public static final class TaskInfo implements LinkMessage {
+        public final long request;
+        public final long task;
+        public final String app;
+        public final String label;
+        public final boolean visible;
+        public final boolean hasPicture;
+
+        public TaskInfo(long request, long task, String app, String label, boolean visible, boolean hasPicture) {
+            this.request = request;
+            this.task = task;
+            this.app = app;
+            this.label = label;
+            this.visible = visible;
+            this.hasPicture = hasPicture;
+        }
+
+        TaskInfo(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            task = reader.u32("task");
+            app = reader.string("app");
+            label = reader.string("label");
+            visible = reader.bool("visible");
+            hasPicture = reader.bool("hasPicture");
+        }
+
+        @Override public Type type() {
+            return Type.TASK_INFO;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u32(task, "task");
+            writer.string(app, "app");
+            writer.string(label, "label");
+            writer.bool(visible, "visible");
+            writer.bool(hasPicture, "hasPicture");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TaskInfo)) return false;
+            TaskInfo other = (TaskInfo) object;
+            return request == other.request
+                && task == other.task
+                && Objects.equals(app, other.app)
+                && Objects.equals(label, other.label)
+                && visible == other.visible
+                && hasPicture == other.hasPicture;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TASK_INFO, request, task, app, label, visible, hasPicture);
+        }
+    }
+
+    public static final class TaskList implements LinkMessage {
+        public final long request;
+        public final TaskOutcome outcome;
+        public final int count;
+        public final String detail;
+
+        public TaskList(long request, TaskOutcome outcome, int count, String detail) {
+            this.request = request;
+            this.outcome = outcome;
+            this.count = count;
+            this.detail = detail;
+        }
+
+        TaskList(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            outcome = TaskOutcome.read(reader, "outcome");
+            count = reader.u8("count");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.TASK_LIST;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(outcome.value, "outcome");
+            writer.u8(count, "count");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TaskList)) return false;
+            TaskList other = (TaskList) object;
+            return request == other.request
+                && Objects.equals(outcome, other.outcome)
+                && count == other.count
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TASK_LIST, request, outcome, count, detail);
+        }
+    }
+
+    public static final class GetTaskPicture implements LinkMessage {
+        public final long request;
+        public final long task;
+
+        public GetTaskPicture(long request, long task) {
+            this.request = request;
+            this.task = task;
+        }
+
+        GetTaskPicture(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            task = reader.u32("task");
+        }
+
+        @Override public Type type() {
+            return Type.GET_TASK_PICTURE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u32(task, "task");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof GetTaskPicture)) return false;
+            GetTaskPicture other = (GetTaskPicture) object;
+            return request == other.request
+                && task == other.task;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GET_TASK_PICTURE, request, task);
+        }
+    }
+
+    public static final class TaskPicture implements LinkMessage {
+        public final long request;
+        public final long task;
+        public final int width;
+        public final int height;
+        public final byte[] jpeg;
+        public final byte[] icon;
+
+        public TaskPicture(long request, long task, int width, int height, byte[] jpeg, byte[] icon) {
+            this.request = request;
+            this.task = task;
+            this.width = width;
+            this.height = height;
+            this.jpeg = jpeg;
+            this.icon = icon;
+        }
+
+        TaskPicture(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            task = reader.u32("task");
+            width = reader.u16("width");
+            height = reader.u16("height");
+            jpeg = reader.bytes("jpeg");
+            icon = reader.bytes("icon");
+        }
+
+        @Override public Type type() {
+            return Type.TASK_PICTURE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u32(task, "task");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.bytes(jpeg, "jpeg");
+            writer.bytes(icon, "icon");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TaskPicture)) return false;
+            TaskPicture other = (TaskPicture) object;
+            return request == other.request
+                && task == other.task
+                && width == other.width
+                && height == other.height
+                && Arrays.equals(jpeg, other.jpeg)
+                && Arrays.equals(icon, other.icon);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TASK_PICTURE, request, task, width, height, Arrays.hashCode(jpeg), Arrays.hashCode(icon));
+        }
+    }
+
+    public static final class TaskCommand implements LinkMessage {
+        public final long request;
+        public final long task;
+        public final TaskAction action;
+
+        public TaskCommand(long request, long task, TaskAction action) {
+            this.request = request;
+            this.task = task;
+            this.action = action;
+        }
+
+        TaskCommand(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            task = reader.u32("task");
+            action = TaskAction.read(reader, "action");
+        }
+
+        @Override public Type type() {
+            return Type.TASK_COMMAND;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u32(task, "task");
+            writer.u8(action.value, "action");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TaskCommand)) return false;
+            TaskCommand other = (TaskCommand) object;
+            return request == other.request
+                && task == other.task
+                && Objects.equals(action, other.action);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TASK_COMMAND, request, task, action);
+        }
+    }
+
+    public static final class TaskResult implements LinkMessage {
+        public final long request;
+        public final long task;
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public TaskResult(long request, long task, TaskOutcome outcome, String detail) {
+            this.request = request;
+            this.task = task;
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        TaskResult(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            task = reader.u32("task");
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.TASK_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u32(task, "task");
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TaskResult)) return false;
+            TaskResult other = (TaskResult) object;
+            return request == other.request
+                && task == other.task
+                && Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TASK_RESULT, request, task, outcome, detail);
         }
     }
 }
