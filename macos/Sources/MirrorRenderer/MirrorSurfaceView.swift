@@ -21,8 +21,8 @@ public final class MirrorSurfaceView: NSView {
     public var onDropFiles: (([URL]) -> Void)?
     private var scroll = TrackpadScrollTranslator(screen: .zero)
     private var pinch = PinchTranslator(screen: .zero)
-    /// Mac key codes that the phone holds down.
-    private var pressedKeys: Set<UInt16> = []
+    /// The keys that the phone holds down: the Mac's key code and Android's.
+    private var pressedKeys: [UInt16: Int32] = [:]
 
     public override init(frame frameRect: NSRect) {
         frames = MirrorFrameSink(layer: pictureLayer)
@@ -53,11 +53,15 @@ public final class MirrorSurfaceView: NSView {
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         let name = NSWindow.didChangeOcclusionStateNotification
-        if let window { NotificationCenter.default.removeObserver(self, name: name, object: window) }
+        let resigned = NSWindow.didResignKeyNotification
+        if let window {
+            for name in [name, resigned] { NotificationCenter.default.removeObserver(self, name: name, object: window) }
+        }
         guard let newWindow else { return }
         // A window that is not on screen yet reports itself as covered, so the state counts only
         // once it changes. Until then pictures are shown.
         NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged), name: name, object: newWindow)
+        NotificationCenter.default.addObserver(self, selector: #selector(releaseKeys), name: resigned, object: newWindow)
     }
 
     @objc private func occlusionChanged(_ notification: Notification) {
@@ -184,19 +188,42 @@ public final class MirrorSurfaceView: NSView {
 
         if let keycode = ScrcpyControlEncoder.androidKeyCode(macKeyCode: event.keyCode, charactersIgnoringModifiers: event.charactersIgnoringModifiers) {
             let meta = ScrcpyControlEncoder.androidMetaState(from: flags)
-            pressedKeys.insert(event.keyCode)
-            onControl?(ScrcpyControlEncoder.injectKeycode(action: .down, keycode: keycode, repeatCount: event.isARepeat ? 1 : 0, metaState: meta))
+            // While Command is down macOS reports no release, so a second Cmd-C comes without one.
+            if !event.isARepeat { release(event.keyCode) }
+            let isRepeat = pressedKeys.updateValue(keycode, forKey: event.keyCode) != nil
+            onControl?(ScrcpyControlEncoder.injectKeycode(action: .down, keycode: keycode, repeatCount: isRepeat ? 1 : 0, metaState: meta))
         }
     }
 
     /// A key that went down somewhere else, such as Return on a toolbar button, is not the phone's.
     public override func keyUp(with event: NSEvent) {
-        guard pressedKeys.remove(event.keyCode) != nil else { return }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if let keycode = ScrcpyControlEncoder.androidKeyCode(macKeyCode: event.keyCode, charactersIgnoringModifiers: event.charactersIgnoringModifiers) {
-            let meta = ScrcpyControlEncoder.androidMetaState(from: flags)
-            onControl?(ScrcpyControlEncoder.injectKeycode(action: .up, keycode: keycode, repeatCount: 0, metaState: meta))
-        }
+        release(event.keyCode, meta: ScrcpyControlEncoder.androidMetaState(from: flags))
+    }
+
+    /// macOS reports no release of a key while Command is down. So all go up with Command. One that the
+    /// user still holds goes down again with its next repeat.
+    public override func flagsChanged(with event: NSEvent) {
+        super.flagsChanged(with: event)
+        if Self.commandKeys.contains(event.keyCode), !event.modifierFlags.contains(.command) { releaseKeys() }
+    }
+
+    private static let commandKeys: Set<UInt16> = [54, 55]
+
+    /// The release of a held key goes to whoever has the keyboard next, not to this view.
+    public override func resignFirstResponder() -> Bool {
+        releaseKeys()
+        return super.resignFirstResponder()
+    }
+
+    @objc private func releaseKeys() {
+        for key in pressedKeys.keys.sorted() { release(key) }
+    }
+
+    /// Does nothing for a key that the phone does not hold, so there is one release for each press.
+    private func release(_ key: UInt16, meta: Int32 = 0) {
+        guard let keycode = pressedKeys.removeValue(forKey: key) else { return }
+        onControl?(ScrcpyControlEncoder.injectKeycode(action: .up, keycode: keycode, repeatCount: 0, metaState: meta))
     }
 
     private func emitTouch(action: ScrcpyControlEncoder.TouchAction, event: NSEvent, pressure: Float, actionButton: UInt32, buttons: UInt32) {
