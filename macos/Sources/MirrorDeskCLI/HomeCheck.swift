@@ -20,26 +20,27 @@ struct HomeCheck {
 
     func callAsFunction() async throws {
         let temporary = try await TemporaryLink.open(adb: adb, server: server)
-        let desk = HomeDesk(session: LinkWindowSession(link: temporary.link), adb: adb, serial: temporary.phone.serial, folder: folder)
+        let desks = (0..<2).map { _ in
+            HomeDesk(session: LinkWindowSession(link: temporary.link), adb: adb, serial: temporary.phone.serial, folder: folder)
+        }
         do {
-            try await run(desk, temporary.phone)
+            try await run(desks[0], temporary.phone)
+            try await move(from: desks[0], to: desks[1], temporary.phone)
         } catch {
-            try? desk.save("failed")
-            desk.session.stop()
+            try? desks[0].save("failed")
+            desks.forEach { $0.session.stop() }
             try? await temporary.remove()
             throw error
         }
-        desk.session.stop()
+        desks.forEach { $0.session.stop() }
         try await Task.sleep(for: .seconds(1))
         try await temporary.remove()
         print("PASS: Mirror Home opens over the link, opens an app on its own display, and comes back")
     }
 
     private func run(_ desk: HomeDesk, _ phone: PhoneEndpoint) async throws {
-        let config = NativeMirrorConfig(
-            mode: .desk(width: Self.size.width, height: Self.size.height, dpi: Self.size.dpi), serverPath: server.path, transport: phone.transport)
         let start = ContinuousClock.now
-        try await desk.session.start(config, on: phone, app: nil)
+        try await desk.session.start(config(for: phone), on: phone, app: nil)
         let live = ContinuousClock.now
         desk.session.openHome()
         try await desk.expect(Self.home, "after OpenHome")
@@ -62,6 +63,23 @@ struct HomeCheck {
         try await Task.sleep(for: .seconds(1))
         try await desk.expect(Self.home, "after Back in Mirror Home")
         print("ok: Back leaves the app, and does not leave Mirror Home")
+    }
+
+    /// The phone keeps the display of a Mac that went away for 70 s. A new window opens Mirror Home
+    /// in that time, and must keep it when the old display closes.
+    private func move(from old: HomeDesk, to new: HomeDesk, _ phone: PhoneEndpoint) async throws {
+        try await new.session.start(config(for: phone), on: phone, app: nil)
+        new.session.openHome()
+        try await new.expect(Self.home, "on a second display")
+        old.session.stop()
+        try await Task.sleep(for: .seconds(3))
+        try await new.expect(Self.home, "after the first display closed")
+        print("ok: a second window opens Mirror Home, and keeps it when the first display closes")
+    }
+
+    private func config(for phone: PhoneEndpoint) -> NativeMirrorConfig {
+        NativeMirrorConfig(mode: .desk(width: Self.size.width, height: Self.size.height, dpi: Self.size.dpi),
+                           serverPath: server.path, transport: phone.transport)
     }
 
     private func openCalculator(_ desk: HomeDesk) async throws {

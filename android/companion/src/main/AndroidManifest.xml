@@ -43,15 +43,17 @@
         <!--
             Home for Mirror's own display. Only callers holding WRITE_SECURE_SETTINGS can start
             it: the system and `adb shell`. It closes itself on the phone's own display.
-            It has no launcher entry, no place in Recents and a task of its own.
+            It has no launcher entry and no place in Recents. Each display gets a task of its own,
+            told apart by the address in the intent (HomeTasks.kt): when a display closes, Android
+            takes away every task that was ever on it, also one that has moved to another display.
         -->
         <activity
             android:name=".home.HomeActivity"
             android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen"
+            android:documentLaunchMode="intoExisting"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/home_title"
-            android:launchMode="singleTask"
             android:permission="android.permission.WRITE_SECURE_SETTINGS"
             android:resizeableActivity="true"
             android:showWhenLocked="true"

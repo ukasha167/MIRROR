@@ -74,8 +74,8 @@ public final class HomeTest {
     }
 
     public static void theCommandIsAFixedList() {
-        Check.equal(Arrays.asList("/system/bin/cmd", "activity", "start-activity", "--display", "57", "-n",
-            "dev.mirror.companion/.home.HomeActivity"), HomeLauncher.command(57));
+        Check.equal(Arrays.asList("/system/bin/cmd", "activity", "start-activity", "--display", "57",
+            "--activity-single-top", "-d", "mirror-home:57", "-n", "dev.mirror.companion/.home.HomeActivity"), HomeLauncher.command(57));
     }
 
     public static void androidsAnswers() {

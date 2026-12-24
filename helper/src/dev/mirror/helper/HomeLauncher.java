@@ -36,10 +36,13 @@ final class HomeLauncher implements HomeScreen {
         this.command = command;
     }
 
-    /** A list, not a shell line. {@code am} is a shell script around the same program. */
+    /**
+     * A list, not a shell line. {@code am} is a shell script around the same program. The address
+     * gives each display its own Home, and single top keeps the one that is there.
+     */
     static List<String> command(int displayId) {
         return Arrays.asList("/system/bin/cmd", "activity", "start-activity",
-            "--display", Integer.toString(displayId), "-n", COMPONENT);
+            "--display", Integer.toString(displayId), "--activity-single-top", "-d", "mirror-home:" + displayId, "-n", COMPONENT);
     }
 
     @Override

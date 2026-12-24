@@ -36,7 +36,8 @@ import java.io.IOException
  *
  * Only the system and `adb shell` can start it: the manifest asks the caller for
  * WRITE_SECURE_SETTINGS. It never stays on the phone's own display, where it would cover the
- * lock screen: it closes itself there, and when its display goes away.
+ * lock screen: it closes itself there, and when its display goes away. If an app covers it at that
+ * time, Android tells it nothing, and the next Home closes it.
  */
 class HomeActivity : ComponentActivity() {
     private val apps by lazy { PhoneApps(applicationContext) }
@@ -60,6 +61,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (leavePhoneDisplay()) return
+        closeStaleHomes(this)
         val places = Places()
         val ui = HomeUi(state, places, icons, HomeActions(state, places, apps, window.decorView))
         setContent {
