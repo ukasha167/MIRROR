@@ -84,7 +84,7 @@ public enum DeskTasks {
     }
 
     /// `#3318` in a `Task{...}` line.
-    static func taskNumber(in line: Substring) -> Int? {
+    package static func taskNumber(in line: Substring) -> Int? {
         guard let hash = line.range(of: " #") else { return nil }
         return Int(line[hash.upperBound...].prefix { $0.isNumber })
     }

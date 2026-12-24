@@ -58,6 +58,15 @@ struct OwnTasksTests {
         return (lines + ["", "  mLastPausedActivity: ActivityRecord{c9 u0 com.example.closed/.Main t9}", ""]).joined(separator: "\n")
     }
 
+    @Test("An app behind the home screen is not in front, also when it is the only app")
+    func behindHome() {
+        let home = "  * Task{a1 #1 type=home U=0 visible=true sz=1}\n    * Task{a2 #2 type=home A=10160:launcher U=0 sz=1}"
+        let app = Self.task(7, Self.calculator)
+        #expect(OwnTasks.first(on: 0, in: Self.dump(own: [app], phone: [home, app])) == 1)
+        #expect(OwnTasks.first(on: 0, in: Self.dump(phone: [app, home])) == 7)
+        #expect(OwnTasks.first(on: 57, in: Self.dump(phone: [home])) == nil)
+    }
+
     @Test("A task is found on any display, by its activities or its affinity")
     func holds() {
         let dump = Self.dump(own: [Self.task(1, "com.example.mail")], phone: [

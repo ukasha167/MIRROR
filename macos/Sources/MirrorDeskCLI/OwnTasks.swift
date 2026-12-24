@@ -108,7 +108,13 @@ final class OwnTasks {
 
     func display(of task: Int) async throws -> Int? { try await places().first { $0.value.contains(task) }?.key }
 
-    func isFirst(_ task: Int, on display: Int) async throws -> Bool { try await places()[display]?.first == task }
+    func isFirst(_ task: Int, on display: Int) async throws -> Bool { Self.first(on: display, in: try await dump()) == task }
+
+    /// The task in front, the home screen included: an app behind it may be the only app there is.
+    static func first(on display: Int, in dump: String) -> Int? {
+        ("\n" + dump).components(separatedBy: "\nDisplay #").first { $0.hasPrefix("\(display) ") }?
+            .split(separator: "\n").first { $0.hasPrefix("  * Task{") }.flatMap { DeskTasks.taskNumber(in: $0) }
+    }
 
     /// Those that still run.
     func left() async throws -> [Int] {
