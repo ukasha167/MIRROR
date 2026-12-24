@@ -1,0 +1,91 @@
+package dev.mirror.helper;
+
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
+import android.os.Build;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
+import android.util.Log;
+import java.io.FileDescriptor;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.Base64;
+
+/** The process that stays: runs the helper and answers the commands of ManagementClient. */
+final class Daemon {
+    static final String TAKEN = "Another helper started at the same time.";
+    private static final int COMMAND_MS = 2_000;
+    private static final long CHILDREN_MS = 4_000;
+
+    private final LocalServerSocket name;
+    private final Helper helper;
+    private final ScrcpyStarter children;
+    private final String macHash;
+    private final String certificate;
+
+    /** Fails when another helper runs, no Mac is paired or no port is free. */
+    Daemon(HelperFiles files) throws IOException, GeneralSecurityException {
+        Trace.to(line -> Log.i("MirrorHelper", line));
+        try {
+            name = new LocalServerSocket(ManagementClient.NAME);
+        } catch (IOException e) {
+            throw new IOException(TAKEN);
+        }
+        files.removeLeftovers();
+        Identity identity = Identity.load(files);
+        macHash = Commands.hash(identity.mac);
+        certificate = Base64.getEncoder().encodeToString(identity.phone.getEncoded());
+        Timers timers = new SystemTimers();
+        children = new ScrcpyStarter(files, timers);
+        helper = new Helper(identity, timers, children, Helper.PORT, Commands.VERSION, Build.MODEL);
+    }
+
+    /** Returns when a command stopped the helper. */
+    void run() throws IOException, InterruptedException {
+        helper.start();
+        System.out.println(status().line());
+        System.out.flush();
+        closeOutput();
+        while (true) {
+            try (LocalSocket client = name.accept()) {
+                if (answer(client)) return;
+            } catch (IOException e) {
+                Trace.log("A command failed", e);
+            }
+        }
+    }
+
+    /** True when the helper has stopped. */
+    private boolean answer(LocalSocket client) throws IOException, InterruptedException {
+        if (client.getPeerCredentials().getUid() != android.os.Process.myUid()) return false;
+        client.setSoTimeout(COMMAND_MS);
+        while (true) {
+            int command = client.getInputStream().read();
+            if (command == ManagementClient.STOP) {
+                helper.stop();
+                children.awaitExit(CHILDREN_MS);
+                return true;
+            }
+            if (command != ManagementClient.STATUS) return false;
+            client.getOutputStream().write((status().line() + "\n").getBytes(StandardCharsets.US_ASCII));
+        }
+    }
+
+    private Status status() {
+        return new Status(Commands.VERSION, macHash, helper.port(), android.os.Process.myPid(),
+            helper.sessions.count(), certificate);
+    }
+
+    /** The command that started this process waits for the end of its output. */
+    private static void closeOutput() throws IOException {
+        try {
+            FileDescriptor nothing = Os.open("/dev/null", OsConstants.O_RDWR, 0);
+            Os.dup2(nothing, 1);
+            Os.close(nothing);
+        } catch (ErrnoException e) {
+            throw new IOException("Could not detach the output: " + e.getMessage());
+        }
+    }
+}

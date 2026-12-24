@@ -1,0 +1,109 @@
+package dev.mirror.helper;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Checks scrcpy control messages from the Mac, and makes those the helper sends itself.
+ *
+ * scrcpy-server reads its control socket as one stream and trusts every length in it. A message
+ * with a wrong length would shift all later ones, so only a message whose size is exactly right
+ * may pass.
+ *
+ * <pre>
+ * Big-endian. Byte 0 is the type. Sizes include it.
+ *
+ * Type                               Size
+ * 0  key                             14
+ * 1  text                            5 + n    n: u32 at 1
+ * 2  touch                           32
+ * 3  scroll                          21
+ * 4  Back or screen on               2
+ * 5, 6, 7, 11, 15, 17, 19, 20, 127   1
+ * 8  get clipboard                   2
+ * 9  set clipboard                   14 + n   n: u32 at 10
+ * 10 display power, 18 torch         2
+ * 12 UHID create                     8 + n + 2 + m   n: u8 at 7, m: u16 after the name
+ * 13 UHID input                      5 + n    n: u16 at 3
+ * 14 UHID destroy                    3
+ * 16 start app                       2 + n    n: u8 at 1
+ * 21 resize display                  5
+ * 22 scan file                       5 + n    n: u32 at 1
+ * </pre>
+ */
+final class ControlMessages {
+    private static final int LARGEST = 1 << 18;
+    private static final int START_APP = 16;
+    private static final byte RESET_VIDEO = 17;
+    private static final byte HEARTBEAT = 127;
+
+    private ControlMessages() {}
+
+    /** Not in upstream scrcpy: tells our fork that its client is still there. */
+    static byte[] heartbeat() {
+        return new byte[] {HEARTBEAT};
+    }
+
+    /** Starts the encoder again. Its first frame is a key frame. */
+    static byte[] requestKeyFrame() {
+        return new byte[] {RESET_VIDEO};
+    }
+
+    static byte[] startApp(String packageName) {
+        if (!PackageName.isValid(packageName)) throw new IllegalArgumentException("not a package name");
+        byte[] name = packageName.getBytes(StandardCharsets.US_ASCII);
+        return ByteBuffer.allocate(2 + name.length).put((byte) START_APP).put((byte) name.length).put(name).array();
+    }
+
+    /** Null when the message may pass, otherwise what is wrong with it. */
+    static String problem(byte[] message) {
+        if (message.length == 0) return "A scrcpy control message is empty.";
+        if (message.length > LARGEST) {
+            return "A scrcpy control message has " + message.length + " bytes. Expected at most " + LARGEST + ".";
+        }
+        int type = message[0] & 0xff;
+        long expected = size(type, ByteBuffer.wrap(message));
+        if (expected < 0) return "scrcpy control message type " + type + " is unknown.";
+        if (expected != message.length) {
+            return "scrcpy control message type " + type + " has " + message.length + " bytes. Expected " + expected + ".";
+        }
+        if (type == START_APP) {
+            String name = new String(message, 2, message.length - 2, StandardCharsets.UTF_8);
+            // A leading + makes scrcpy stop the app first.
+            if (!PackageName.isValid(name.startsWith("+") ? name.substring(1) : name)) {
+                return "scrcpy control message type 16 does not hold a package name.";
+            }
+        }
+        return null;
+    }
+
+    /** The size the message must have, or -1 for an unknown type. */
+    private static long size(int type, ByteBuffer message) {
+        switch (type) {
+            case 0: return 14;
+            case 1: case 22: return 5 + number(message, 1, 4);
+            case 2: return 32;
+            case 3: return 21;
+            case 4: case 8: case 10: case 18: return 2;
+            case 5: case 6: case 7: case 11: case 15: case 17: case 19: case 20: case HEARTBEAT: return 1;
+            case 9: return 14 + number(message, 10, 4);
+            case 12: {
+                long name = number(message, 7, 1);
+                return 10 + name + number(message, 8 + (int) name, 2);
+            }
+            case 13: return 5 + number(message, 3, 2);
+            case 14: return 3;
+            case START_APP: return 2 + number(message, 1, 1);
+            case 21: return 5;
+            default: return -1;
+        }
+    }
+
+    /** 0 when the message ends before the number: size() then gives more than the message has. */
+    private static long number(ByteBuffer message, int at, int bytes) {
+        if (at + bytes > message.capacity()) return 0;
+        long value = 0;
+        for (int i = 0; i < bytes; i++) value = value << 8 | (message.get(at + i) & 0xff);
+        return value;
+    }
+}

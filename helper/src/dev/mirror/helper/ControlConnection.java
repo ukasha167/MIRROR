@@ -1,0 +1,163 @@
+package dev.mirror.helper;
+
+import dev.mirror.link.FrameReader;
+import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.CloseSession;
+import dev.mirror.link.LinkMessages.EndReason;
+import dev.mirror.link.LinkMessages.ErrorCode;
+import dev.mirror.link.LinkMessages.Failure;
+import dev.mirror.link.LinkMessages.OpenSession;
+import dev.mirror.link.LinkMessages.Ping;
+import dev.mirror.link.LinkMessages.Pong;
+import dev.mirror.link.LinkMessages.ScrcpyControl;
+import dev.mirror.link.LinkMessages.SessionEnded;
+import dev.mirror.link.LinkMessages.SetBitRate;
+import dev.mirror.link.LinkMessages.SetVideoPaused;
+import java.io.IOException;
+import java.util.UUID;
+
+/**
+ * Serves one control connection after Welcome.
+ *
+ * SetBitRate, RequestKeyFrame, SetVideoPaused and ScrcpyControl name no session, so a control
+ * connection drives one session at a time: the one of its last OpenSession.
+ */
+final class ControlConnection implements ControlLink {
+    /** Room for a few clipboard texts. More means that the Mac stopped reading. */
+    private static final int LIMIT_BYTES = 4 * 1024 * 1024;
+
+    private final SessionRegistry registry;
+    private final Runnable abort;
+    private final Runnable endSoon;
+    final MessageQueue queue = new MessageQueue(LIMIT_BYTES);
+    private volatile Session session;
+
+    /**
+     * abort closes the socket at once. endSoon does so after the time that the last messages may
+     * take. Neither may block.
+     */
+    ControlConnection(SessionRegistry registry, Runnable abort, Runnable endSoon) {
+        this.registry = registry;
+        this.abort = abort;
+        this.endSoon = endSoon;
+    }
+
+    /** Reads until the Mac closes the connection or breaks the protocol. */
+    void serve(FrameReader reader) throws IOException {
+        try {
+            for (LinkMessage message = reader.next(); message != null; message = reader.next()) {
+                Session current = session;
+                if (current != null) current.heard(this);
+                if (!handle(message, current)) return;
+            }
+        } finally {
+            Session current = session;
+            if (current != null) current.lost(this);
+        }
+    }
+
+    /** True while a session needs this connection. */
+    boolean isBusy() {
+        Session current = session;
+        return current != null && registry.find(current.request.id) == current;
+    }
+
+    /** False when the connection has to close. */
+    private boolean handle(LinkMessage message, Session current) {
+        switch (message.type()) {
+            case PING: {
+                Ping ping = (Ping) message;
+                // The clock of VideoFrame.timeUs, so the Mac can tell how old a picture is.
+                send(new Pong(ping.sequence, ping.macTimeUs, System.nanoTime() / 1000));
+                return true;
+            }
+            case OPEN_SESSION:
+                return open((OpenSession) message);
+            case CLOSE_SESSION:
+                close(((CloseSession) message).session);
+                return true;
+            case SET_BIT_RATE:
+            case REQUEST_KEY_FRAME:
+            case SET_VIDEO_PAUSED:
+            case SCRCPY_CONTROL:
+                if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
+                return forward(message, current);
+            default:
+                return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived after Welcome.");
+        }
+    }
+
+    private boolean open(OpenSession message) {
+        if (isBusy() && !session.request.id.equals(message.session)) {
+            return refuse(ErrorCode.UNEXPECTED_MESSAGE,
+                "OpenSession names a second session. Expected one session on each control connection.");
+        }
+        SessionRequest request;
+        try {
+            request = SessionRequest.of(message);
+        } catch (IllegalArgumentException e) {
+            return refuse(ErrorCode.MALFORMED_MESSAGE, e.getMessage());
+        }
+        session = registry.open(request, this);
+        return session != null;
+    }
+
+    private void close(UUID id) {
+        Session found = registry.find(id);
+        if (found != null) found.end(EndReason.CLOSED_BY_MAC);
+        // The session may have ended a moment ago, or belong to an older connection.
+        if (found == null || found != session) send(new SessionEnded(id, EndReason.CLOSED_BY_MAC));
+    }
+
+    private boolean forward(LinkMessage message, Session current) {
+        switch (message.type()) {
+            case SET_BIT_RATE:
+                // scrcpy-server has no message for this yet. LinkReport keeps showing the real rate.
+                Trace.log("SetBitRate " + SessionRequest.clampBitRate(((SetBitRate) message).bitsPerSecond) + " has no effect");
+                return true;
+            case REQUEST_KEY_FRAME:
+                current.requestKeyFrame(this);
+                return true;
+            case SET_VIDEO_PAUSED:
+                current.pauseVideo(this, ((SetVideoPaused) message).paused);
+                return true;
+            default: {
+                byte[] control = ((ScrcpyControl) message).message;
+                String problem = ControlMessages.problem(control);
+                if (problem != null) return refuse(ErrorCode.MALFORMED_MESSAGE, problem);
+                current.sendToChild(this, control);
+                return true;
+            }
+        }
+    }
+
+    private boolean refuse(ErrorCode code, String detail) {
+        fail(code, detail);
+        return false;
+    }
+
+    // What the session calls
+
+    @Override
+    public void send(LinkMessage message) {
+        if (!queue.offer(Session.frame(message))) abort.run();
+    }
+
+    @Override
+    public void fail(ErrorCode code, String detail) {
+        Trace.log("A control connection fails with " + code + ": " + detail);
+        queue.offer(Session.frame(new Failure(code, shorten(detail))));
+        close();
+    }
+
+    @Override
+    public void close() {
+        queue.finish();
+        endSoon.run();
+    }
+
+    /** Failure has to fit 4 KiB. */
+    static String shorten(String detail) {
+        return detail.length() <= 500 ? detail : detail.substring(0, 500);
+    }
+}
