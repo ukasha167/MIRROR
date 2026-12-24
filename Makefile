@@ -29,9 +29,10 @@ scrcpy-server:
 helper:
 	@./scripts/build-helper.sh
 
-# Needs a phone on USB or saved Wi-Fi. Touches the phone clipboard, not the Mac pasteboard.
+# Needs a phone on USB or saved Wi-Fi. Touches the phone clipboard, not the Mac pasteboard. The app
+# check comes first: it refuses while Calculator is open, before anything on the phone has changed.
 phone-check: scrcpy-server
-	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk stream-check desk com.google.android.calculator && .build/debug/mirror-desk session-check
+	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk stream-check desk com.google.android.calculator && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk session-check
 
 # The phone app that turns Wireless debugging on after a reboot. Needs the phone on USB.
 companion:
