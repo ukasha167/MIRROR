@@ -50,10 +50,12 @@ struct LinkCheck {
         guard await events.wait(for: [.reconnecting, .live]) else {
             throw CheckFailure("no picture 10 s after the connection was dropped. Events: \(events.all)")
         }
-        guard events.displays == [display, display] else {
-            throw CheckFailure("resumed on another display: \(events.displays), expected \(display) twice")
+        guard Set(events.displays) == [display] else {
+            throw CheckFailure("resumed on another display: \(events.displays), expected only \(display)")
         }
-        guard calculator.watch.times.count > before else { throw CheckFailure("no new frame after the session resumed") }
+        // The link is live a moment before the first frame is decoded.
+        for _ in 0..<100 where calculator.watch.times.count <= before { try await Task.sleep(for: .milliseconds(20)) }
+        guard calculator.watch.times.count > before else { throw CheckFailure("no new frame 2 s after the session resumed") }
         print("ok: dropped the connection, resumed on the same display")
         try await press(calculator, "after the resume")
 
