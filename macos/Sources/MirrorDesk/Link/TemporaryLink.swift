@@ -17,13 +17,17 @@ public struct TemporaryLink: Sendable {
         func saveAddress(_ address: String) {}
     }
 
-    /// Returns when the helper on the phone answered.
-    public static func open(adb: AdbClient, server: ScrcpyServer) async throws -> TemporaryLink {
-        guard let helper = MirrorHelper.locate() else {
-            throw CommandError.notFound(tool: "mirror-helper.jar", searched: ["build. Run make helper"])
-        }
+    /// Returns when the helper on the phone answered. `before` gets the phone's serial while nothing on the
+    /// phone has changed yet, and stops everything when it throws.
+    public static func open(
+        adb: AdbClient, server: ScrcpyServer, before: (_ serial: String) async throws -> Void = { _ in }
+    ) async throws -> TemporaryLink {
         guard let device = try await adb.devices().first(where: { $0.transport == .usb && $0.isReady }) else {
             throw PairingFailure.adb("no phone on the cable")
+        }
+        try await before(device.serial)
+        guard let helper = MirrorHelper.locate() else {
+            throw CommandError.notFound(tool: "mirror-helper.jar", searched: ["build. Run make helper"])
         }
         let address = Address(value: try? await adb.wifiAddress(serial: device.serial))
         let service = LinkService(adb: AdbServer(adbPath: adb.adbPath), files: try await helper.files(with: server),

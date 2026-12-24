@@ -32,9 +32,9 @@ struct SwitcherCheck {
         do {
             try await run(window, tasks, temporary)
         } catch {
+            await tasks.endAll()
             window.close()
             try? await Task.sleep(for: .seconds(2))
-            await tasks.endAll()
             try? await temporary.remove()
             throw error
         }

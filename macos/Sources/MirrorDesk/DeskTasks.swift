@@ -58,6 +58,31 @@ public enum DeskTasks {
         return tasks
     }
 
+    /// True when a task on any display belongs to `package` or holds one of its activities. Nil when `dump`
+    /// is not a full list: it always names the phone's own display 0.
+    ///
+    /// `am start` and scrcpy would bring such a task to the display they name, with all that is in it.
+    public static func holds(_ package: String, in dump: String) -> Bool? {
+        var isWhole = false, inTask = false, found = false
+        for line in dump.split(whereSeparator: \.isNewline) {
+            let text = line.drop { $0 == " " }
+            if text.hasPrefix("* Task{") {
+                inTask = true
+                // `A=10220:com.android.chrome`: the task's affinity. It is there without an activity too.
+                found = found || text.split(separator: " ").contains { field in
+                    field.hasPrefix("A=") && field.split(separator: ":", maxSplits: 1).last.map { $0 == package } == true
+                }
+            } else if line.count - text.count <= 2 {
+                // The next display, or the lines about the whole phone after the tasks.
+                inTask = false
+                isWhole = isWhole || line.hasPrefix("Display #0 ")
+            } else if inTask {
+                found = found || activityPackage(in: line) == package
+            }
+        }
+        return isWhole ? found : nil
+    }
+
     /// `#3318` in a `Task{...}` line.
     static func taskNumber(in line: Substring) -> Int? {
         guard let hash = line.range(of: " #") else { return nil }

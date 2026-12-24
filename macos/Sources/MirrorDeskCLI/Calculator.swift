@@ -12,10 +12,18 @@ struct Calculator {
 
     let session: any WindowSession
     let front: FrontApp
+    /// Whoever opens this Calculator ends it with `endAll`, before the session stops.
+    let tasks: OwnTasks
     let watch = ChangeWatch()
     private let display = LastDisplay()
 
-    /// Set `session.onEvent` before this. Returns when the app had time to open.
+    init(session: any WindowSession, adb: AdbClient, serial: String, tasks: OwnTasks) {
+        (self.session, self.tasks) = (session, tasks)
+        front = FrontApp(adb: adb, serial: serial)
+    }
+
+    /// Set `session.onEvent` before this. Returns when the app had time to open. Throws and starts nothing
+    /// when the phone's owner has a Calculator open.
     func open(on phone: PhoneEndpoint, serverPath: String) async throws {
         let config = NativeMirrorConfig(mode: Self.mode, serverPath: serverPath, transport: phone.transport, soloApp: true)
         session.onPicture = { [watch] in watch.add($0, at: .now) }
@@ -24,8 +32,10 @@ struct Calculator {
             if case .display(let id) = event { display.id = id }
             onEvent?(event)
         }
+        try await tasks.requireClosed(Self.package)
         try await session.start(config, on: phone, app: Self.package)
         try await Task.sleep(for: .seconds(4))
+        if let id = display.id { try await tasks.note(Self.package, on: id) }
         guard size != nil else { throw CheckFailure("no picture from the phone, or its size \(watch.size) is out of range") }
     }
 

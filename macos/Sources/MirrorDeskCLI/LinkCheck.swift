@@ -10,17 +10,22 @@ struct LinkCheck {
     let server: ScrcpyServer
 
     func callAsFunction() async throws {
-        let temporary = try await TemporaryLink.open(adb: adb, server: server)
+        let temporary = try await TemporaryLink.open(adb: adb, server: server) {
+            try await OwnTasks(adb: adb, serial: $0).requireClosed(Calculator.package)
+        }
+        let tasks = await OwnTasks(adb: adb, serial: temporary.phone.serial)
         let traces = PhoneTraces(adb: adb, serial: temporary.phone.serial)
         let session = LinkWindowSession(link: temporary.link)
         do {
             print("ok: paired over USB, the helper answers")
-            try await run(temporary, session)
+            try await run(temporary, session, tasks)
         } catch {
+            await tasks.endAll()
             session.stop()
             try? await temporary.remove()
             throw error
         }
+        await tasks.endAll()
         session.stop()
         // The phone closes the display. `remove` would end it too, and hide a session that stays.
         try await Task.sleep(for: .seconds(2))
@@ -33,11 +38,11 @@ struct LinkCheck {
         print("PASS: the link works on USB and Wi-Fi, and nothing is left on the phone or in adb")
     }
 
-    private func run(_ temporary: TemporaryLink, _ session: LinkWindowSession) async throws {
+    private func run(_ temporary: TemporaryLink, _ session: LinkWindowSession, _ tasks: OwnTasks) async throws {
         let (link, phone) = (temporary.link, temporary.phone)
         let events = EventLog()
         session.onEvent = { events.add($0) }
-        let calculator = Calculator(session: session, front: FrontApp(adb: adb, serial: phone.serial))
+        let calculator = Calculator(session: session, adb: adb, serial: phone.serial, tasks: tasks)
         try await calculator.open(on: phone, serverPath: server.path)
         guard let display = events.displays.last else { throw CheckFailure("the phone named no display") }
         print("ok: Calculator on display \(display), \(calculator.watch.times.count) frames decoded")

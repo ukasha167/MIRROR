@@ -1,5 +1,6 @@
 import Foundation
 import MirrorDesk
+import MirrorRenderer
 
 /// Measures the time from sending a touch to decoding the first frame it changed (spike S7 in
 /// PLAN.md). It opens Calculator on a phone-size virtual display and presses the "5" key 40
@@ -15,10 +16,38 @@ struct LatencyCheck {
 
     private let presses = 40
 
+    /// The same over the new link. Needs the cable.
+    static func overLink(adb: AdbClient, server: ScrcpyServer, wifi: Bool) async throws {
+        let temporary = try await TemporaryLink.open(adb: adb, server: server) {
+            try await OwnTasks(adb: adb, serial: $0).requireClosed(Calculator.package)
+        }
+        do {
+            let check = LatencyCheck(session: LinkWindowSession(link: temporary.link), adb: adb, serverPath: server.path,
+                                     phone: temporary.phone, route: "the link on \(wifi ? "Wi-Fi" : "USB")")
+            try await check { if wifi { try await temporary.link.moveSessions(to: .lastAddress) } }
+        } catch {
+            try? await temporary.remove()
+            throw error
+        }
+        try await temporary.remove()
+    }
+
     /// `prepare` runs once the app is open and before the first press.
     func callAsFunction(prepare: () async throws -> Void = {}) async throws {
-        let calculator = Calculator(session: session, front: FrontApp(adb: adb, serial: phone.serial))
-        defer { session.stop() }
+        let tasks = await OwnTasks(adb: adb, serial: phone.serial)
+        let calculator = Calculator(session: session, adb: adb, serial: phone.serial, tasks: tasks)
+        do {
+            try await run(calculator, prepare)
+        } catch {
+            await tasks.endAll()
+            session.stop()
+            throw error
+        }
+        await tasks.endAll()
+        session.stop()
+    }
+
+    private func run(_ calculator: Calculator, _ prepare: () async throws -> Void) async throws {
         try await calculator.open(on: phone, serverPath: serverPath)
         try await prepare()
 

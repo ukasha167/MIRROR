@@ -1,9 +1,9 @@
 import Foundation
 import MirrorDesk
 import MirrorRenderer
-import CoreVideo
 
 // Scripted checks against a real phone. Each command prints PASS or FAIL and exits 0 or 1.
+// A check that opens an app refuses while that app is open on the phone, and ends its own at the end.
 //
 //   swift run mirror-desk locate              find the phone; changes nothing on it
 //   swift run mirror-desk clipboard-roundtrip phone clipboard both ways, Mac pasteboard untouched
@@ -66,15 +66,6 @@ final class LogBuffer: @unchecked Sendable {
     var text: String { lock.withLock { value } }
 }
 
-/// Counts decoded frames from a native session.
-final class FrameCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var count = 0
-    private var size = CGSize.zero
-    func add(_ s: CGSize) { lock.withLock { count += 1; size = s } }
-    var snapshot: (Int, CGSize) { lock.withLock { (count, size) } }
-}
-
 let args = CommandLine.arguments.dropFirst()
 switch args.first {
 case "push":
@@ -105,40 +96,10 @@ case "push":
 case "stream-check":
     let adb = makeAdb()
     let server = makeServer()
-    let phone: PhoneEndpoint
-    do { phone = try await PhoneLocator(adb: adb).locate() } catch { fail("\(error)") }
-    let mode: MirrorMode = args.dropFirst().first == "desk" ? .defaultDesk : .panelOff
-    let config = NativeMirrorConfig(mode: mode, serverPath: server.path)
-    let client = ScrcpyStreamClient()
-    let counter = FrameCounter()
-    client.onPixelBuffer = { buffer, _ in
-        counter.add(CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer)))
-    }
-    client.onStateChanged = { print("state: \($0)") }
-    let displayLog = LogBuffer()
-    client.onServerLog = { displayLog.append($0) }
     do {
-        try await client.start(serial: phone.serial, adbPath: adb.adbPath, maxSize: config.maxSize,
-                               maxFps: NativeMirrorConfig.maxFps, options: config.streamOptions)
+        try await StreamCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate(),
+                              mode: args.dropFirst().first == "desk" ? .defaultDesk : .panelOff, package: args.dropFirst(2).first)()
     } catch { fail("\(error)") }
-    try? await Task.sleep(nanoseconds: 3_000_000_000)
-    if let package = args.dropFirst(2).first {
-        guard let id = PhoneApps.virtualDisplayID(inServerLog: displayLog.text) else { fail("no virtual display id in server log") }
-        client.sendControl(ScrcpyControlEncoder.startApp(packageName: package))
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
-        let out = try? await ProcessCommandRunner().run(adb.adbPath, ["-s", phone.serial, "shell", "dumpsys", "activity", "activities"])
-        // Tasks are listed per display; find this display's block and check the app is in it.
-        let dump = out?.stdout ?? ""
-        let block = dump.components(separatedBy: "Display #").first { $0.hasPrefix("\(id) ") } ?? ""
-        if !block.contains(package) { fail("\(package) not on display \(id)") }
-        print("PASS: \(package) opened on virtual display \(id)")
-    }
-    try? await Task.sleep(nanoseconds: 2_000_000_000)
-    client.stop()
-    let (frames, size) = counter.snapshot
-    // A still screen sends few frames; any decoded frame proves the path works.
-    if frames == 0 { fail("no frames decoded") }
-    print("PASS: \(frames) frames at \(Int(size.width))x\(Int(size.height)) via \(phone.transport)")
 
 case "session-check":
     let adb = makeAdb()
@@ -159,20 +120,8 @@ case "switcher-check":
     do { try await SwitcherCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
 
 case "latency-check" where args.dropFirst().first == "link":
-    let adb = makeAdb()
-    let server = makeServer()
     do {
-        let temporary = try await TemporaryLink.open(adb: adb, server: server)
-        let wifi = args.dropFirst(2).first == "wifi"
-        do {
-            let check = LatencyCheck(session: LinkWindowSession(link: temporary.link), adb: adb, serverPath: server.path,
-                                     phone: temporary.phone, route: "the link on \(wifi ? "Wi-Fi" : "USB")")
-            try await check { if wifi { try await temporary.link.moveSessions(to: .lastAddress) } }
-        } catch {
-            try? await temporary.remove()
-            throw error
-        }
-        try await temporary.remove()
+        try await LatencyCheck.overLink(adb: makeAdb(), server: makeServer(), wifi: args.dropFirst(2).first == "wifi")
     } catch { fail(describe(error)) }
 
 case "latency-check":

@@ -19,26 +19,31 @@ struct HomeCheck {
     let folder: URL?
 
     func callAsFunction() async throws {
-        let temporary = try await TemporaryLink.open(adb: adb, server: server)
+        let temporary = try await TemporaryLink.open(adb: adb, server: server) {
+            try await OwnTasks(adb: adb, serial: $0).requireClosed(Calculator.package)
+        }
+        let tasks = await OwnTasks(adb: adb, serial: temporary.phone.serial)
         let desks = (0..<2).map { _ in
             HomeDesk(session: LinkWindowSession(link: temporary.link), adb: adb, serial: temporary.phone.serial, folder: folder)
         }
         do {
-            try await run(desks[0], temporary.phone)
+            try await run(desks[0], temporary.phone, tasks)
             try await move(from: desks[0], to: desks[1], temporary.phone)
         } catch {
             try? desks[0].save("failed")
+            await tasks.endAll()
             desks.forEach { $0.session.stop() }
             try? await temporary.remove()
             throw error
         }
+        await tasks.endAll()
         desks.forEach { $0.session.stop() }
         try await Task.sleep(for: .seconds(1))
         try await temporary.remove()
         print("PASS: Mirror Home opens over the link, opens an app on its own display, and comes back")
     }
 
-    private func run(_ desk: HomeDesk, _ phone: PhoneEndpoint) async throws {
+    private func run(_ desk: HomeDesk, _ phone: PhoneEndpoint, _ tasks: OwnTasks) async throws {
         let start = ContinuousClock.now
         try await desk.session.start(config(for: phone), on: phone, app: nil)
         let live = ContinuousClock.now
@@ -48,7 +53,7 @@ struct HomeCheck {
         try await Task.sleep(for: .seconds(1))
         try desk.save("home")
 
-        try await openCalculator(desk)
+        try await openCalculator(desk, tasks)
         try desk.save("calculator")
         desk.session.openHome()
         try await desk.expect(Self.home, "after Home")
@@ -56,7 +61,7 @@ struct HomeCheck {
         try desk.save("home-again")
         print("ok: Home brings Mirror Home back")
 
-        try await openCalculator(desk)
+        try await openCalculator(desk, tasks)
         try await desk.expect(Calculator.package + "/", "before Back")
         desk.press(.back)
         try await desk.expect(Self.home, "after Back in the app")
@@ -83,7 +88,7 @@ struct HomeCheck {
                            serverPath: server.path, transport: phone.transport)
     }
 
-    private func openCalculator(_ desk: HomeDesk) async throws {
+    private func openCalculator(_ desk: HomeDesk, _ tasks: OwnTasks) async throws {
         try await desk.expect(Self.home, "before typing")
         desk.session.sendControl(ScrcpyControlEncoder.injectText("calculator"))
         try await Task.sleep(for: .seconds(1))
@@ -91,6 +96,7 @@ struct HomeCheck {
         try await desk.expect(Self.home, "before a touch")
         // The first result: 130 dp from the top, under the search field.
         desk.touch(x: Self.size.width / 2, y: 130 * Self.size.dpi / 160)
+        if let display = desk.shownDisplay { try await tasks.note(Calculator.package, on: display) }
         try await desk.expect(Calculator.package + "/", "after a touch on its icon")
         try await Task.sleep(for: .seconds(1))
         print("ok: typed a search, touched the icon, Calculator is in front on the same display")
@@ -137,6 +143,8 @@ final class HomeDesk: @unchecked Sendable {
         }
         throw CheckFailure("\(moment): \(seen) is in front, expected \(wanted)")
     }
+
+    var shownDisplay: Int? { lock.withLock { display } }
 
     func touch(x: Int, y: Int) {
         guard let picture = lock.withLock({ picture }), let width = UInt16(exactly: CVPixelBufferGetWidth(picture)),
