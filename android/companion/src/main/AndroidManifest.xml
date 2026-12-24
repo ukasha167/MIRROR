@@ -12,6 +12,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lets Mirror Home see the apps that a launcher would show, and no others. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -31,6 +39,25 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
         </activity>
+
+        <!--
+            Home for Mirror's own display. Only callers holding WRITE_SECURE_SETTINGS can start
+            it: the system and `adb shell`. It closes itself on the phone's own display.
+            It has no launcher entry, no place in Recents and a task of its own.
+        -->
+        <activity
+            android:name=".home.HomeActivity"
+            android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/home_title"
+            android:launchMode="singleTask"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:resizeableActivity="true"
+            android:showWhenLocked="true"
+            android:taskAffinity="dev.mirror.companion.home"
+            android:theme="@style/Theme.MirrorHome"
+            android:windowSoftInputMode="adjustResize" />
 
         <!--
             Boot, app update, Wi-Fi joins (from a PendingIntent network callback) and the
