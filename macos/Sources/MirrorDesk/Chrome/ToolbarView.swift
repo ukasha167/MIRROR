@@ -25,6 +25,8 @@ final class ToolbarView: NSView {
     }
     /// Quick settings and the Recents shelf get their buttons here, after App switcher.
     private(set) var phoneButtons: [ChromeButton] = []
+    /// The buttons and the names, on the glass.
+    private let content = NSView()
     private let names = NSStackView()
     private let name = ToolbarView.label(.systemFont(ofSize: 13, weight: .semibold), .labelColor)
     private let note = ToolbarView.label(.systemFont(ofSize: 11), .secondaryLabelColor)
@@ -58,7 +60,8 @@ final class ToolbarView: NSView {
         wantsLayer = true
         alphaValue = 0
         subtitle = ""
-        let glass = Self.glass(around: content())
+        fillContent()
+        let glass = Self.glass(around: content)
         glass.frame = bounds
         glass.autoresizingMask = [.width, .height]
         addSubview(glass)
@@ -78,8 +81,8 @@ final class ToolbarView: NSView {
 
     // MARK: - Parts
 
-    private func content() -> NSView {
-        let content = NSView()
+    private func fillContent() {
+        content.wantsLayer = true
         names.setViews([name, note], in: .leading)
         names.orientation = .vertical
         names.alignment = .leading
@@ -97,7 +100,6 @@ final class ToolbarView: NSView {
             names.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -8),
             actions.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
         ])
-        return content
     }
 
     private static func label(_ font: NSFont, _ color: NSColor) -> NSTextField {
@@ -217,12 +219,23 @@ final class ToolbarView: NSView {
         } else {
             layer?.add(Self.spring("transform.translation.y", from.slide, to.slide), forKey: "slide")
         }
+        content.layer?.removeAnimation(forKey: "fade")
+        // The glass is half way out before its buttons show.
+        if shown, from.opacity < 0.5, !reducesMotion() { content.layer?.add(Self.lateFade(), forKey: "fade") }
         CATransaction.commit()
     }
 
-    /// Response 0.3 s, damping 0.9.
+    private static func lateFade() -> CAAnimation {
+        let fade = CABasicAnimation(keyPath: "opacity")
+        (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.12)
+        fade.beginTime = CACurrentMediaTime() + 0.06
+        fade.fillMode = .backwards
+        return fade
+    }
+
+    /// As fast as iPhone Mirroring's, which is out after 0.15 s and gone after 0.2 s, and as even.
     private static func spring(_ key: String, _ from: Any, _ to: Any) -> CAAnimation {
-        let spring = CASpringAnimation(perceptualDuration: 0.3, bounce: 0.1)
+        let spring = CASpringAnimation(perceptualDuration: 0.2, bounce: 0)
         spring.keyPath = key
         spring.fromValue = from
         spring.toValue = to

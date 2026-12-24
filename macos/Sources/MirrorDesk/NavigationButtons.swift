@@ -3,7 +3,7 @@
 ///
 /// Shortcuts follow scrcpy's (Cmd in place of scrcpy's Alt): Cmd+B, Cmd+H, Cmd+S, Cmd+N.
 /// Cmd+K opens the Apps menu. Home and App switcher also have iPhone Mirroring's Cmd+1 and Cmd+2.
-/// `WindowShortcut` reads the keys.
+/// `WindowShortcut` reads the keys. Home and App switcher also have its symbols.
 enum NavigationButtons {
     enum Button: CaseIterable {
         case back, home, recents, notifications, apps
@@ -11,10 +11,10 @@ enum NavigationButtons {
         var symbol: String {
             switch self {
             case .back: "arrowtriangle.backward"
-            case .home: "circle"
-            case .recents: "square"
+            case .home: "square.grid.3x3"
+            case .recents: "square.stack"
             case .notifications: "bell"
-            case .apps: "square.grid.3x3"
+            case .apps: "magnifyingglass"
             }
         }
 

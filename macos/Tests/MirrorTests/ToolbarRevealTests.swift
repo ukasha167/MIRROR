@@ -21,14 +21,14 @@ struct ToolbarRevealTests {
     /// Lets a task that woke up run on the main actor.
     private func settle() async { for _ in 0..<20 { await Task.yield() } }
 
-    @Test("It shows at once and hides 600 ms after the pointer left, not earlier")
+    @Test("It shows at once and hides 100 ms after the pointer left, not earlier")
     func delay() async {
         #expect(!reveal.isShown)
         reveal.set(.pointer, true)
         #expect(reveal.isShown && clock.waits.isEmpty)
         reveal.set(.pointer, false)
         #expect(await waits())
-        clock.advance(.milliseconds(599))
+        clock.advance(.milliseconds(99))
         await settle()
         #expect(reveal.isShown)
         clock.advance(.milliseconds(1))
@@ -41,7 +41,7 @@ struct ToolbarRevealTests {
         reveal.set(.pointer, true)
         reveal.set(.pointer, false)
         #expect(await waits())
-        clock.advance(.milliseconds(500))
+        clock.advance(.milliseconds(80))
         reveal.set(.pointer, true)
         #expect(await mainEventually { clock.waits.isEmpty })
         clock.advance(.seconds(5))
@@ -49,7 +49,7 @@ struct ToolbarRevealTests {
         #expect(reveal.isShown)
         reveal.set(.pointer, false)
         #expect(await waits())
-        clock.advance(.milliseconds(599))
+        clock.advance(.milliseconds(99))
         await settle()
         #expect(reveal.isShown && changes.value == [true])
     }
@@ -65,7 +65,7 @@ struct ToolbarRevealTests {
         #expect(reveal.isShown && clock.waits.isEmpty)
         reveal.set(.notice, false)
         #expect(await waits())
-        clock.advance(.milliseconds(600))
+        clock.advance(.milliseconds(100))
         #expect(await mainEventually { !reveal.isShown })
     }
 

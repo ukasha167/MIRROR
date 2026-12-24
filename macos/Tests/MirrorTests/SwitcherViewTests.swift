@@ -126,12 +126,16 @@ struct SwitcherViewTests {
         #expect(phone.commands.map(\.task) == [10, 11] && phone.commands.map(\.action) == [.end, .bringToFront])
     }
 
-    @Test("Motion: cards spring and grow. With Reduce Motion they only fade")
+    @Test("Motion: cards come in from the left, spring and grow. With Reduce Motion they only fade")
     func motion() async {
         for reduced in [true, false] {
             view.reducesMotion = { reduced }
             _ = await opened(["Mail", "Maps", "Bank"])
             #expect((view.cards[0].layer.animation(forKey: "open") == nil) == reduced)
+            if !reduced {
+                let open = view.cards[0].layer.animation(forKey: "open") as? CASpringAnimation
+                #expect(open?.keyPath == "transform.translation.x" && open?.fromValue as? CGFloat == -view.bounds.width)
+            }
             view.model.end(0)
             #expect((view.cards[0].layer.animation(forKey: "move") == nil) == reduced)
             let card = view.cards[1].layer

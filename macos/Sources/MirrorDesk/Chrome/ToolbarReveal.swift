@@ -1,7 +1,8 @@
 import MirrorLink
 
 /// Decides when the toolbar of a phone window shows. It shows at once when there is a reason, and
-/// hides 600 ms after the last reason went. Without a change nothing runs.
+/// hides 100 ms after the last reason went, as iPhone Mirroring does. The wait covers a pointer that
+/// leaves the edge for a moment. Without a change nothing runs.
 @MainActor
 final class ToolbarReveal {
     enum Reason {
@@ -13,7 +14,7 @@ final class ToolbarReveal {
         case notice
     }
 
-    static let delay = Duration.milliseconds(600)
+    static let delay = Duration.milliseconds(100)
 
     private(set) var isShown = false
     var onChange: (Bool) -> Void = { _ in }

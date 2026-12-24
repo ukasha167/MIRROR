@@ -73,7 +73,7 @@ struct ChromeViewTests {
         toolbar.show(true)
         let slide = try #require(animation("slide"))
         #expect(slide.fromValue as? CGFloat == -44 && slide.toValue as? CGFloat == 0)
-        #expect(abs(slide.perceptualDuration - 0.3) < 0.001 && abs(slide.bounce - 0.1) < 0.001)
+        #expect(abs(slide.perceptualDuration - 0.2) < 0.001 && abs(slide.bounce) < 0.001)
         #expect(animation("fade")?.toValue as? Float == 1 && toolbar.alphaValue == 1)
         // The pointer left and came back while it was half way.
         toolbar.seen = { .init(slide: -20, opacity: 0.6) }

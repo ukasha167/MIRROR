@@ -94,7 +94,10 @@ final class SwitcherView: NSView {
         guard isNew else { return }
         layer?.add(Self.fade(from: 0, to: 1), forKey: "fade")
         guard !reducesMotion() else { return }
-        for card in cards { card.layer.add(Self.spring("transform.scale", from: 0.92, to: 1), forKey: "open") }
+        // They come in from the left, as on an iPhone, and slow down.
+        for card in cards {
+            card.layer.add(Self.spring("transform.translation.x", from: -bounds.width, to: CGFloat(0), bounce: 0), forKey: "open")
+        }
     }
 
     private func hide(chosen: Int?) {
@@ -225,8 +228,8 @@ final class SwitcherView: NSView {
 
     // MARK: - Animations
 
-    private static func spring(_ key: String, from: Any, to: Any) -> CAAnimation {
-        let spring = CASpringAnimation(perceptualDuration: 0.35, bounce: 0.12)
+    private static func spring(_ key: String, from: Any, to: Any, bounce: CGFloat = 0.12) -> CAAnimation {
+        let spring = CASpringAnimation(perceptualDuration: 0.35, bounce: bounce)
         spring.keyPath = key
         spring.fromValue = from
         spring.toValue = to
