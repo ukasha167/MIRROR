@@ -22,12 +22,14 @@ import MirrorRenderer
 //                                             and Clock: list, pictures, switch, end, close the window
 //   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
 //                                             desktop width, back, smaller. Saves pictures in the folder.
+//   swift run mirror-desk frames-check [wifi] [60|120] [seconds]  missed frames while Settings scrolls
+//                                             over the new link, 20 s if not given
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -120,6 +122,14 @@ case "home-check":
 case "resize-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
     do { try await ResizeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
+
+case "frames-check":
+    let numbers = args.dropFirst().filter { $0 != "wifi" }.map { Int($0) ?? 0 }
+    let (rate, seconds) = (numbers.first ?? 60, numbers.dropFirst().first ?? 20)
+    guard numbers.count <= 2, (1...240).contains(rate), (5...300).contains(seconds) else { fail(usage) }
+    do {
+        try await FramesCheck(adb: makeAdb(), server: makeServer(), wifi: args.contains("wifi"), rate: UInt8(rate), seconds: seconds)()
+    } catch { fail(describe(error)) }
 
 case "switcher-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
