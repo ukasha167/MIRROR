@@ -31,14 +31,14 @@ struct AdbParsingTests {
     func parseDevices() {
         let out = """
         List of devices attached
-        28161FDH300LZD         device usb:17825792X product:cheetah model:Pixel_7_Pro device:cheetah transport_id:5
-        192.168.18.230:5555    device product:cheetah model:Pixel_7_Pro device:cheetah transport_id:6
+        SER1                   device usb:17825792X product:cheetah model:Pixel_7_Pro device:cheetah transport_id:5
+        192.168.1.230:5555    device product:cheetah model:Pixel_7_Pro device:cheetah transport_id:6
         ZY22ABC                unauthorized usb:1-1 transport_id:7
 
         """
         let devices = AdbClient.parseDevices(out)
         #expect(devices.count == 3)
-        #expect(devices[0] == AdbDevice(serial: "28161FDH300LZD", state: "device", model: "Pixel 7 Pro"))
+        #expect(devices[0] == AdbDevice(serial: "SER1", state: "device", model: "Pixel 7 Pro"))
         #expect(devices[0].transport == .usb)
         #expect(devices[1].transport == .wifi)
         #expect(!devices[2].isReady)
@@ -48,9 +48,9 @@ struct AdbParsingTests {
     func parseInet() {
         let out = """
         47: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP group default qlen 1000
-            inet 192.168.18.230/24 brd 192.168.18.255 scope global dynamic wlan0
+            inet 192.168.1.230/24 brd 192.168.1.255 scope global dynamic wlan0
         """
-        #expect(AdbClient.parseInetAddress(out) == "192.168.18.230")
+        #expect(AdbClient.parseInetAddress(out) == "192.168.1.230")
         #expect(AdbClient.parseInetAddress("Device \"wlan0\" does not exist.") == nil)
     }
 
@@ -68,8 +68,8 @@ struct AdbParsingTests {
                valid_lft forever preferred_lft forever
         """
         #expect(AdbClient.parseInetAddress(out) == "10.69.128.46")
-        let withWifi = out + "\n47: wlan0: <BROADCAST> mtu 1500\n    inet 192.168.18.230/24 scope global wlan0\n"
-        #expect(AdbClient.parseInetAddress(withWifi) == "192.168.18.230")
+        let withWifi = out + "\n47: wlan0: <BROADCAST> mtu 1500\n    inet 192.168.1.230/24 scope global wlan0\n"
+        #expect(AdbClient.parseInetAddress(withWifi) == "192.168.1.230")
         let cellularOnly = "15: rmnet1: <POINTOPOINT> mtu 1500\n    inet 10.3.196.177/32 scope global rmnet1\n"
         #expect(AdbClient.parseInetAddress(cellularOnly) == nil)
         #expect(AdbClient.parseInetAddress("9: swlan0: <BROADCAST> mtu 1500\n    inet 192.168.43.1/24\n") == "192.168.43.1")
@@ -84,10 +84,10 @@ struct AdbParsingTests {
 
     @Test("Reads adb connect output, which exits 0 on failure too")
     func connectOutput() {
-        #expect(AdbClient.connectSucceeded("connected to 192.168.18.230:5555"))
-        #expect(AdbClient.connectSucceeded("already connected to 192.168.18.230:5555"))
-        #expect(!AdbClient.connectSucceeded("failed to connect to '192.168.18.230:5555': Connection refused"))
-        #expect(!AdbClient.connectSucceeded("cannot connect to 192.168.18.230:5555: No route to host"))
+        #expect(AdbClient.connectSucceeded("connected to 192.168.1.230:5555"))
+        #expect(AdbClient.connectSucceeded("already connected to 192.168.1.230:5555"))
+        #expect(!AdbClient.connectSucceeded("failed to connect to '192.168.1.230:5555': Connection refused"))
+        #expect(!AdbClient.connectSucceeded("cannot connect to 192.168.1.230:5555: No route to host"))
     }
 }
 

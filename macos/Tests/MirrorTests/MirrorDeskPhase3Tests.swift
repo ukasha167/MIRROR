@@ -174,14 +174,14 @@ struct MdnsFallbackTests {
     func parse() {
         let out = """
         List of discovered mdns services
-        adb-SER1-oWgbVo\t_adb._tcp\t192.168.18.230:5555
-        adb-SER1-oWgbVo\t_adb-tls-pairing._tcp\t192.168.18.230:40001
-        adb-SER1-oWgbVo\t_adb-tls-connect._tcp\t192.168.18.230:37155
+        adb-SER1-AbCdEf\t_adb._tcp\t192.168.1.230:5555
+        adb-SER1-AbCdEf\t_adb-tls-pairing._tcp\t192.168.1.230:40001
+        adb-SER1-AbCdEf\t_adb-tls-connect._tcp\t192.168.1.230:37155
         """
         let services = AdbClient.parseMdnsServices(out)
         #expect(services.map(\.port) == [37155, 5555])
         #expect(services[0].wirelessDebugging)
-        #expect(services[0].host == "192.168.18.230")
+        #expect(services[0].host == "192.168.1.230")
     }
 
     @Test("Saved address refused (phone rebooted or moved): connect through the mDNS advert")

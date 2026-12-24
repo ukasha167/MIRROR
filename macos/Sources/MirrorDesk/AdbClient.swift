@@ -81,8 +81,8 @@ public struct AdbClient: Sendable {
     /// Parses `adb devices -l`, for example:
     /// ```
     /// List of devices attached
-    /// 28161FDH300LZD         device usb:17825792X product:cheetah model:Pixel_7_Pro device:cheetah transport_id:4
-    /// 192.168.18.230:5555    device product:cheetah model:Pixel_7_Pro device:cheetah transport_id:5
+    /// SER1                   device usb:17825792X product:cheetah model:Pixel_7_Pro device:cheetah transport_id:4
+    /// 192.168.1.230:5555    device product:cheetah model:Pixel_7_Pro device:cheetah transport_id:5
     /// ```
     public static func parseDevices(_ output: String) -> [AdbDevice] {
         output.split(whereSeparator: \.isNewline).compactMap { line in
@@ -97,8 +97,8 @@ public struct AdbClient: Sendable {
     /// Parses `adb mdns services`, for example:
     /// ```
     /// List of discovered mdns services
-    /// adb-28161FDH300LZD-oWgbVo	_adb._tcp	192.168.18.230:5555
-    /// adb-28161FDH300LZD-oWgbVo	_adb-tls-connect._tcp	192.168.18.230:37155
+    /// adb-SER1-AbCdEf	_adb._tcp	192.168.1.230:5555
+    /// adb-SER1-AbCdEf	_adb-tls-connect._tcp	192.168.1.230:37155
     /// ```
     /// `_adb-tls-connect` is Android's Wireless debugging; `_adb` is `adb tcpip` mode.
     /// Pairing services (`_adb-tls-pairing`) are skipped: connecting needs a code.
