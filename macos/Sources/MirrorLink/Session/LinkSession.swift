@@ -101,7 +101,9 @@ public actor LinkSession {
     /// Opens the session on `path`, or moves it there. While an old path works, it delivers until
     /// the first key frame of the new one, and goes on after an error. Without one there is nothing
     /// to protect, so this waits for a picture only `emptyDisplayWait`: a display with nothing on it
-    /// sends none until an app draws, and a slow app may take longer than any limit here.
+    /// sends none until an app draws, and a slow app may take longer than any limit here. After the
+    /// wait the new path counts in any case: the phone has moved the session, and no longer listens
+    /// to the old one, even when that one did not close.
     /// A newer call ends an older one with `cancelled`.
     func move(to path: LinkPath) async throws(LinkFailure) {
         guard !hasEnded else { throw .notConnected }
@@ -135,7 +137,7 @@ public actor LinkSession {
                     for await result in results { return try result.get() }
                     throw LinkFailure.cancelled
                 }
-            } catch let failure as LinkFailure where failure == waiting && moving == number && (current == nil || currentIsBroken) {
+            } catch let failure as LinkFailure where failure == waiting && moving == number {
                 takeOver(number)
             }
         } catch {

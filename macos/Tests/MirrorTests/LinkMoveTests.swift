@@ -64,6 +64,31 @@ struct LinkMoveTests {
         #expect(await session.path?.kind == .lastAddress)
     }
 
+    @Test("The old path went silent without closing, and the display is empty: the new path stays")
+    func silentOldPath() async throws {
+        let old = try await phone.addPath()
+        try await session.move(to: old)
+        #expect(await linkEventually { await session.roundTrip != nil })
+        await phone.silence(old)
+        for _ in 0..<2 {
+            #expect(await linkEventually { clock.waits.contains { $0 <= clock.now + .seconds(1) } })
+            clock.advance(.seconds(1))
+        }
+        #expect(await linkEventually { signals.value.last == .health(.lost) })
+        await phone.change { $0.sendsKeyFrames = false }
+        let new = try await phone.addPath(.usb)
+        let move = Task { try await session.move(to: new) }
+        let limit = clock.now + LinkSession.keyFrameLimit
+        #expect(await linkEventually { await session.next != nil && clock.waits.contains(limit) })
+        clock.advance(LinkSession.keyFrameLimit)
+        try await move.value
+        #expect(await session.path == new)
+        try await session.sendControl(Data([9]))
+        #expect(await linkEventually { await phone.input == [Data([9])] })
+        await phone.sendFrame(key: true)
+        #expect(await linkEventually { sink.pictures == ["config", "key 1", "config", "key 2"] })
+    }
+
     @Test("Held input keeps its order, and the oldest goes when it is too old or too much")
     func limits() {
         var held = HeldInput()
