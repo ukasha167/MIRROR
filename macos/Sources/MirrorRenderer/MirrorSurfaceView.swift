@@ -21,6 +21,8 @@ public final class MirrorSurfaceView: NSView {
     public var onDropFiles: (([URL]) -> Void)?
     private var scroll = TrackpadScrollTranslator(screen: .zero)
     private var pinch = PinchTranslator(screen: .zero)
+    /// Mac key codes that the phone holds down.
+    private var pressedKeys: Set<UInt16> = []
 
     public override init(frame frameRect: NSRect) {
         frames = MirrorFrameSink(layer: pictureLayer)
@@ -182,18 +184,15 @@ public final class MirrorSurfaceView: NSView {
 
         if let keycode = ScrcpyControlEncoder.androidKeyCode(macKeyCode: event.keyCode, charactersIgnoringModifiers: event.charactersIgnoringModifiers) {
             let meta = ScrcpyControlEncoder.androidMetaState(from: flags)
+            pressedKeys.insert(event.keyCode)
             onControl?(ScrcpyControlEncoder.injectKeycode(action: .down, keycode: keycode, repeatCount: event.isARepeat ? 1 : 0, metaState: meta))
         }
     }
 
+    /// A key that went down somewhere else, such as Return on a toolbar button, is not the phone's.
     public override func keyUp(with event: NSEvent) {
+        guard pressedKeys.remove(event.keyCode) != nil else { return }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if !flags.contains(.command), !flags.contains(.control),
-           let chars = event.characters, !chars.isEmpty,
-           let scalar = chars.unicodeScalars.first,
-           scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value) {
-            return
-        }
         if let keycode = ScrcpyControlEncoder.androidKeyCode(macKeyCode: event.keyCode, charactersIgnoringModifiers: event.charactersIgnoringModifiers) {
             let meta = ScrcpyControlEncoder.androidMetaState(from: flags)
             onControl?(ScrcpyControlEncoder.injectKeycode(action: .up, keycode: keycode, repeatCount: 0, metaState: meta))
