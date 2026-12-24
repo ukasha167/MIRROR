@@ -66,6 +66,56 @@ struct LinkServiceTests {
         #expect(await adb.forwards.isEmpty)
     }
 
+    @Test("A phone that was away is looked for again when adb finds it, a window opens or a window is lost")
+    @MainActor func searchesAgain() async throws {
+        let mac = try MacIdentity()
+        let phone = try LinkFakePhone(mac: mac)
+        let store = MemoryPairingStore(identity: mac, phone: PairedPhone(
+            serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1))
+        let path = try await phone.addPath()
+        let wifi = LinkTestFinder(.lastAddress)
+        let runner = Runner(result: CommandResult(exitCode: 0, stdout: "SER1 device usb:1X model:Fake\n"))
+        let desk = DeskController(adb: AdbClient(adbPath: "adb", runner: runner), server: ScrcpyServer(path: "/dev/null", version: "5.2"),
+                                  locator: { PhoneLocator(adb: $0, store: Address(), gateway: { nil }) })
+        desk.clipboardEnabled = false
+        let service = LinkService(adb: LinkFakeAdb(answers: []), files: linkHelperFiles, store: store, addresses: Address(),
+                                  finders: [wifi], triggers: [])
+        await desk.startLink(service)
+        func reaches(_ state: LinkState) async -> Bool { await linkEventually { await desk.linkState == state } }
+        func loseIt() async {
+            wifi.paths.value = []
+            await phone.cut()
+            #expect(await reaches(.away))
+            wifi.paths.value = [path]
+        }
+        #expect(await linkEventually { await service.link.lastFailure != nil })
+        #expect(await reaches(.away))
+
+        // No adb: a window may open, and its session does the search.
+        #expect(desk.canOpen(.desk) && !desk.canOpen(.panelOff))
+        wifi.paths.value = [path]
+        let session = try #require(desk.linkSession(for: .desk))
+        let config = NativeMirrorConfig(mode: .defaultDesk, serverPath: "")
+        try await session.start(config, on: PhoneEndpoint(serial: "", transport: .wifi, model: ""), app: nil)
+        session.stop()
+        #expect(await reaches(.ready))
+
+        await loseIt()
+        await desk.refresh()
+        #expect(await reaches(.ready))
+
+        // The same phone on adb is no news, so nothing polls.
+        await loseIt()
+        let accepted = await phone.accepted
+        await desk.refresh()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await phone.accepted == accepted && desk.linkState == .away)
+        #expect(desk.linkSession(for: .desk) == nil)
+        desk.windowLost()
+        #expect(await reaches(.ready))
+        desk.link?.stopNow()
+    }
+
     @Test("The phone's Wi-Fi address from adb is one more way to the phone")
     func savedAddress() async throws {
         var phone = PairedPhone(serial: "SER1", model: "", certificate: Data(), port: 47113)

@@ -51,13 +51,31 @@ extension DeskController {
         }
     }
 
-    /// The phone's own screen has no virtual display, so it stays on adb.
+    /// True for a paired phone that the last search did not find.
+    private var linkIsAway: Bool { linkState == .away || linkState == .nearby }
+
+    /// After a while without the phone the link stops searching. Call this when something happened
+    /// that makes another try worth it.
+    func searchIfAway() {
+        guard linkIsAway, let link else { return }
+        Task { await link.link.searchNow() }
+    }
+
+    /// A window's session ended. Whoever finds the phone first, the link or adb, brings it back.
+    func windowLost() {
+        restartLostWindows()
+        searchIfAway()
+        Task { await refresh() }
+    }
+
+    /// The phone's own screen has no virtual display, so it stays on adb. So does every window while
+    /// only adb reaches the phone. When nothing does, the link's session searches for it.
     func linkSession(for kind: WindowKind) -> (any WindowSession)? {
-        guard kind != .panelOff, linkReaches, let link else { return nil }
+        guard kind != .panelOff, linkReaches || (linkIsAway && phone == nil), let link else { return nil }
         return LinkWindowSession(link: link.link)
     }
 
-    public func canOpen(_ kind: WindowKind) -> Bool { phone != nil || (kind != .panelOff && linkReaches) }
+    public func canOpen(_ kind: WindowKind) -> Bool { phone != nil || (kind != .panelOff && (linkReaches || linkIsAway)) }
 
     // MARK: - Menu
 

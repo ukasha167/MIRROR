@@ -120,6 +120,7 @@ public final class DeskController: ObservableObject {
                 clearedPhone = true
             }
             let switchedToUsb = phone?.serial != found.serial && found.transport == .usb && phone?.transport == .wifi
+            if phone != found { searchIfAway() }
             publish(\.phone, found)
             updateTarget()
             // A push over Wi-Fi moves to the cable, about 5 times faster here, and continues
@@ -249,6 +250,7 @@ public final class DeskController: ObservableObject {
 
     private func open(_ kind: WindowKind, app: PhoneApp?) {
         let session = linkSession(for: kind)
+        if session == nil { searchIfAway() }
         // The link can reach a phone that adb does not see.
         let away = session.map { _ in PhoneEndpoint(serial: "", transport: .wifi, model: linkModel ?? "Phone") }
         guard let phone = phone ?? away, let server, let adb else { return }
@@ -265,10 +267,7 @@ public final class DeskController: ObservableObject {
         window.onDropFiles = { [weak self] in self?.send($0) }
         // The stream broke (cable pulled, Wi-Fi dropped): look for the phone now rather than
         // at the next 5 s check. `refresh` hands the endpoint to the window.
-        window.onLost = { [weak self] in
-            self?.restartLostWindows()
-            Task { await self?.refresh() }
-        }
+        window.onLost = { [weak self] in self?.windowLost() }
         windows[kind] = window
         openWindows.insert(kind)
         updateTarget()
