@@ -12,6 +12,7 @@ import java.util.List;
  */
 final class AndroidTasks implements AppTasks {
     private static final String SHELL = "com.android.shell";
+    private static final ComponentName MIRROR_HOME = ComponentName.unflattenFromString(HomeLauncher.COMPONENT);
     private static final int PHONE_DISPLAY = 0;
     /** Home, Recents, the assistant and dreams have higher numbers. */
     private static final int ACTIVITY_TYPE_STANDARD = 1;
@@ -26,14 +27,19 @@ final class AndroidTasks implements AppTasks {
     @Override
     public List<App> on(int displayId) {
         List<App> apps = new ArrayList<>();
+        boolean covered = false;
         for (Object info : tasks(displayId)) {
             // Checked here too: a task of another display must never pass, whatever the filter does.
             if ((int) Hidden.field(info, "displayId") != displayId) continue;
-            if ((int) Hidden.call(info, "getActivityType") > ACTIVITY_TYPE_STANDARD) continue;
             ComponentName base = (ComponentName) Hidden.field(info, "baseActivity");
             if (base == null) base = ((Intent) Hidden.field(info, "baseIntent")).getComponent();
-            if (base == null || base.equals(ComponentName.unflattenFromString(HomeLauncher.COMPONENT))) continue;
-            apps.add(new App((int) Hidden.field(info, "taskId"), base.getPackageName(), (boolean) Hidden.field(info, "isVisible")));
+            if ((int) Hidden.call(info, "getActivityType") > ACTIVITY_TYPE_STANDARD || MIRROR_HOME.equals(base)) {
+                // While Home comes up, Android still calls the app under it visible.
+                covered |= (boolean) Hidden.field(info, "isVisible");
+            } else if (base != null) {
+                boolean visible = !covered && (boolean) Hidden.field(info, "isVisible");
+                apps.add(new App((int) Hidden.field(info, "taskId"), base.getPackageName(), visible));
+            }
         }
         return apps;
     }
