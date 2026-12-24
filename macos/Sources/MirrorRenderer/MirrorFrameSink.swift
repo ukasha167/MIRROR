@@ -14,6 +14,16 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private var visible = true
     private var closed = false
 
+    private enum Blur { case none, held, untilNewSize }
+    private var blur = Blur.none
+    /// Made for the first change of size, since many windows never have one.
+    private lazy var curtain: BlurCurtain = {
+        let curtain = BlurCurtain()
+        curtain.layer.frame = layer.bounds
+        layer.addSublayer(curtain.layer)
+        return curtain
+    }()
+
     private static let fadeTime = 0.15
 
     init(layer: CALayer) { self.layer = layer }
@@ -36,6 +46,47 @@ public final class MirrorFrameSink: @unchecked Sendable {
         }
     }
 
+    // A change of the display's size
+
+    /// The window takes another size: blurs the last picture, which no longer fits. Pictures in the old
+    /// size stay behind the blur.
+    func hold() {
+        lock.withLock {
+            guard !closed, visible, let newest else { return }
+            if blur == .none { change { curtain.close(over: newest) } }
+            blur = .held
+        }
+    }
+
+    /// The phone was asked for `wanted`. The first picture in another size than now ends the blur.
+    func release(at wanted: CGSize) {
+        lock.withLock {
+            guard blur != .none else { return }
+            if size == wanted { endBlur() } else { blur = .untilNewSize }
+        }
+    }
+
+    /// Ends the blur with the newest picture, whatever its size is.
+    func releaseNow() {
+        lock.withLock { if blur != .none { endBlur() } }
+    }
+
+    var isBlurred: Bool { lock.withLock { blur != .none } }
+
+    private func endBlur() {
+        blur = .none
+        guard let newest, !closed else { return }
+        change { curtain.open(on: newest) }
+    }
+
+    private func change(_ work: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        work()
+        CATransaction.commit()
+        CATransaction.flush()
+    }
+
     /// The newest picture. The checks on a real phone save it.
     package var shown: CVPixelBuffer? { lock.withLock { newest } }
 
@@ -53,7 +104,10 @@ public final class MirrorFrameSink: @unchecked Sendable {
         size = CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if size != old, old != .zero {
+        if size != old, blur == .untilNewSize {
+            blur = .none
+            curtain.open(on: picture)
+        } else if size != old, old != .zero, blur == .none {
             // The display has another size and the apps another layout. Reduce Motion allows a fade.
             let fade = CATransition()
             fade.type = .fade

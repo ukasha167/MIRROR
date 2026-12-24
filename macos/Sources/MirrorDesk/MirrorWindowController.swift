@@ -75,6 +75,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// The app last opened on the virtual display, reopened after a reconnect.
     var lastApp: String?
     var resizeWork: DispatchWorkItem?
+    /// During a change of the window's size that leaves the apps' layout as it is.
+    var keepsLayout = false
     var launcherObserver: Any?
     var overviewObserver: Any?
     /// The App Switcher (see MirrorWindowController+Switcher.swift). Nil over adb.
@@ -222,6 +224,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     }
 
     public func windowDidResize(_ notification: Notification) {
-        if isDesk { deskWindowResized() }
+        guard isDesk else { return }
+        if !keepsLayout { surface.holdPicture() }
+        deskWindowResized()
     }
 }

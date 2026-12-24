@@ -48,6 +48,29 @@ public final class MirrorSurfaceView: NSView {
         registerForDraggedTypes([.fileURL])
     }
 
+    // MARK: - A display that follows the window
+
+    /// True: the picture always fills the view, since the phone's display takes the view's shape. A
+    /// phone's own screen keeps its shape instead, between black bars.
+    public var fillsView = false {
+        didSet { layerContentsPlacement = fillsView ? .scaleAxesIndependently : .scaleProportionallyToFit }
+    }
+
+    /// Tests replace it.
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// The view changes its size, and the apps on the display their layout. Until the picture for it
+    /// comes, the last one fills the view behind a blur. Reduce Motion leaves the blur out.
+    public func holdPicture() {
+        if !reducesMotion() { frames.hold() }
+    }
+
+    /// The phone was asked for a display of `size`, in pixels.
+    public func releasePicture(at size: CGSize) { frames.release(at: size) }
+
+    /// No picture in a new size came.
+    public func releasePicture() { frames.releaseNow() }
+
     // MARK: - Covered and minimised windows
 
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -162,7 +185,7 @@ public final class MirrorSurfaceView: NSView {
 
     /// Where the video sits inside the view (the layer letterboxes with `.resizeAspect`).
     var videoRect: CGRect {
-        guard videoSize.width > 0, videoSize.height > 0 else { return bounds }
+        guard !fillsView, videoSize.width > 0, videoSize.height > 0 else { return bounds }
         let scale = min(bounds.width / videoSize.width, bounds.height / videoSize.height)
         let size = CGSize(width: videoSize.width * scale, height: videoSize.height * scale)
         return CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2,

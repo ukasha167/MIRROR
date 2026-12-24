@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct MirrorFrameSinkTests {
     /// Red above blue, in BT.709 video range.
-    private func picture(width: Int = 64) throws -> CVPixelBuffer {
+    static func picture(width: Int = 64) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
         CVPixelBufferCreate(nil, width, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
@@ -28,6 +28,8 @@ struct MirrorFrameSinkTests {
         }
         return buffer
     }
+
+    private func picture(width: Int = 64) throws -> CVPixelBuffer { try Self.picture(width: width) }
 
     private func shows(_ layer: CALayer?, _ picture: CVPixelBuffer) -> Bool {
         guard let contents = layer?.contents, let surface = CVPixelBufferGetIOSurface(picture)?.takeUnretainedValue() else { return false }

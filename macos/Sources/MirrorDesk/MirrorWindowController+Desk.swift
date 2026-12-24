@@ -9,6 +9,7 @@ extension MirrorWindowController {
     /// Video area plus dock, then the launcher over the video.
     func buildDeskContent() {
         let content = chrome.picture
+        surface.fillsView = true
         let dock = NSHostingView(rootView: DeskDockView(model: apps))
         let launcher = NSHostingView(rootView: DeskLauncherView(model: apps))
         let overview = NSHostingView(rootView: DeskOverviewView(model: apps))
@@ -184,8 +185,11 @@ extension MirrorWindowController {
         }
     }
 
+    /// The picture for a new size takes about 400 ms. After this the phone will not send one.
+    private static let pictureLimit = DispatchTimeInterval.seconds(1)
+
     /// Gives the virtual display the new size once the user has not dragged for 120 ms: each size
-    /// starts the phone's encoder again. Until its picture comes, the last one is scaled.
+    /// starts the phone's encoder again. Until its picture comes, the last one fills the window.
     func deskWindowResized() {
         resizeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.sendDisplaySize() }
@@ -196,5 +200,9 @@ extension MirrorWindowController {
     func sendDisplaySize() {
         guard case .desk(let width, let height, let dpi) = currentMode else { return }
         session.resize(ResizeDisplay(width: UInt16(width), height: UInt16(height), dpi: UInt16(dpi)))
+        surface.releasePicture(at: CGSize(width: width, height: height))
+        let work = DispatchWorkItem { [weak self] in self?.surface.releasePicture() }
+        resizeWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureLimit, execute: work)
     }
 }

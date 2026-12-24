@@ -89,7 +89,9 @@ extension MirrorWindowController {
         let old = ChromeLayout.picture(in: window.frame.size)
         let new = ChromeLayout.scaled(old, by: wanted, least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size)
         if isDesk, old.width > 0 { scale.zoom *= new.width / old.width }
+        keepsLayout = true
         resize(to: new)
+        keepsLayout = false
     }
 
     private func returnToDefaultSize() {
