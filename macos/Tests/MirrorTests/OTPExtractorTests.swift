@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import MirrorCoreBridge
+@testable import MirrorDesk
 
 @Suite("2FA OTP Extractor Tests")
 struct OTPExtractorTests {

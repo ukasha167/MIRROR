@@ -3,7 +3,7 @@ set -euo pipefail
 
 # check.sh: Unified check and verification runner for the mirror monorepo.
 # Usage:
-#   ./scripts/check.sh [all|rust|macos|vendor|test|test-rust|test-macos|syntax]
+#   ./scripts/check.sh [all|macos|vendor|test|test-macos|syntax]
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -41,53 +41,6 @@ check_syntax() {
         fi
     done
     return $script_fail
-}
-
-check_rust() {
-    log_info "Running cargo check on Rust workspace..."
-    if ! command -v cargo >/dev/null 2>&1; then
-        log_fail "cargo is not installed or not in PATH"
-        return 1
-    fi
-
-    # Check if there are any crates with Cargo.toml
-    local crate_count
-    crate_count=$(find "$REPO_ROOT/crates" -mindepth 2 -maxdepth 2 -name "Cargo.toml" 2>/dev/null | wc -l | tr -d ' ')
-
-    if [[ "$crate_count" -eq 0 ]]; then
-        log_warn "No Rust crates found in crates/ yet"
-        return 0
-    fi
-
-    if cargo check --workspace; then
-        log_ok "cargo check passed for workspace ($crate_count crates)"
-    else
-        log_fail "cargo check failed"
-        return 1
-    fi
-}
-
-test_rust() {
-    log_info "Running cargo test on Rust workspace..."
-    if ! command -v cargo >/dev/null 2>&1; then
-        log_fail "cargo is not installed or not in PATH"
-        return 1
-    fi
-
-    local crate_count
-    crate_count=$(find "$REPO_ROOT/crates" -mindepth 2 -maxdepth 2 -name "Cargo.toml" 2>/dev/null | wc -l | tr -d ' ')
-
-    if [[ "$crate_count" -eq 0 ]]; then
-        log_warn "No Rust crates found in crates/ to test"
-        return 0
-    fi
-
-    if cargo test --workspace; then
-        log_ok "cargo test passed for workspace ($crate_count crates)"
-    else
-        log_fail "cargo test failed"
-        return 1
-    fi
 }
 
 check_macos() {
@@ -173,12 +126,6 @@ case "$MODE" in
     syntax)
         check_syntax || FAILED=1
         ;;
-    rust)
-        check_rust || FAILED=1
-        ;;
-    test-rust)
-        test_rust || FAILED=1
-        ;;
     macos)
         check_macos || FAILED=1
         ;;
@@ -189,21 +136,19 @@ case "$MODE" in
         vendor_status
         ;;
     test)
-        test_rust || FAILED=1
         if [[ -f "$REPO_ROOT/macos/Package.swift" ]]; then
             test_macos || FAILED=1
         fi
         ;;
     all)
         check_syntax || FAILED=1
-        check_rust || FAILED=1
         if [[ -f "$REPO_ROOT/macos/Package.swift" ]]; then
             check_macos || FAILED=1
         fi
         vendor_status
         ;;
     *)
-        echo "Usage: $0 [all|rust|macos|vendor|test|test-rust|test-macos|syntax]"
+        echo "Usage: $0 [all|macos|vendor|test|test-macos|syntax]"
         exit 1
         ;;
 esac

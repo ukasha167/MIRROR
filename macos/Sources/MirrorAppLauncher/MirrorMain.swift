@@ -2,8 +2,6 @@ import SwiftUI
 import AppKit
 import MirrorDesk
 
-// The old dashboard (MirrorApp target, custom pairing protocol) is no longer launched.
-// ROADMAP.md, "What happens to the old code", tracks whether it gets archived.
 @main
 struct MirrorMainApp: App {
     @StateObject private var desk = DeskController()

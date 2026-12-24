@@ -14,19 +14,6 @@ for arg in "$@"; do
     fi
 done
 
-# Rust Crates status
-CRATES_EXPECTED=("continuity-core" "continuity-proto" "continuity-wireless" "continuity-usb" "continuity-scrcpy")
-CRATES_FOUND=()
-CRATES_MISSING=()
-
-for crate in "${CRATES_EXPECTED[@]}"; do
-    if [[ -f "crates/$crate/Cargo.toml" ]]; then
-        CRATES_FOUND+=("$crate")
-    else
-        CRATES_MISSING+=("$crate")
-    fi
-done
-
 # macOS Package status
 MACOS_READY=false
 if [[ -f "macos/Package.swift" ]]; then
@@ -58,7 +45,7 @@ for v in "${VENDORS_EXPECTED[@]}"; do
 done
 
 # Root files status
-ROOT_FILES=("Cargo.toml" "Makefile" ".gitignore" "README.md" "AGENTS.md")
+ROOT_FILES=("Makefile" ".gitignore" "README.md" "AGENTS.md")
 ROOT_PRESENT=()
 for f in "${ROOT_FILES[@]}"; do
     if [[ -f "$f" ]]; then
@@ -79,11 +66,6 @@ if $JSON_MODE; then
 {
   "repository": "$REPO_ROOT",
   "root_files": [$(format_json_array ${ROOT_PRESENT[@]+"${ROOT_PRESENT[@]}"})],
-  "crates": {
-    "expected": [$(format_json_array ${CRATES_EXPECTED[@]+"${CRATES_EXPECTED[@]}"})],
-    "found": [$(format_json_array ${CRATES_FOUND[@]+"${CRATES_FOUND[@]}"})],
-    "missing": [$(format_json_array ${CRATES_MISSING[@]+"${CRATES_MISSING[@]}"})]
-  },
   "macos": {
     "package_present": $MACOS_READY
   },
@@ -109,18 +91,6 @@ else
             echo "  - $f (missing)"
         fi
     done
-    echo ""
-    echo "[Rust Crates] ${#CRATES_FOUND[@]}/${#CRATES_EXPECTED[@]} present"
-    if [[ ${#CRATES_FOUND[@]} -gt 0 ]]; then
-        for c in "${CRATES_FOUND[@]}"; do
-            echo "  + crates/$c"
-        done
-    fi
-    if [[ ${#CRATES_MISSING[@]} -gt 0 ]]; then
-        for c in "${CRATES_MISSING[@]}"; do
-            echo "  - crates/$c (pending)"
-        done
-    fi
     echo ""
     echo "[macOS Workspace]"
     if $MACOS_READY; then

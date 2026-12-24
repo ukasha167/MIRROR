@@ -14,7 +14,7 @@ Always pick the lowest-cost model tier that fits the task without sacrificing qu
 
 ## Swarm and subagent rules
 
-1. **One owner per directory.** Never assign two active workers to edit the same file or crate at the same time. Each worker brief must list the exact paths it may write and the paths it must not touch.
+1. **One owner per directory.** Never assign two active workers to edit the same file at the same time. Each worker brief must list the exact paths it may write and the paths it must not touch.
 2. **Author and verifier separation.** Authors write code and tests within their assigned directory. Verifiers (Tier 3) inspect diffs, run test suites, and report defects back to the author by name on the board without editing the author's files.
 3. **Reference board history by sequence number.** On the swarm board, refer to earlier posts as `#4` or `#7` instead of copying reports between messages.
 4. **Quota fallback.** If a model runs out of quota mid-task, switch the waiting worker to the active fallback tier with `swarm{action:"model"}` instead of killing and recreating the worker.
@@ -27,15 +27,8 @@ mirror/
 ├── CLAUDE.md                       # Pointer to AGENTS.md for Claude harnesses
 ├── PLAN.md                         # Audit, architecture, milestones and quality gates (local, not in git)
 ├── HANDOFF.md                      # Current state; every session keeps it updated (local, not in git)
-├── Cargo.toml                      # Root Rust workspace (owned by scaffold-rust)
-├── Makefile                        # Unified build and check entrypoints (owned by scaffold-rust)
-├── scripts/                        # Developer and agent check scripts (owned by scaffold-rust)
-├── crates/
-│   ├── continuity-core/            # UniFFI facade, pairing state machine, Keychain/Keystore traits (owned by proto-coder)
-│   ├── continuity-proto/           # mTLS (rustls), Noise_XX pairing, control packet multiplexer (owned by proto-coder)
-│   ├── continuity-wireless/        # LocalSend v2.1 engine, 4-stream parallel TCP, tar streaming, mDNS (owned by wireless-coder)
-│   ├── continuity-usb/             # ADB client (Burst Mode + Sync v2 LZ4) + mtp-rs pipelined USB (owned by usb-coder)
-│   └── continuity-scrcpy/          # scrcpy socket handshake, 12B frame demuxer, UHID/Touch/Clip serializer (owned by scrcpy-coder)
+├── Makefile                        # Unified build and check entrypoints
+├── scripts/                        # Developer and agent check scripts
 ├── third_party/                    # Shallow clones and license manifest of upstream reference repos (owned by vendor)
 ├── macos/                          # Swift 6 package and Xcode targets for macOS 15-26 arm64 (owned by scaffold-macos)
 └── android/                        # Gradle Kotlin 2.x and Jetpack Compose modules for Android 12-17 (owned by scaffold-android)
@@ -50,13 +43,12 @@ mirror/
 
 ## Developer experience (DX) requirements
 
-* **Hardware-free testability.** Every Rust crate, Swift target, and Kotlin module must compile and pass unit tests without an Android phone connected over USB or Wi-Fi. Abstract USB bulk endpoints, ADB sockets, and LAN streams behind traits with deterministic in-memory loopback implementations.
-* **One-command verification.** Running `cargo test --workspace` at the repository root must execute all Rust unit and integration tests cleanly. Running `swift test` in `macos/` must verify macOS modules.
-* **License hygiene.** Keep all code inside `crates/`, `macos/`, and `android/` compatible with MIT and Apache-2.0 licensing. Use `localsend` (Apache-2.0), `NearDrop` (Unlicense), `adb_client` (MIT), `mtp-rs` (MIT/Apache-2.0), `scrcpy` (Apache-2.0), `cameraextension` (MIT), and `libASPL` (MIT). Never copy code from AGPL (`EffortlessMetrics/SwiftMTP-dev`) or GPL (`rquickshare`, `KDE Connect`, `BlackHole`, `LSPosed/DisableFlagSecure`) repositories into our source tree.
+* **Hardware-free testability.** Every Swift target and Kotlin module must compile and pass unit tests without an Android phone connected over USB or Wi-Fi. Abstract USB bulk endpoints, ADB sockets, and LAN streams behind traits with deterministic in-memory loopback implementations.
+* **One-command verification.** `swift test` in `macos/` runs the Mac tests. `./gradlew --offline :companion:testDebugUnitTest` in `android/` runs the Android tests.
+* **License hygiene.** Keep all code inside `macos/` and `android/` compatible with MIT and Apache-2.0 licensing. Use `localsend` (Apache-2.0), `NearDrop` (Unlicense), `adb_client` (MIT), `mtp-rs` (MIT/Apache-2.0), `scrcpy` (Apache-2.0), `cameraextension` (MIT), and `libASPL` (MIT). Never copy code from AGPL (`EffortlessMetrics/SwiftMTP-dev`) or GPL (`rquickshare`, `KDE Connect`, `BlackHole`, `LSPosed/DisableFlagSecure`) repositories into our source tree.
 
 ## Agent experience (AX) requirements
 
-* **Small, modular files.** Keep individual source files under 350 lines. Separate wire format definitions (`packet.rs` or `wire.rs`), state machines (`session.rs` or `engine.rs`), transport traits (`transport.rs`), and error types (`error.rs`).
-* **Typed errors with context.** Use `thiserror` in Rust library crates and never call `.unwrap()` or `.expect()` on untrusted network, USB, or socket inputs. Include packet type, expected length, and actual length in error variants so agents can diagnose protocol bugs from test output alone.
+* **Small, modular files.** Keep individual source files under 350 lines. Keep wire formats, state machines, transports and error types in separate files.
+* **Typed errors with context.** Never force-unwrap (`!`, `try!`, `!!`) a value that came from the network, USB or a socket. Include packet type, expected length, and actual length in error variants so agents can diagnose protocol bugs from test output alone.
 * **Explicit byte-layout docstrings.** Document every binary header (such as the 12-byte `scrcpy` frame header, 24-byte ADB message header, and 12-byte MTP container header) with exact byte offsets and endianness directly above the parser function.
-* **Isolated crate checks.** Design each crate in `crates/` so an agent can run `cargo test -p <crate-name>` in a few seconds without waiting on native UI builds.

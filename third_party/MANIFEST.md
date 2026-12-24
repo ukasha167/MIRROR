@@ -2,6 +2,8 @@
 
 This manifest documents all vendored and reference repositories shallow-cloned in `/Users/develop/mirror/third_party/`, their license compliance audit, commit revisions, target crate/app references, and the exact files referenced by the `mirror` suite.
 
+**Changed on 2026-12-24.** The first design was deleted: `crates/`, `android/app`, `android/shizuku-helper`, `MirrorWebcamExtension` and `NearDropReceiver`. Where an entry below names one of them as its consumer, that consumer exists only in the git tag `archive/first-design`. NearDrop is still used: `macos/Vendor/NearbyShare` is copied from it.
+
 ---
 
 ## 1. Compliance & Licensing Overview

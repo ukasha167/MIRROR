@@ -5,9 +5,9 @@ Use an Android phone from a Mac. Each phone app opens in its own Mac window whil
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![Metal](https://img.shields.io/badge/Metal-VideoToolbox_H.265-A2AAAD?logo=apple&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-companion_app-7F52FF?logo=kotlin&logoColor=white)
-![scrcpy](https://img.shields.io/badge/scrcpy--server-4.1,_4_patches-2E7D32)
+![scrcpy](https://img.shields.io/badge/scrcpy--server-4.1,_5_patches-2E7D32)
 ![adb](https://img.shields.io/badge/adb-USB_·_Wi--Fi_·_mDNS-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/Swift_tests-89_passing-2EA043)
+![Tests](https://img.shields.io/badge/Swift_tests-110_passing-2EA043)
 
 Tested on a Pixel 7 Pro (Android 17, not rooted) and a MacBook Air on macOS 26.
 
@@ -45,11 +45,11 @@ Needs Xcode, a JDK for the scrcpy-server build, and a phone with USB debugging o
 ```bash
 make scrcpy-server                          # build the patched server
 cd macos && swift build --product mirror-desk
-swift test                                  # 89 tests
+swift test                                  # 110 tests
 make phone-check                            # locate, clipboard round trip, desk stream
 make companion                              # the Android companion app
 ```
 
 ## History
 
-The first plan, written on 11 Nov 2026, reimplemented everything in Rust: its own protocol, Noise encryption, file mounts and a webcam bridge. Testing on a real phone on 18 Nov showed that scrcpy and NearDrop already solved most of it, so the plan was dropped. The Rust crates in `crates/` still build and pass their tests, but no app links them. `docs/archive/roadmap-2026-11-19.md` has the test results that changed the plan. It also lists the work planned then: notifications, 2FA codes, and the phone camera as a Mac webcam.
+The first plan, written on 11 Nov 2026, reimplemented everything in Rust: its own protocol, Noise encryption, file mounts and a webcam bridge. Testing on a real phone on 18 Nov showed that scrcpy and NearDrop already solved most of it, so the plan was dropped. That code left the tree on 24 Dec 2026. The git tag `archive/first-design` marks the last commit that has it. `docs/archive/roadmap-2026-11-19.md` has the test results that changed the plan. It also lists the work planned then: notifications, 2FA codes, and the phone camera as a Mac webcam.

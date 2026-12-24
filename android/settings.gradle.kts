@@ -17,11 +17,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven { url = java.net.URI("https://api.xposed.info/") }
     }
 }
 
 rootProject.name = "mirror-android"
-include(":app")
-include(":shizuku-helper")
 include(":companion")
