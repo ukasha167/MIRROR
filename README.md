@@ -34,7 +34,7 @@ Not possible without root: apps that set `FLAG_SECURE` (most banking apps, incog
 
 **Resumable transfers.** `adb sync` cannot write at an offset. The Mac sends a file in 32 MiB segments to a hidden partial file, splices each one in place with `dd`, and renames the file when it is complete. Switching between USB and Wi-Fi repeats at most one segment. Measured: 25 MB/s resumable, against 33 MB/s for a plain `adb sync` push. A transfer stopped at 45% on Wi-Fi resumed over USB at 42%, and the md5 matched.
 
-**Reconnecting after a reboot.** Plug the phone in once and choose "Use Wi-Fi on This Network" in the menu. The Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
+**Reconnecting after a reboot.** Plug the phone in once and choose "Use Wi-Fi on This Network" in the Phone menu. The Mac grants the companion app `WRITE_SECURE_SETTINGS`. After a reboot, the app flips `adb_wifi_enabled` when the phone joins an approved network. It has no service and holds no wakelock. The Mac reconnects with the key it already authorised over USB, so there is no pairing code.
 
 The phone side is [our fork of scrcpy](https://github.com/ukasha167/scrcpy/tree/mirror), version 5.2 plus nine commits: desk-mode virtual display, clipboard polling, app icons, no lock-screen presentation on the virtual display, an exit when the Mac goes silent, a bit rate that changes while the video runs, a key frame without a new encoder, a pause while the display lives on, and an encoder that runs faster than the frames arrive.
 
@@ -51,6 +51,8 @@ swift test
 make phone-check                            # locate, clipboard round trip, desk stream
 make companion                              # the Android companion app
 ```
+
+`scripts/package-macos.sh arm64 0.2` builds `Mirror.app`, which needs macOS 26. It sits in the Dock and shows one window in the phone's shape. The first time, connect the cable and tap Allow on the phone: it pairs by itself. The menu bar app with desk mode is a debugging tool now: `cd macos && swift run MirrorApp`.
 
 ## History
 

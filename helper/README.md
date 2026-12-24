@@ -2,7 +2,7 @@
 
 A Java program that runs on the phone as the adb shell user. It listens with TLS 1.3 and speaks the protocol in `protocol/README.md`. For each session it starts one scrcpy-server from our fork, which makes the virtual display, the video and the sound.
 
-Status: draft. Nothing in the released app uses it yet.
+The Dock app installs it when it pairs a phone.
 
 | Path | What it holds |
 | --- | --- |

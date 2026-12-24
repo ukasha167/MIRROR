@@ -181,8 +181,8 @@ for part in $PARTS; do
       env -i HOME=$HOME USER=$USER TMPDIR=$TMPDIR PATH=/usr/bin:/bin $MIRROR -MirrorLink.enabled NO >/dev/null 2>&1 &
       PID=$!
       sleep 8
-      cpu "menu bar only" 60 0.1
-      memory "menu bar only, memory" 25
+      cpu "window without a phone" 60 0.1
+      memory "window without a phone, memory" 25
       stop ;;
     app|desk)
       if [[ -z $BIN ]]; then

@@ -3,7 +3,8 @@
 #   scripts/package-macos.sh arm64 0.1      Apple Silicon
 #   scripts/package-macos.sh x86_64 0.1     Intel
 # Needs both phone programs in build/ (make scrcpy-server helper), Rust, and Xcode 26 for macos/AppIcon.icon.
-# The icon follows the system theme on macOS 26; macOS 15 shows the light version.
+# Mirror.app is the app in the Dock. The menu bar app for debugging is not in it: swift run MirrorApp.
+# It needs macOS 26, whose Liquid Glass the window uses. The icon follows the system theme.
 # The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
 set -e
 ARCH=${1:?arch: arm64 or x86_64}
@@ -29,22 +30,21 @@ APP=$OUT/Mirror.app
 
 $ROOT/scripts/build-tls.sh $ARCH
 cd $ROOT/macos
-swift build -c release --arch $ARCH --product MirrorApp \
+swift build -c release --arch $ARCH --product MirrorDock \
   --scratch-path $ROOT/build/swift-$ARCH -Xswiftc -enforce-exclusivity=unchecked
-BIN=$(swift build -c release --arch $ARCH --product MirrorApp \
+BIN=$(swift build -c release --arch $ARCH --product MirrorDock \
   --scratch-path $ROOT/build/swift-$ARCH --show-bin-path)
 
 rm -rf $OUT && mkdir -p $APP/Contents/{MacOS,Resources,Helpers}
-cp $BIN/MirrorApp $APP/Contents/MacOS/Mirror
+cp $BIN/MirrorDock $APP/Contents/MacOS/Mirror
 strip -x $APP/Contents/MacOS/Mirror
 cp $SERVER $HELPER $APP/Contents/Resources/
 lipo $ADB_DIR/adb -thin $ARCH -output $APP/Contents/Helpers/adb
 cp $ADB_DIR/NOTICE.txt $APP/Contents/Resources/adb-NOTICE.txt
 cp $ROOT/build/tls/NOTICE.txt $APP/Contents/Resources/tls-NOTICE.txt
-# Compile the Icon Composer file: Assets.car holds the light, dark and tinted icons,
-# AppIcon.icns is the fallback for macOS 15.
+# Compile the Icon Composer file: Assets.car holds the light, dark and tinted icons.
 xcrun actool $ROOT/macos/AppIcon.icon --compile $APP/Contents/Resources --platform macosx \
-  --minimum-deployment-target 15.0 --app-icon AppIcon \
+  --minimum-deployment-target 26.0 --app-icon AppIcon \
   --output-partial-info-plist $OUT/icon-partial.plist >/dev/null
 for b in $BIN/*.bundle(N); do cp -R $b $APP/Contents/Resources/; done
 
@@ -63,11 +63,10 @@ cat > $APP/Contents/Info.plist <<PLIST
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>LSUIElement</key><true/>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Mirror finds your phone on the local network through adb.</string>
+    <string>Mirror finds and shows your phone on the local network.</string>
 </dict>
 </plist>
 PLIST
