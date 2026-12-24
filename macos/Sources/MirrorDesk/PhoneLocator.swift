@@ -72,12 +72,14 @@ public struct PhoneLocator: Sendable {
         return nil
     }
 
-    public func locate() async throws -> PhoneEndpoint {
+    /// `readAddress: false` skips saving the Wi-Fi address of a phone on the cable, which costs
+    /// one more adb process.
+    public func locate(readAddress: Bool = true) async throws -> PhoneEndpoint {
         let devices = try await adb.devices()
 
         if let usb = devices.first(where: { $0.transport == .usb }) {
             guard usb.isReady else { throw PhoneLocatorError.unauthorized(serial: usb.serial) }
-            if let address = try? await adb.wifiAddress(serial: usb.serial) { store.saveAddress(address) }
+            if readAddress, let address = try? await adb.wifiAddress(serial: usb.serial) { store.saveAddress(address) }
             // Prefer the cable while it is plugged in: more bandwidth, lower latency.
             return endpoint(usb)
         }

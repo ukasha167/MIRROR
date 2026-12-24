@@ -11,6 +11,9 @@ struct PublishOnChangeTests {
     final class ChangingRunner: CommandRunning, @unchecked Sendable {
         private let lock = NSLock()
         private var current: String
+        private var addressReads = 0
+        /// How often the phone was asked for its Wi-Fi address.
+        var addressCalls: Int { lock.withLock { addressReads } }
         init(_ devices: String) { current = devices }
         var devices: String {
             get { lock.withLock { current } }
@@ -18,7 +21,8 @@ struct PublishOnChangeTests {
         }
 
         func run(_ executable: String, _ arguments: [String]) async throws -> CommandResult {
-            CommandResult(exitCode: 0, stdout: arguments == ["devices", "-l"] ? devices : "")
+            if arguments.contains("inet") { lock.withLock { addressReads += 1 } }
+            return CommandResult(exitCode: 0, stdout: arguments == ["devices", "-l"] ? devices : "")
         }
     }
 
@@ -56,6 +60,21 @@ struct PublishOnChangeTests {
         await desk.refresh()
         #expect(desk.status.hasPrefix("No phone found"))
         #expect(await redraws(of: desk) { for _ in 0..<3 { await desk.refresh() } } == 0)
+    }
+
+    @Test("The phone's Wi-Fi address is read when the cable goes in, then once a minute")
+    func addressReads() async {
+        let runner = ChangingRunner(Self.cable)
+        let desk = controller(runner)
+        for _ in 0..<12 { await desk.refresh() } // one minute of checks
+        #expect(runner.addressCalls == 1)
+        await desk.refresh()
+        #expect(runner.addressCalls == 2)
+        runner.devices = "List of devices attached\n"
+        await desk.refresh()
+        runner.devices = Self.cable
+        await desk.refresh()
+        #expect(runner.addressCalls == 3)
     }
 
     @Test("Pulling the cable and plugging it in again still reaches the menu")

@@ -26,6 +26,8 @@ public final class DeskController: ObservableObject {
 
     /// Seconds between `adb devices` checks. Each check is one short adb process.
     static let refreshInterval: UInt64 = 5
+    /// Checks between reads of the Wi-Fi address while the cable stays in: once a minute.
+    static let checksPerAddressRead = 12
 
     private var adb: AdbClient?
     private var server: ScrcpyServer?
@@ -39,6 +41,8 @@ public final class DeskController: ObservableObject {
     private let files: FileDropQueue
     private var transferClear: Task<Void, Never>?
     private var quitWatcher: QuitWatcher?
+    /// Checks in a row that found the phone on the cable.
+    private var cableChecks = 0
     /// False until the first phone is found and old server files are deleted from it.
     private var clearedPhone = false
 
@@ -123,7 +127,8 @@ public final class DeskController: ObservableObject {
     public func refresh() async {
         guard let adb else { return }
         do {
-            let found = try await locator(adb).locate()
+            let found = try await locator(adb).locate(readAddress: cableChecks % Self.checksPerAddressRead == 0)
+            cableChecks = found.transport == .usb ? cableChecks + 1 : 0
             if !clearedPhone {
                 await adb.removeOwnServerFiles(serial: found.serial)
                 clearedPhone = true
@@ -142,6 +147,7 @@ public final class DeskController: ObservableObject {
             }
             startClipboardIfNeeded()
         } catch {
+            cableChecks = 0
             publish(\.phone, nil)
             publish(\.status, "\(error)")
             stopClipboard()
