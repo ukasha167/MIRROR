@@ -58,11 +58,12 @@ final class LinkSocket: Sendable {
         throw .cancelled
     }
 
-    /// Nil when the phone closed its side. Cancelling the task closes the connection.
-    func receive(atMost size: Int, waitingFor: String) async throws(LinkFailure) -> Data? {
+    /// Returns when `least` bytes are here, or fewer when the connection ends. Nil when the phone
+    /// closed its side. Cancelling the task closes the connection.
+    func receive(atLeast least: Int = 1, atMost size: Int, waitingFor: String) async throws(LinkFailure) -> Data? {
         let result: Result<Data?, LinkFailure> = await withTaskCancellationHandler {
             await withCheckedContinuation { done in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: size) { [connection] data, _, complete, error in
+                connection.receive(minimumIncompleteLength: least, maximumLength: size) { [connection] data, _, complete, error in
                     if let data, !data.isEmpty {
                         done.resume(returning: .success(data))
                     } else if let error {

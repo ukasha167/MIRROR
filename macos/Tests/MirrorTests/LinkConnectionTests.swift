@@ -122,6 +122,19 @@ struct LinkConnectionTests {
         await #expect(throws: LinkFailure.malformed(.closedInsideFrame(expected: 20, actual: 12))) { try await message.value }
     }
 
+    @Test("A small message, one larger than a read, and a small one again")
+    func sizes() async throws {
+        let path = try await phone.addPath()
+        let large = ScrcpyDevice(message: Data((0..<700_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
+        let frame = try large.frame()
+        await phone.change { $0.afterWelcome = Golden.frame(.pong) + frame + Golden.frame(.pong) }
+        let connection = try await open(path)
+        let pong = try readOne(.pong)
+        #expect(try await connection.next() == pong)
+        #expect(try await connection.next() == .scrcpyDevice(large))
+        #expect(try await connection.next() == pong)
+    }
+
     @Test("A connection that breaks off is closed, not a TLS error")
     func breaksOff() async throws {
         let connection = try await open(phone.addPath())

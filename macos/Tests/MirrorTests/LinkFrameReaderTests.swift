@@ -58,6 +58,21 @@ struct LinkFrameReaderTests {
         #expect(messages == [.videoFrame(VideoFrame(timeUs: 1, keyFrame: true, data: content))])
     }
 
+    @Test("The reader says how much is missing, and never more than a checked header allows")
+    func missing() throws {
+        var reader = FrameReader(for: .videoFrame)
+        #expect(reader.missing == 8)
+        let frame = Golden.padded(.videoFrame, to: 5000)
+        #expect(try reader.all(in: frame.prefix(3)).isEmpty && reader.missing == 5)
+        #expect(try reader.all(in: frame[3..<8]).isEmpty && reader.missing == 5000)
+        #expect(try reader.all(in: frame[8..<1008]).isEmpty && reader.missing == 4000)
+        #expect(try reader.all(in: frame[1008...]).count == 1 && reader.missing == 8)
+        #expect(try reader.all(in: rawFrame(Self.unknown, flags: 1, length: 70)).isEmpty && reader.missing == 70)
+        #expect(try reader.all(in: Data(count: 70)).isEmpty && reader.missing == 8)
+        #expect(throws: LinkError.self) { try reader.all(in: rawFrame(33, length: .max)) }
+        #expect(reader.missing == 8)
+    }
+
     @Test("An unknown type is skipped only with the optional flag")
     func unknownType() throws {
         let ping = try #require(try readOne(.ping))

@@ -76,7 +76,8 @@ public struct PayloadReader: Sendable {
     }
 
     private mutating func integer<Value: FixedWidthInteger>(_ field: String) throws(LinkError) -> Value {
-        try take(Value.bitWidth / 8, field).reduce(0) { $0 << 8 | Value($1) }
+        let bytes = try take(Value.bitWidth / 8, field)
+        return bytes.withUnsafeBytes { Value(bigEndian: $0.loadUnaligned(as: Value.self)) }
     }
 
     private mutating func take(_ count: Int, _ field: String) throws(LinkError) -> Data {

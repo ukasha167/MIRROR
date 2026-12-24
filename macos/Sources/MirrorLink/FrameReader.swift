@@ -56,6 +56,16 @@ public struct FrameReader: Sendable {
         }
     }
 
+    /// How many bytes the present header, payload or skipped payload still needs, at least 1. Nothing
+    /// can be read before they are here. Outside a header it is at most the limit of the channel.
+    public var missing: Int {
+        switch state {
+        case .header: Self.headerSize - buffer.count
+        case .payload(_, let length): length - buffer.count
+        case .skipping(let left): left
+        }
+    }
+
     /// Call this when the connection closes. Throws when it closed inside a frame.
     public func finish() throws(LinkError) {
         if let failure { throw failure }
@@ -71,14 +81,11 @@ public struct FrameReader: Sendable {
         while true {
             switch state {
             case .header:
-                guard fill(to: Self.headerSize, from: &chunk) else { return nil }
-                state = try parseHeader()
-                buffer = Data()
-                if case .payload(_, let length) = state { buffer.reserveCapacity(length) }
+                guard let header = take(Self.headerSize, from: &chunk) else { return nil }
+                state = try parse(header)
             case .payload(let type, let length):
-                guard fill(to: length, from: &chunk) else { return nil }
-                var reader = PayloadReader(buffer, type: type)
-                buffer = Data()
+                guard let payload = take(length, from: &chunk) else { return nil }
+                var reader = PayloadReader(payload, type: type)
                 state = .header
                 return try LinkMessage(type, from: &reader)
             case .skipping(let left):
@@ -90,17 +97,26 @@ public struct FrameReader: Sendable {
         }
     }
 
-    /// Moves bytes from the chunk to the buffer. True when the buffer holds `size` bytes.
-    private mutating func fill(to size: Int, from chunk: inout Data) -> Bool {
+    /// The next `size` bytes, or nil when they are not all here. Then it keeps what the chunk has.
+    /// The header check has to come first: this reserves `size` bytes.
+    private mutating func take(_ size: Int, from chunk: inout Data) -> Data? {
+        if buffer.isEmpty, chunk.count >= size {
+            // Slices share the chunk's memory, so nothing is copied.
+            defer { chunk = chunk.dropFirst(size) }
+            return chunk.prefix(size)
+        }
+        guard !chunk.isEmpty else { return nil }
+        if buffer.isEmpty { buffer.reserveCapacity(size) }
         let part = chunk.prefix(size - buffer.count)
         buffer.append(part)
-        // A slice, so the rest of the chunk is not copied for each message in it.
         chunk = chunk.dropFirst(part.count)
-        return buffer.count == size
+        guard buffer.count == size else { return nil }
+        defer { buffer = Data() }
+        return buffer
     }
 
-    private func parseHeader() throws(LinkError) -> State {
-        let header = buffer.reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+    private func parse(_ bytes: Data) throws(LinkError) -> State {
+        let header = bytes.withUnsafeBytes { UInt64(bigEndian: $0.loadUnaligned(as: UInt64.self)) }
         let rawType = UInt16(truncatingIfNeeded: header >> 48)
         let flags = UInt16(truncatingIfNeeded: header >> 32)
         let length = Int(UInt32(truncatingIfNeeded: header))

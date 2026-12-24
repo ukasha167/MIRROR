@@ -121,7 +121,9 @@ public actor LinkConnection {
     ) async throws -> LinkMessage? {
         while true {
             if let message = try reader.next(from: &chunk) { return message }
-            guard let more = try await socket.receive(atMost: chunkSize, waitingFor: waitingFor) else {
+            // One wake-up for the rest of a frame, however many packets it takes.
+            let least = min(reader.missing, chunkSize)
+            guard let more = try await socket.receive(atLeast: least, atMost: chunkSize, waitingFor: waitingFor) else {
                 try reader.finish()
                 return nil
             }
