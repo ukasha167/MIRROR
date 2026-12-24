@@ -77,4 +77,5 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 - After 10 s of silence picture and sound stop, until a video or sound connection is back.
 - While a session with sound is open, the phone's speaker plays nothing, also during a pause.
 - The helper closes TCP without a TLS `close_notify`.
+- At most 8 connections may be in their handshake, 6 from one address. All addresses of the phone itself, USB included, count as one. A new connection ends the oldest unfinished one. When the phone's own places are full, one more from an app is closed.
 - Connections over mobile data, over a VPN or at a public address, IPv6 included, are closed before TLS. The Mac has to use the phone's private or link-local address.

@@ -20,7 +20,7 @@ final class Helper {
     final ConnectionTable connections = new ConnectionTable();
     final String build;
     final String model;
-    private final HandshakeGate gate = new HandshakeGate();
+    final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
     Helper(Identity identity, Timers timers, Child.Starter starter, int port, String build, String model)
@@ -88,15 +88,25 @@ final class Helper {
     }
 
     private void admit(Socket raw) throws IOException {
-        InetAddress remote = raw.getInetAddress();
+        Connection connection = new Connection(raw, this);
         String refusal = LocalAddressRule.refusal(raw.getLocalAddress());
-        if (refusal == null && !gate.enter(remote)) refusal = "too many connections wait for their handshake";
+        if (refusal == null) refusal = enterGate(raw, connection);
         if (refusal != null) {
             Trace.log("Refused a connection: " + refusal);
             raw.close();
             return;
         }
-        Threads.start("link-read", new Connection(raw, this, () -> gate.leave(remote)));
+        Threads.start("link-read", connection);
+    }
+
+    /** Null when the connection has a place, otherwise the reason. */
+    private String enterGate(Socket raw, Connection connection) {
+        InetAddress remote = LocalAddressRule.origin(raw.getInetAddress());
+        // An app could open them faster than the Mac's handshake takes, and would end it each time.
+        if (remote.isLoopbackAddress() && gate.isFull(remote) && PeerProgram.isApp(raw)) {
+            return "an app on the phone holds too many";
+        }
+        return gate.enter(remote, connection) ? null : "too many connections end their handshake";
     }
 
     private void closeServer() {

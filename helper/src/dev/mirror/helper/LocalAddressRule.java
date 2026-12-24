@@ -34,6 +34,16 @@ final class LocalAddressRule {
         }
     }
 
+    /** The address whose handshakes count together. The phone's programs have many, and share one. */
+    static InetAddress origin(InetAddress remote) {
+        try {
+            boolean own = remote.isLoopbackAddress() || NetworkInterface.getByInetAddress(remote) != null;
+            return own ? InetAddress.getLoopbackAddress() : remote;
+        } catch (SocketException e) {
+            return remote;
+        }
+    }
+
     static String refusal(String name, boolean pointToPoint, InetAddress local) {
         if (local.isLoopbackAddress()) return null;
         if (MOBILE.matcher(name).matches()) return "it arrived over mobile data (" + name + ")";

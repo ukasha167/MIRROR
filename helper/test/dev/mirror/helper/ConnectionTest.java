@@ -222,18 +222,29 @@ public final class ConnectionTest {
         withHelper(test -> {
             long start = System.nanoTime();
             List<Socket> silent = new ArrayList<>();
-            for (int i = 0; i < HandshakeGate.LIMIT_PER_ADDRESS; i++) silent.add(test.mac.raw());
+            for (int i = 1; i < HandshakeGate.LIMIT_PER_ADDRESS; i++) silent.add(test.mac.raw());
             // After TLS, waiting with Hello counts as well.
-            silent.remove(0).close();
-            Thread.sleep(200);
             TestMac.Link noHello = test.mac.secure();
-            Thread.sleep(200);
-            Check.isTrue(refused(test.mac), "no place is left for this address");
             for (Socket socket : silent) Check.isTrue(closed(socket), "closed");
             Check.isTrue(noHello.ends(), "closed without Hello");
             long seconds = (System.nanoTime() - start) / 1_000_000_000;
             Check.isTrue(seconds >= 4 && seconds < 8, "after 5 s, not " + seconds);
             test.mac.control().close();
+        });
+    }
+
+    public static void silentStrangersMakeRoomForTheMac() throws Exception {
+        withHelper(test -> {
+            long start = System.nanoTime();
+            List<Socket> silent = new ArrayList<>();
+            for (int i = 0; i < 60; i++) silent.add(test.mac.raw());
+            test.mac.control().close();
+            for (int i = 0; i < 60 - HandshakeGate.LIMIT_PER_ADDRESS; i++) Check.isTrue(closed(silent.get(i)), "the oldest closed");
+            long threads = Thread.getAllStackTraces().keySet().stream().filter(each -> each.getName().equals("link-read")).count();
+            Check.isTrue(threads <= 2 * HandshakeGate.LIMIT, threads + " threads");
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            Check.isTrue(ms < 4_000, "before the 5 s are over, not after " + ms + " ms");
+            for (Socket socket : silent) socket.close();
         });
     }
 

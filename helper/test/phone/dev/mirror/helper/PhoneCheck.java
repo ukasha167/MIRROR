@@ -3,6 +3,7 @@ package dev.mirror.helper;
 import dev.mirror.link.LinkMessages.AudioCodec;
 import dev.mirror.link.LinkMessages.EndReason;
 import java.io.IOException;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -102,7 +103,24 @@ public final class PhoneCheck {
         return changed;
     }
 
+    /** Connections that say nothing for 5 s hold every place of their address. */
+    private void strangers() throws Exception {
+        List<Socket> silent = new ArrayList<>();
+        for (int i = 0; i < 40; i++) silent.add(mac.raw());
+        Thread.sleep(500);
+        // adbd opened them. It must not count as an app, or the Mac could not get in either.
+        String users = shell("cat /proc/net/tcp /proc/net/tcp6 | awk '$4 == \"01\" && $3 ~ /:B809$/ { print $8 }' | sort -u").trim();
+        Check.equal("2000", users);
+        long start = System.nanoTime();
+        mac.control().close();
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        Check.isTrue(ms < 2_000, "the Mac gets in after " + ms + " ms");
+        for (Socket socket : silent) socket.close();
+        ok("the Mac gets in after " + ms + " ms while 40 connections say nothing");
+    }
+
     private void sessions() throws Exception {
+        strangers();
         UUID id = UUID.randomUUID();
         PhoneSession first = new PhoneSession(mac, id, AudioCodec.PCM);
         ok(String.format("opened in %.0f ms, key frame of %d bytes after %.0f ms, %d x %d", first.openedMs,

@@ -49,17 +49,84 @@ public final class RuleTest {
         }
     }
 
-    public static void handshakePlaces() throws Exception {
-        HandshakeGate gate = new HandshakeGate();
-        InetAddress stranger = InetAddress.getByName("192.168.1.66");
-        InetAddress mac = InetAddress.getByName("192.168.1.2");
-        for (int i = 0; i < HandshakeGate.LIMIT_PER_ADDRESS; i++) Check.isTrue(gate.enter(stranger), "place " + i);
-        Check.isTrue(!gate.enter(stranger), "one address has a limit");
-        Check.isTrue(gate.enter(mac), "the Mac still gets in");
-        Check.isTrue(gate.enter(mac), "twice");
-        Check.isTrue(!gate.enter(InetAddress.getByName("192.168.1.3")), "8 in all");
-        gate.leave(stranger);
-        Check.isTrue(gate.enter(mac), "a place came free");
+    /** Enters the gate and remembers who was ended. */
+    private static final class Guests {
+        final HandshakeGate gate = new HandshakeGate();
+        final StringBuilder ended = new StringBuilder();
+
+        HandshakeGate.Guest enter(String name, String address) throws Exception {
+            HandshakeGate.Guest guest = () -> ended.append(name).append(' ');
+            Check.isTrue(gate.enter(InetAddress.getByName(address), guest), name + " gets in");
+            return guest;
+        }
+    }
+
+    public static void aStrangerCannotKeepTheMacOut() throws Exception {
+        Guests guests = new Guests();
+        for (int i = 0; i < 6; i++) guests.enter("s" + i, "192.168.1.66");
+        guests.enter("m1", "192.168.1.2");
+        guests.enter("m2", "192.168.1.2");
+        Check.equal("", guests.ended.toString());
+        guests.enter("s6", "192.168.1.66");
+        guests.enter("m3", "192.168.1.2");
+        guests.enter("m4", "192.168.1.2");
+        Check.equal("s0 s1 s2 ", guests.ended.toString());
+        // It holds 4 of 8 now, as many as the Mac, and began first.
+        guests.enter("s7", "192.168.1.66");
+        guests.enter("s8", "192.168.1.66");
+        Check.equal("s0 s1 s2 s3 s4 ", guests.ended.toString());
+    }
+
+    public static void aPlaceIsGivenBackOnce() throws Exception {
+        Guests guests = new Guests();
+        HandshakeGate.Guest first = guests.enter("a", "10.0.0.1");
+        for (int i = 0; i < 6; i++) guests.enter("b" + i, "10.0.0.1");
+        Check.equal("a ", guests.ended.toString());
+        guests.gate.leave(first);
+        Check.fails("without enter", () -> guests.gate.leave(first));
+        Check.isTrue(guests.gate.isFull(InetAddress.getByName("10.0.0.1")), "6 places for one address");
+        Check.isTrue(!guests.gate.isFull(InetAddress.getByName("10.0.0.2")), "room for another");
+    }
+
+    public static void endedHandshakesThatDoNotLeaveAreLimited() throws Exception {
+        Guests guests = new Guests();
+        HandshakeGate.Guest first = guests.enter("first", "10.0.0.1");
+        for (int i = 0; i < HandshakeGate.LIMIT_PER_ADDRESS + HandshakeGate.LIMIT - 1; i++) guests.enter("s", "10.0.0.1");
+        InetAddress mac = InetAddress.getByName("10.0.0.1");
+        Check.isTrue(!guests.gate.enter(mac, () -> {}), "8 have not left");
+        guests.gate.leave(first);
+        Check.isTrue(guests.gate.enter(mac, () -> {}), "one left");
+    }
+
+    public static void thePhonesOwnAddressesCountAsOne() throws Exception {
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        Check.equal(loopback, LocalAddressRule.origin(InetAddress.getByName("127.0.0.2")));
+        Check.equal(loopback, LocalAddressRule.origin(InetAddress.getByName("::1")));
+        for (java.net.InterfaceAddress own : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())
+                .stream().flatMap(each -> each.getInterfaceAddresses().stream()).toArray(java.net.InterfaceAddress[]::new)) {
+            Check.equal(loopback, LocalAddressRule.origin(own.getAddress()));
+        }
+        InetAddress other = InetAddress.getByName("192.0.2.1");
+        Check.equal(other, LocalAddressRule.origin(other));
+    }
+
+    public static void theUserOfAConnection() throws Exception {
+        java.util.List<String> table = java.util.Arrays.asList(
+            "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode",
+            "   0: 0100007F:B809 00000000:0000 0A 00000000:00000000 00:00000000 00000000  2000        0 1 1 0",
+            "   1: 0200007F:D431 0100007F:B809 01 00000000:00000000 00:00000000 00000000 10325        0 2 1 0",
+            "   2: 0100007F:D431 0100007F:B809 01 00000000:00000000 00:00000000 00000000  2000        0 3 1 0",
+            "   3: 0100007F:D432 0100007F:B809 05 00000000:00000000 00:00000000 00000000     0        0 0 1 0",
+            "   4: 0000000000000000FFFF00000100007F:D433 0000000000000000FFFF00000100007F:B809 01 0:0 0:0 0 1010325 0 4",
+            "   5: 000080FE000000000000000001000000:D434 000080FE000000000000000002000000:B809 01 0:0 0:0 0 10001 0 5");
+        InetAddress one = InetAddress.getByName("127.0.0.1");
+        Check.equal(2000, PeerProgram.user(table, one, 0xd431, one, 47113));
+        Check.equal(10325, PeerProgram.user(table, InetAddress.getByName("127.0.0.2"), 0xd431, one, 47113));
+        Check.equal(-1, PeerProgram.user(table, one, 0xd432, one, 47113));
+        Check.equal(1010325, PeerProgram.user(table, one, 0xd433, one, 47113));
+        Check.equal(10001, PeerProgram.user(table, InetAddress.getByName("fe80::1"), 0xd434, InetAddress.getByName("fe80::2"), 47113));
+        Check.isTrue(PeerProgram.isApp(10325) && PeerProgram.isApp(1010325), "apps");
+        Check.isTrue(!PeerProgram.isApp(2000) && !PeerProgram.isApp(0), "adbd");
     }
 
     public static void anErrorEndsOnlyItsThread() throws Exception {

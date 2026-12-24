@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket;
  *
  * run() reads on its own thread. After Welcome a second thread writes what the queue holds.
  */
-final class Connection implements Runnable {
+final class Connection implements Runnable, HandshakeGate.Guest {
     /** For the TLS handshake and Hello together. */
     static final long HELLO_MS = 5_000;
     /** For the last messages, once the connection has to close. */
@@ -32,7 +32,6 @@ final class Connection implements Runnable {
 
     private final Socket raw;
     private final Helper helper;
-    private final Runnable leaveGate;
     private SSLSocket socket;
     private InputStream in;
     private OutputStream out;
@@ -42,10 +41,9 @@ final class Connection implements Runnable {
     private volatile byte[] lastWords;
     private volatile Timers.Timer goodbye;
 
-    Connection(Socket raw, Helper helper, Runnable leaveGate) {
+    Connection(Socket raw, Helper helper) {
         this.raw = raw;
         this.helper = helper;
-        this.leaveGate = leaveGate;
     }
 
     @Override
@@ -63,7 +61,7 @@ final class Connection implements Runnable {
                 hello = readHello(reader);
             } finally {
                 deadline.cancel();
-                leaveGate.run();
+                helper.gate.leave(this);
             }
             if (hello != null && helper.connections.add(this)) serve(reader, hello);
         } catch (IOException e) {
@@ -86,7 +84,8 @@ final class Connection implements Runnable {
     }
 
     /** Ends the connection at once and wakes both threads. The reading thread then closes the socket. */
-    void abort() {
+    @Override
+    public void abort() {
         try {
             raw.shutdownInput();
         } catch (IOException e) {
