@@ -108,10 +108,25 @@ extension MirrorWindowController {
         return ChromeLayout.place(size, around: window.frame, on: newFrame)
     }
 
-    public func windowWillEnterFullScreen(_ notification: Notification) { setFullScreen(true) }
+    public func windowWillEnterFullScreen(_ notification: Notification) {
+        shapeBeforeFullScreen = shape
+        setFullScreen(true)
+    }
+
     public func windowWillExitFullScreen(_ notification: Notification) { setFullScreen(false) }
-    public func windowDidFailToEnterFullScreen(_ window: NSWindow) { setFullScreen(false) }
+    public func windowDidExitFullScreen(_ notification: Notification) { takeNewShape() }
+
+    public func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        setFullScreen(false)
+        takeNewShape()
+    }
+
     public func windowDidFailToExitFullScreen(_ window: NSWindow) { setFullScreen(true) }
+
+    /// macOS gives the window its old frame back. That is wrong for a phone that turned in full screen.
+    private func takeNewShape() {
+        if shape != shapeBeforeFullScreen { resize(to: defaultPictureSize) }
+    }
 
     private func setFullScreen(_ isFullScreen: Bool) {
         if chrome.toolbar.hasFocus { leaveToolbar() }

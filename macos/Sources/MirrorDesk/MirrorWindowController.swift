@@ -36,6 +36,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let buttons: [NavigationButtons.Button]
     /// The window's size when the user began to drag an edge.
     var dragStart: CGSize?
+    /// The picture's shape when full screen began. The phone may turn meanwhile.
+    var shapeBeforeFullScreen: CGSize?
 
     // Session state (see MirrorWindowController+Session.swift).
     var status: WindowStatus { didSet { showStatus() } }

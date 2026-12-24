@@ -191,6 +191,22 @@ struct ChromeViewTests {
         #expect(chrome.subviews.firstIndex(of: chrome.toolbar)! < chrome.subviews.firstIndex(of: chrome.picture)!)
     }
 
+    @Test("A phone that turned in full screen gives the window its new shape afterwards. Otherwise the size stays")
+    func turnedInFullScreen() {
+        let window = window()
+        window.perform(.smaller)
+        let small = window.window.frame
+        for (size, isSame) in [(CGSize(width: 886, height: 1920), true), (CGSize(width: 1920, height: 886), false)] {
+            window.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
+            window.received(.size(size))
+            window.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification))
+            (window as NSWindowDelegate).windowDidExitFullScreen?(Notification(name: NSWindow.didExitFullScreenNotification))
+            let picture = window.chrome.picture.frame
+            #expect(abs(picture.width / picture.height - size.width / size.height) < 0.02, "\(picture)")
+            #expect((window.window.frame == small) == isSame)
+        }
+    }
+
     @Test("A closed window lets go of its views")
     func memory() async {
         weak var chrome: ChromeView?
