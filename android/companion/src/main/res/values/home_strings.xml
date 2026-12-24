@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Mirror Home</string>
+    <string name="home_search">Search apps</string>
+    <string name="home_no_results">No app with this name</string>
+    <string name="home_page">Page %1$d of %2$d</string>
+    <string name="home_dock">Dock</string>
+    <string name="home_paused">Paused</string>
+    <string name="home_folder">Folder</string>
+    <string name="home_folder_name">Folder name</string>
+    <plurals name="home_folder_apps">
+        <item quantity="one">%1$s, folder, %2$d app</item>
+        <item quantity="other">%1$s, folder, %2$d apps</item>
+    </plurals>
+    <string name="home_open">Open</string>
+    <string name="home_options">Show options</string>
+    <string name="home_close">Close</string>
+    <string name="home_new_window">Open in New Window</string>
+    <string name="home_add_to_dock">Add to Dock</string>
+    <string name="home_remove_from_dock">Remove from Dock</string>
+    <string name="home_take_out">Take out of folder</string>
+    <string name="home_remove_folder">Remove folder, keep apps</string>
+    <string name="home_move_back">Move back</string>
+    <string name="home_move_forward">Move forward</string>
+    <string name="home_join_next">Make a folder with the next app</string>
+    <string name="home_cannot_open">Android could not open this app. Check on the phone that it is still installed and not paused.</string>
+    <string name="home_no_new_window">The Mac cannot open this app in its own window yet. Click the app to open it here.</string>
+</resources>
