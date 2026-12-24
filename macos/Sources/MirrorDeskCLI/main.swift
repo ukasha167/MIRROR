@@ -16,11 +16,12 @@ import CoreVideo
 //   swift run mirror-desk link-check          the new link: pair, touch, lose and resume, move
 //                                             between USB and Wi-Fi, leave nothing behind
 //                                             (both link checks replace the phone's pairing)
+//   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -176,6 +177,17 @@ case "latency-check":
         }
         try await LatencyCheck(session: ScrcpyWindowSession(adbPath: adb.adbPath), serverPath: server.path,
                                phone: phone, route: "\(phone.transport)")()
+    } catch { fail("\(error)") }
+
+case "snapshot":
+    let given = Array(args.dropFirst())
+    guard given.count >= 2 else { fail(usage) }
+    let size = given.count > 2 ? given[2].split(whereSeparator: { "x/".contains($0) }).compactMap { Int($0) } : [1080, 2340, 420]
+    guard size.count == 3, size.allSatisfy({ (100...4096).contains($0) }) else { fail("size is \(given[2]), expected WIDTHxHEIGHT/DPI") }
+    let adb = makeAdb()
+    do {
+        try await Snapshot(adb: adb, server: makeServer(), phone: PhoneLocator(adb: adb).locate(), component: given[0],
+                           file: URL(fileURLWithPath: given[1]), size: (size[0], size[1], size[2]), systemBars: given.count > 3 && given[3] == "bars")()
     } catch { fail("\(error)") }
 
 case "locate":
