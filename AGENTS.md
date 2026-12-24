@@ -1,54 +1,99 @@
-# Agent workflow and engineering guide
+# Working on Mirror
 
-This repository builds the Android and macOS continuity suite described in `PLAN.md`. Every coordinator and subagent working in this repository must follow the model routing rules, file ownership rules, and engineering standards below.
+Mirror shows and controls an Android phone from a Mac. This guide holds the rules for anyone who changes the code, person or agent. `PLAN.md` holds the design, the milestones and the reasons. If the two disagree, `PLAN.md` wins: correct this guide in the same change.
 
-## Handoff rule
+## Start and end of a session
 
 `PLAN.md`, `HANDOFF.md` and `.handoffs/` are local files that git ignores. Never commit them. If they are missing, ask the owner.
 
-Read `HANDOFF.md` first, then the milestone it names in `PLAN.md`. Every session keeps `HANDOFF.md` updated: after each finished task, commit or spike answer, before any command over 2 minutes, and at the end. The full rule is at the top of that file. Where this guide and `PLAN.md` disagree, `PLAN.md` wins until M0 rewrites this guide.
+1. Read `HANDOFF.md`, then the milestone it names in `PLAN.md`.
+2. Follow the rule at the top of `HANDOFF.md`: claim it, re-check each State line, and update it after each finished task, commit or spike answer.
+3. Finish with one next step.
 
-## Model routing and quota management
+Ask the owner before you push, change trust or security settings on the phone, uninstall an app from it, or decide anything in `PLAN.md` section 11.
 
-Always pick the lowest-cost model tier that fits the task without sacrificing quality, so rate limits stay low. Split work across non-overlapping directories and run independent tasks in parallel.
+This repository is public. Keep serial numbers, Wi-Fi names, IP addresses and unfixed security problems out of tracked files and commit messages. In examples, write `SER1` for a serial.
 
-## Swarm and subagent rules
+## Folders
 
-1. **One owner per directory.** Never assign two active workers to edit the same file at the same time. Each worker brief must list the exact paths it may write and the paths it must not touch.
-2. **Author and verifier separation.** Authors write code and tests within their assigned directory. Verifiers (Tier 3) inspect diffs, run test suites, and report defects back to the author by name on the board without editing the author's files.
-3. **Reference board history by sequence number.** On the swarm board, refer to earlier posts as `#4` or `#7` instead of copying reports between messages.
-4. **Quota fallback.** If a model runs out of quota mid-task, switch the waiting worker to the active fallback tier with `swarm{action:"model"}` instead of killing and recreating the worker.
+One worker at a time per row. A brief for a worker lists the paths it may write and the paths it must not touch.
 
-## Monorepo directory ownership map
+| Path | What it holds | What happens to it |
+| --- | --- | --- |
+| `macos/Sources/MirrorDesk` | Phone finder, windows, clipboard, file push, Quick Share glue | Rewritten in pieces from M1. Keep the wire formats, the resumable push and the tests. |
+| `macos/Sources/MirrorRenderer` | Stream reader, decoder, Metal drawing, input encoding | Keep the stream reader. M1 replaces decoding and drawing, M3 replaces input. |
+| `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | Replaced in M5 |
+| `macos/Sources/MirrorDeskCLI`, `MirrorWindowCLI` | `mirror-desk` (phone checks) and `mirror-window` (one window) | Keep |
+| `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |
+| `macos/Vendor/NearbyShare` | NearDrop's Quick Share receiver with our fixes | Read its `README.md` before you update it |
+| `android/companion` | Phone app that turns Wireless debugging on after a restart | Becomes the full Android app in M6 |
+| `patches/scrcpy-v4.1`, `scripts/build-scrcpy-server.sh` | Our changes to scrcpy-server | Become commits on a scrcpy 5.2 fork in M0 |
+| `third_party` | Checkouts for reading, listed in `MANIFEST.md` | Never edit |
 
-```text
-mirror/
-├── AGENTS.md                       # Coordinator governance and routing rules
-├── CLAUDE.md                       # Pointer to AGENTS.md for Claude harnesses
-├── PLAN.md                         # Audit, architecture, milestones and quality gates (local, not in git)
-├── HANDOFF.md                      # Current state; every session keeps it updated (local, not in git)
-├── Makefile                        # Unified build and check entrypoints
-├── scripts/                        # Developer and agent check scripts
-├── third_party/                    # Shallow clones and license manifest of upstream reference repos (owned by vendor)
-├── macos/                          # Swift 6 package and Xcode targets for macOS 15-26 arm64 (owned by scaffold-macos)
-└── android/                        # Gradle Kotlin 2.x and Jetpack Compose modules for Android 12-17 (owned by scaffold-android)
-```
+After M2, milestones M3 to M6 touch separate folders and can run at the same time.
 
-## User experience (UX) requirements
+## Checks
 
-* **Native OS integration.** Use AppKit (`NSPanel`, `NSVisualEffectView`, `MenuBarExtra`) and SwiftUI on macOS, and Material 3 Jetpack Compose on Android. Expose the Mac directly in Android's native Quick Share sheet (via the embedded NearDrop receiver) and mount phone storage in the macOS Finder sidebar (via `FSKit`).
-* **Zero-prompt continuity for paired devices.** Once two devices complete QR or PIN pairing and pin each other's TLS certificates in Keychain and Android Keystore, file drops, clipboard sync, and 2FA OTP notifications run without confirmation dialogs.
-* **Hardware resource limits.** Keep macOS idle RAM below 28 MB and idle CPU/GPU at 0.0%. Decode mirroring and camera streams with hardware H.265 (`VTDecompressionSession` into `IOSurface` and `CAMetalLayer`) to stay below 2.5% CPU at 1080p60 on Apple M1. Never default to AV1 on M1 or M2 Macs because those chips lack hardware AV1 decoders.
-* **Android battery protection.** Hold zero wakelocks and zero persistent TCP loops when away from the Mac. Wake the app through `CompanionDeviceService` presence callbacks and Android 14+ hardware-offloaded `NsdManager.registerServiceInfoCallback`. Turn off the physical OLED panel (`SurfaceControl.setDisplayPowerMode`) during screen mirroring when requested.
+| Command | What it proves | Phone |
+| --- | --- | --- |
+| `cd macos && swift test` | Mac code | No |
+| `cd android && ./gradlew --offline :companion:assembleDebug :companion:testDebugUnitTest` | Android app | No |
+| `make check` | Scripts parse, the Mac package builds | No |
+| `make phone-check` | Clipboard, video and parallel sessions on a real phone | Yes. It replaces the phone's clipboard. |
 
-## Developer experience (DX) requirements
+- Use `./gradlew`, never a system `gradle`.
+- A bug fix comes with an automated test that failed before the fix. If only a phone can show the bug, add the check to `mirror-desk`.
+- Every unit test runs without a phone. Put adb, sockets and USB behind a protocol or interface with an in-memory fake.
+- Say what you ran and what you did not. "Builds" is not "works on the phone".
 
-* **Hardware-free testability.** Every Swift target and Kotlin module must compile and pass unit tests without an Android phone connected over USB or Wi-Fi. Abstract USB bulk endpoints, ADB sockets, and LAN streams behind traits with deterministic in-memory loopback implementations.
-* **One-command verification.** `swift test` in `macos/` runs the Mac tests. `./gradlew --offline :companion:testDebugUnitTest` in `android/` runs the Android tests.
-* **License hygiene.** Keep all code inside `macos/` and `android/` compatible with MIT and Apache-2.0 licensing. Use `localsend` (Apache-2.0), `NearDrop` (Unlicense), `adb_client` (MIT), `mtp-rs` (MIT/Apache-2.0), `scrcpy` (Apache-2.0), `cameraextension` (MIT), and `libASPL` (MIT). Never copy code from AGPL (`EffortlessMetrics/SwiftMTP-dev`) or GPL (`rquickshare`, `KDE Connect`, `BlackHole`, `LSPosed/DisableFlagSecure`) repositories into our source tree.
+## Rules for the product
 
-## Agent experience (AX) requirements
+**Connection**
 
-* **Small, modular files.** Keep individual source files under 350 lines. Keep wire formats, state machines, transports and error types in separate files.
-* **Typed errors with context.** Never force-unwrap (`!`, `try!`, `!!`) a value that came from the network, USB or a socket. Include packet type, expected length, and actual length in error variants so agents can diagnose protocol bugs from test output alone.
-* **Explicit byte-layout docstrings.** Document every binary header (such as the 12-byte `scrcpy` frame header, 24-byte ADB message header, and 12-byte MTP container header) with exact byte offsets and endianness directly above the parser function.
+- Never run `adb tcpip`. It restarts adb on the phone and cuts every other connection.
+- Remove only what Mirror made. Its session ids start with `4d52`, so another program's forwards and scrcpy windows stay.
+- Approve a Wi-Fi network only when the user asks for it, on the Mac or on the phone.
+- A session on the phone ends by itself when the Mac goes silent. Leave no forward, server file or display behind.
+
+**Data from outside**
+
+- Treat every byte from the network, USB or a socket as hostile. Check lengths before reading. Never force-unwrap it (`!`, `try!`, `!!`).
+- Clean each received file name and use only its last part. Never overwrite a file: add " (1)".
+- Open only `http` and `https` links, after the user has seen the address.
+- No accounts, no server, no analytics.
+
+**Performance**
+
+- Publish state only when it changes. Do not add a polling loop.
+- Decode video in hardware, H.265 by default. M1 and M2 cannot decode AV1 in hardware.
+- On the phone, hold no wakelock and no open connection while the Mac is away.
+
+The main gates, for the Mirror process on an M1 MacBook Air, in percent of one core. The full table is in `PLAN.md` section 10.
+
+| Measure | Gate |
+| --- | --- |
+| CPU, menu bar only, phone connected | 0.1% |
+| CPU, window open, still picture | 0.5% |
+| CPU, 60 fps scrolling, phone-size window | 6% |
+| Memory, menu bar only | 25 MB |
+| Memory, phone window open | 50 MB |
+| Window open to first live frame | 700 ms on USB, 1 s on Wi-Fi |
+| File speed against plain `adb push` | 95% |
+
+## Rules for the code
+
+- Swift 6 on the Mac: AppKit for the phone window, drag and drop and input, SwiftUI for the rest. Kotlin and Compose on Android. Java in scrcpy-server.
+- Files stay under 350 lines. Generated and vendored files are exempt.
+- Wire formats, state machines, transports and errors live in separate files.
+- Above each binary parser, write the layout: byte offsets, sizes and byte order.
+- An error says what arrived and what was expected: packet type, expected length, actual length.
+- An error the user sees says what happened and what to do.
+
+**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
+
+## Working with several agents
+
+- Give each task the cheapest model that can do it well.
+- The agent that checks a change is not the one that wrote it. It reports defects and does not edit the author's files.
+- On a shared board, point to earlier posts by number (`#4`) instead of copying them.
+- If a model runs out of quota, switch the waiting worker to another model instead of starting it again.
