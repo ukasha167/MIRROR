@@ -36,6 +36,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let buttons: [NavigationButtons.Button]
     /// The window's size when the user began to drag an edge.
     var dragStart: CGSize?
+    /// The part of the screen that a window may use. Tests replace it: sizes depend on it.
+    var findScreen: (NSWindow) -> CGRect = {
+        ($0.screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    }
     /// The picture's shape when full screen began. The phone may turn meanwhile.
     var shapeBeforeFullScreen: CGSize?
 

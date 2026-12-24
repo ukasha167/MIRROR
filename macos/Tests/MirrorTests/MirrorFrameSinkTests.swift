@@ -82,8 +82,14 @@ struct MirrorFrameSinkTests {
         #expect(view.layer?.contentsGravity == .resizeAspect)
     }
 
-    @Test("Pictures are upright, centred with black bars, and in the colours they name",
-          .enabled(if: MTLCreateSystemDefaultDevice() != nil))
+    /// GitHub's virtual Mac (macOS 27.0.1) draws a BT.709 picture as BT.601. No real Mac has done that yet.
+    private nonisolated static let hasRealGraphics: Bool = {
+        var isVirtual: Int32 = 0, size = MemoryLayout<Int32>.size
+        sysctlbyname("kern.hv_vmm_present", &isVirtual, &size, nil, 0)
+        return isVirtual == 0 && MTLCreateSystemDefaultDevice() != nil
+    }()
+
+    @Test("Pictures are upright, centred with black bars, and in the colours they name", .enabled(if: hasRealGraphics))
     func rendering() throws {
         let view = MirrorSurfaceView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         view.frames.submit(pixelBuffer: try picture())

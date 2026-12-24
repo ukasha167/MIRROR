@@ -15,6 +15,7 @@ struct ChromeViewTests {
         let window = MirrorWindowController(
             phone: PhoneEndpoint(serial: "SER1", transport: .wifi, model: "Pixel 7 Pro"), adbPath: "/usr/bin/false",
             serverPath: "", mode: mode, app: app, session: session)
+        window.findScreen = { _ in CGRect(x: 0, y: 0, width: 1440, height: 860) }
         if window.isDesk { window.sizeDeskWindow() }
         window.received(.live)
         if mode == .panelOff { window.received(.size(CGSize(width: 886, height: 1920))) }

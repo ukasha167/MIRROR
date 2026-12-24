@@ -100,10 +100,14 @@ test_macos() {
         return 1
     fi
 
+    # GitHub's Mac has three cores. All tests at once keep each other waiting there until some give up.
+    local pace=--parallel
+    if [[ -n "${CI:-}" ]]; then pace=--no-parallel; fi
+
     mkdir -p /tmp/clang-module-cache /tmp/swiftpm-module-cache /tmp/swift-module-cache
     if CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache \
        SWIFTPM_MODULECACHE_OVERRIDE=/tmp/swiftpm-module-cache \
-       swift test \
+       swift test $pace \
          --disable-sandbox \
          --package-path "$REPO_ROOT/macos" \
          -Xswiftc -module-cache-path -Xswiftc /tmp/swift-module-cache \

@@ -60,9 +60,7 @@ extension MirrorWindowController {
     /// One step of Cmd-plus.
     private static let sizeStep: CGFloat = 1.15
 
-    var screenFrame: CGRect {
-        (window.screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-    }
+    var screenFrame: CGRect { findScreen(window) }
 
     /// The shape that the picture has to keep. Nil in desk mode: there the window sets the display's
     /// size, not the other way round.
