@@ -73,7 +73,17 @@ final class LinkFakeListener: Sendable {
         }
     }
 
-    func stop() { listener.cancel() }
+    /// Returns when the port refuses connections.
+    func stop() async {
+        await withCheckedContinuation { done in
+            listener.stateUpdateHandler = { [listener] state in
+                guard state == .cancelled else { return }
+                listener.stateUpdateHandler = nil
+                done.resume()
+            }
+            listener.cancel()
+        }
+    }
 }
 
 /// Connects with TLS and no certificate, sends Hello, and returns what the phone answers.

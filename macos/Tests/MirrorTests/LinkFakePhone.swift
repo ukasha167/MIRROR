@@ -75,8 +75,8 @@ actor LinkFakePhone {
     }
 
     /// Nothing listens any more, and every connection is gone.
-    func stop() {
-        listeners.forEach { $0.stop() }
+    func stop() async {
+        for listener in listeners { await listener.stop() }
         listeners = []
         cut()
     }

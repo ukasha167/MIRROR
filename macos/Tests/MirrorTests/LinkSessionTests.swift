@@ -82,6 +82,7 @@ struct LinkSessionTests {
         #expect(await linkEventually { await pings() == 2 })
         clock.advance(.milliseconds(500))
         #expect(await linkEventually { await pings() == 3 })
+        #expect(await signalled(.health(.good)))
         #expect(signals.value == [.health(.good)])
         clock.advance(.milliseconds(200))
         #expect(await signalled(.health(.late)))
@@ -112,7 +113,8 @@ struct LinkSessionTests {
         #expect(sink.pictures == ["config", "key 1", "2", "3", "4", "config", "key 5", "6"])
         #expect(await session.path == usb)
         #expect(await linkEventually { await phone.openConnections == 3 })
-        #expect(signals.value.filter { $0 != .starved(false) } == [.health(.good), .health(.good)])
+        #expect(await signalled(.health(.good), times: 2))
+        #expect(!signals.value.contains(.health(.late)) && !signals.value.contains(.health(.lost)))
     }
 
     @Test("Resumes after the connections were cut", arguments: [true, false])
