@@ -106,8 +106,8 @@ extension MirrorWindowController {
 
     /// Returns true when desk mode handled the button itself.
     func deskHandles(_ button: NavigationButtons.Button) -> Bool {
-        switch button {
-        case .home, .apps where soloApp != nil:
+        switch NavigationButtons.deskAction(button, soloApp: soloApp != nil) {
+        case .ignore:
             return true
         case .home:
             // The Home key is dropped while the phone is locked: start the desktop home (which
@@ -116,13 +116,13 @@ extension MirrorWindowController {
             apps.launcherShown = true
             if let displayID { runAdb(PhoneApps.homeArguments(serial: phone.serial, displayId: displayID)) }
             return true
-        case .apps:
+        case .launcher:
             apps.launcherShown.toggle()
             return true
-        case .recents where soloApp == nil:
+        case .overview:
             if apps.overview != nil { apps.overview = nil } else { showOverview() }
             return true
-        default:
+        case .sendKey:
             return false
         }
     }

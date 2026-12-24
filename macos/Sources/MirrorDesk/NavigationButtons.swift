@@ -47,6 +47,19 @@ enum NavigationButtons {
         }
     }
 
+    /// What a button does in desk mode, where the phone's own Home and Recents do not work.
+    enum DeskAction { case ignore, home, launcher, overview, sendKey }
+
+    static func deskAction(_ button: Button, soloApp: Bool) -> DeskAction {
+        switch button {
+        case .home where soloApp, .apps where soloApp: .ignore
+        case .home: .home
+        case .apps: .launcher
+        case .recents where !soloApp: .overview
+        default: .sendKey
+        }
+    }
+
     @MainActor
     static func controller(buttons: [Button], action: @escaping (Button) -> Void) -> NSTitlebarAccessoryViewController {
         let views = buttons.map { button -> NSButton in
