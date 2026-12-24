@@ -21,6 +21,8 @@ struct MirrorWindowStatusTests {
         let hasHome: Bool
         let hasTasks: Bool
         private(set) var asked: [TaskRequest] = []
+        private(set) var resizes: [ResizeDisplay] = []
+        func resize(_ size: ResizeDisplay) { resizes.append(size) }
         func ask(_ request: TaskRequest) { asked.append(request) }
         /// The number of messages sent before each `openHome`.
         private(set) var homes: [Int] = []
@@ -153,14 +155,23 @@ struct MirrorWindowStatusTests {
         #expect(await linkEventually { await session.starts.count == 2 })
     }
 
-    @Test("A resize sends scrcpy's resize message on either path", arguments: [true, false])
-    func resize(followsPhone: Bool) async {
-        let session = FakeSession(followsPhone: followsPhone)
+    @Test("Sizes that follow each other fast reach the phone as one, and a break repeats the last")
+    func resize() async throws {
+        let session = FakeSession(followsPhone: true)
         let window = window(session)
+        window.received(.display(7))
         window.received(.live)
-        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: 500, height: 700)))
-        window.deskWindowResized()
-        #expect(await linkEventually { await session.sent.contains(ScrcpyControlEncoder.resizeDisplay(width: 750, height: 1050)) })
+        for width in [450, 480, 500] {
+            window.window.setContentSize(ChromeLayout.window(for: CGSize(width: width, height: 700)))
+            window.deskWindowResized()
+        }
+        let last = ResizeDisplay(width: 750, height: 1050, dpi: 240)
+        #expect(await linkEventually { session.resizes == [last] })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(session.resizes == [last])
+        window.received(.reconnecting)
+        window.received(.live)
+        #expect(session.resizes == [last, last])
     }
 
     @Test("A window uses adb unless it is given another session")

@@ -27,6 +27,8 @@ public protocol WindowSession: AnyObject, Sendable {
     /// Sends one scrcpy control message (see `ScrcpyControlEncoder`), in the order of the calls.
     /// Drops it while no connection is up.
     func sendControl(_ message: Data)
+    /// Gives the virtual display another size and density, in order with `sendControl`.
+    func resize(_ size: ResizeDisplay)
     /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
     /// `noHome` follows when the phone cannot.
     func openHome()

@@ -34,14 +34,7 @@ struct DeskSizingTests {
     @Test("Resize message is type 21 then width and height as big-endian u16")
     func resizeWire() {
         #expect(ScrcpyControlEncoder.resizeDisplay(width: 1650, height: 1032) == Data([21, 0x06, 0x72, 0x04, 0x08]))
-    }
-
-    @Test("Window points become even display pixels, capped at 2560 on the long side")
-    func pixels() {
-        #expect(MirrorMode.deskPixels(forPoints: CGSize(width: 1100, height: 688)) == (1650, 1032))
-        #expect(MirrorMode.deskPixels(forPoints: CGSize(width: 801, height: 501)) == (1200, 750))
-        let big = MirrorMode.deskPixels(forPoints: CGSize(width: 3000, height: 1500))
-        #expect(big.width == 2560 && big.height == 1280)
+        #expect(ScrcpyControlEncoder.resizeDisplay(width: 674, height: 1462, dpi: 262) == Data([123, 0x02, 0xA2, 0x05, 0xB6, 0x01, 0x06]))
     }
 
     @Test("Desk mode asks for a resizable display; Wi-Fi halves the video bit rate")

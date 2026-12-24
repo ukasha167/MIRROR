@@ -9,6 +9,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case control(Data)
         case home
         case tasks(TaskRequest)
+        case resize(ResizeDisplay)
     }
 
     /// One start, from its request to its end.
@@ -97,6 +98,9 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 case .control(let message): try? await session.sendControl(message)
                 case .home: await self?.openHome(session, in: number)
                 case .tasks(let request): await self?.ask(request, session, in: number)
+                case .resize(let size):
+                    let old = ScrcpyControlEncoder.resizeDisplay(width: Int(size.width), height: Int(size.height))
+                    try? await session.resize(size, old: old)
                 }
             }
         }
@@ -126,6 +130,10 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func sendControl(_ message: Data) {
         _ = lock.withLock { run?.input }?.yield(.control(message))
+    }
+
+    public func resize(_ size: ResizeDisplay) {
+        _ = lock.withLock { run?.input }?.yield(.resize(size))
     }
 
     public func openHome() {

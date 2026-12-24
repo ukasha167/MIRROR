@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import MirrorLink
 import MirrorRenderer
 import SwiftUI
 
@@ -12,6 +13,7 @@ extension MirrorWindowController {
         let launcher = NSHostingView(rootView: DeskLauncherView(model: apps))
         let overview = NSHostingView(rootView: DeskOverviewView(model: apps))
         overview.isHidden = true
+        dock.isHidden = isPhone
         for view in [surface, dock, launcher, overview] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
@@ -24,7 +26,7 @@ extension MirrorWindowController {
             dock.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             dock.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             dock.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            dock.heightAnchor.constraint(equalToConstant: DeskDockView.height),
+            dock.heightAnchor.constraint(equalToConstant: dockHeight),
             launcher.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
             launcher.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
             launcher.topAnchor.constraint(equalTo: surface.topAnchor),
@@ -35,7 +37,7 @@ extension MirrorWindowController {
             overview.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
         ])
         addSwitcher(to: content)
-        window.contentMinSize = ChromeLayout.window(for: CGSize(width: 480, height: 360))
+        window.contentMinSize = ChromeLayout.window(for: CGSize(width: ChromeLayout.minWidth, height: 360))
         addStatusLabel(over: content)
         apps.open = { [weak self] in self?.open($0) }
         apps.openWindow = { [weak self] in self?.onOpenAppWindow?($0) }
@@ -63,13 +65,19 @@ extension MirrorWindowController {
 
     /// 1100 x 688 points of video (16:10) or 70% of the screen, whichever is smaller.
     var deskPictureSize: CGSize {
+        if isPhone { return DisplayScale.phonePicture(phoneSize, on: screenFrame.size) }
         // Phone-shaped, so the app picks its phone layout (420 dp wide).
         if soloApp != nil { return CGSize(width: 420, height: 760) }
         let width = min(1100, screenFrame.width * 0.7)
-        return CGSize(width: width.rounded(), height: (width * 10 / 16).rounded() + DeskDockView.height)
+        return CGSize(width: width.rounded(), height: (width * 10 / 16).rounded() + dockHeight)
     }
 
-    func sizeDeskWindow() { window.setContentSize(ChromeLayout.window(for: deskPictureSize)) }
+    var dockHeight: CGFloat { isPhone || soloApp != nil ? 0 : DeskDockView.height }
+
+    func sizeDeskWindow() {
+        scale.zoom = isPhone ? deskPictureSize.width / phoneSize.width : 1
+        window.setContentSize(ChromeLayout.window(for: deskPictureSize))
+    }
 
     /// Desk mode sized to the video area as it is now, so a reconnect keeps the window's shape.
     var currentMode: MirrorMode {
@@ -77,8 +85,8 @@ extension MirrorWindowController {
         window.contentView?.layoutSubtreeIfNeeded()
         let points = surface.bounds.size
         guard points.width > 0, points.height > 0 else { return mode }
-        let px = MirrorMode.deskPixels(forPoints: points)
-        return .desk(width: px.width, height: px.height, dpi: MirrorMode.deskDpi)
+        let display = scale.display(for: points)
+        return .desk(width: Int(display.width), height: Int(display.height), dpi: Int(display.dpi))
     }
 
     func deskSessionStarted() {
@@ -176,15 +184,17 @@ extension MirrorWindowController {
         }
     }
 
-    /// Resizes the virtual display to the new video area once the user stops dragging for
-    /// 150 ms. The server debounces too, but each resize restarts the encoder.
+    /// Gives the virtual display the new size once the user has not dragged for 120 ms: each size
+    /// starts the phone's encoder again. Until its picture comes, the last one is scaled.
     func deskWindowResized() {
         resizeWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, case .desk(let w, let h, _) = self.currentMode else { return }
-            self.session.sendControl(ScrcpyControlEncoder.resizeDisplay(width: w, height: h))
-        }
+        let work = DispatchWorkItem { [weak self] in self?.sendDisplaySize() }
         resizeWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    func sendDisplaySize() {
+        guard case .desk(let width, let height, let dpi) = currentMode else { return }
+        session.resize(ResizeDisplay(width: UInt16(width), height: UInt16(height), dpi: UInt16(dpi)))
     }
 }

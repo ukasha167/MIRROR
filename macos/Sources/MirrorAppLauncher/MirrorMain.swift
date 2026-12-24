@@ -40,6 +40,10 @@ struct DeskMenu: View {
 
         Divider()
 
+        if desk.showsLink {
+            Button(desk.openWindows.contains(.phone) ? "Close Phone" : "Open Phone") { desk.toggle(.phone) }
+                .disabled(!desk.canOpen(.phone))
+        }
         Button(desk.openWindows.contains(.desk) ? "Close Desk Mode" : "Open Desk Mode") {
             desk.toggle(.desk)
         }

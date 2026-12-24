@@ -1,5 +1,6 @@
 import CoreVideo
 import Foundation
+import MirrorLink
 import MirrorRenderer
 
 /// A window's session over adb: one scrcpy-server for each start.
@@ -44,6 +45,10 @@ public final class ScrcpyWindowSession: WindowSession, @unchecked Sendable {
     public func stop() { client.stop() }
 
     public func sendControl(_ message: Data) { client.sendControl(message) }
+
+    public func resize(_ size: ResizeDisplay) {
+        client.sendControl(ScrcpyControlEncoder.resizeDisplay(width: Int(size.width), height: Int(size.height), dpi: Int(size.dpi)))
+    }
 }
 
 /// Collects server output until the virtual display id shows up.

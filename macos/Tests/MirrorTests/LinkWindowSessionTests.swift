@@ -150,6 +150,21 @@ struct LinkWindowSessionTests {
         #expect(order == (minor == 0 ? [.scrcpyControl, .scrcpyControl] : [.scrcpyControl, .openHome, .scrcpyControl]))
     }
 
+    @Test("A new size goes out in order with the input. An older helper gets scrcpy's message", arguments: [2, 3])
+    func resize(minor: UInt8) async throws {
+        await phone.change { $0.minor = minor }
+        try await start()
+        let size = ResizeDisplay(width: 674, height: 1462, dpi: 262)
+        session.sendControl(Data([1]))
+        session.resize(size)
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { await phone.input.last == Data([2]) })
+        let old = ScrcpyControlEncoder.resizeDisplay(width: 674, height: 1462)
+        #expect(await phone.input == (minor == 2 ? [Data([1]), old, Data([2])] : [Data([1]), Data([2])]))
+        let sent = await phone.received.filter { [.scrcpyControl, .resizeDisplay].contains($0.payload.messageType) }
+        #expect(sent.count == 3 && (minor == 2 || sent[1] == .resizeDisplay(size)))
+    }
+
     @Test("Questions about the apps go out in order with the input, and the answers come back")
     func tasks() async throws {
         let app = TaskInfo(request: 1, task: 11, app: "com.example.app", label: "App", visible: true, hasPicture: true)

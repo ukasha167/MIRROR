@@ -25,15 +25,16 @@ extension DeskController {
         linkState = .notSetUp
         linkWatcher = Task { [weak self] in
             for await state in service.link.states {
-                let model = await service.link.phone?.model
-                self?.linkChanged(to: state, model: model)
+                let phone = await service.link.phone
+                self?.linkChanged(to: state, phone: phone)
             }
         }
         do { try await service.link.start() } catch { linkNote = "New link: \(error.localizedDescription)" }
     }
 
-    private func linkChanged(to state: LinkState, model: String?) {
-        linkModel = model
+    private func linkChanged(to state: LinkState, phone: PairedPhone?) {
+        linkModel = phone?.model
+        linkScreen = phone?.screen.map { CGSize(width: $0.width, height: $0.height) }
         if linkState != state { linkState = state }
         if state == .ready { restartLostWindows() }
     }

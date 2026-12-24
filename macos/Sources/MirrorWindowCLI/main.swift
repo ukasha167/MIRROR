@@ -8,7 +8,8 @@ import Synchronization
 //   swift run mirror-window         panel-off mirror
 //   swift run mirror-window desk    desk mode
 //   swift run mirror-window app <package>   one app on its own display
-//   swift run mirror-window link desk       desk mode or an app over the new link. Needs the cable.
+//   swift run mirror-window link phone      a display in the phone's shape over the new link. Needs the cable.
+//   swift run mirror-window link desk       desk mode or an app over it.
 //   swift run mirror-window link app <package>   It replaces the phone's pairing and deletes it at the end.
 //
 // main is synchronous on purpose. NSApplication.run() inside async top-level code blocks the
@@ -40,7 +41,7 @@ let (adbPath, phone, serverPath) = blocking { () async throws -> (String, PhoneE
 var args = Array(CommandLine.arguments.dropFirst())
 let usesLink = args.first == "link"
 if usesLink { args.removeFirst() }
-if usesLink, args.first != "desk", args.first != "app" { fail("usage: mirror-window link desk | link app <package>") }
+if usesLink, !["phone", "desk", "app"].contains(args.first) { fail("usage: mirror-window link phone | link desk | link app <package>") }
 let temporary: TemporaryLink? = !usesLink ? nil : blocking {
     guard let server = ScrcpyServer.locate() else { fail("no scrcpy-server; run make scrcpy-server") }
     return try await TemporaryLink.open(adb: AdbClient(adbPath: try ToolLocator.find("adb")), server: server)
@@ -83,12 +84,13 @@ let frames = Atomic<Int>(0)
 }
 
 let soloApp = args.first == "app" && args.count > 1 ? PhoneApp(name: args[1], package: args[1], isSystem: false) : nil
-let mode: MirrorMode = args.first == "desk" || soloApp != nil ? .defaultDesk : .panelOff
+let isPhone = usesLink && args.first == "phone"
+let mode: MirrorMode = args.first == "desk" || isPhone || soloApp != nil ? .defaultDesk : .panelOff
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = MainActor.assumeIsolated {
     let window = MirrorWindowController(phone: phone, adbPath: adbPath, serverPath: serverPath, mode: mode, app: soloApp,
-                                        session: temporary.map { LinkWindowSession(link: $0.link) })
+                                        phoneShape: isPhone, session: temporary.map { LinkWindowSession(link: $0.link) })
     window.onStatus = { fputs("\($0)\n", stderr) }
     window.onClose = { exit(0) }
     if ProcessInfo.processInfo.environment["MIRROR_COUNT_FRAMES"] != nil { countFrames(of: window) }

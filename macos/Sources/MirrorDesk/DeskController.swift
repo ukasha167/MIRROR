@@ -21,6 +21,8 @@ public final class DeskController: ObservableObject {
 
     public enum WindowKind: Hashable, Sendable {
         case desk, panelOff
+        /// A virtual display in the phone's shape, with Mirror Home. The phone stays locked.
+        case phone
         /// One phone app on its own virtual display.
         case app(String)
     }
@@ -34,6 +36,8 @@ public final class DeskController: ObservableObject {
     var link: LinkService?
     var linkWatcher: Task<Void, Never>?
     var linkModel: String?
+    /// The size of the phone's own screen in dp, once the phone has told it.
+    var linkScreen: CGSize?
     @Published var linkState: LinkState?
     /// What went wrong, or what is going on. Takes the place of the state in the menu.
     @Published var linkNote: String?
@@ -256,7 +260,7 @@ public final class DeskController: ObservableObject {
         guard let phone = phone ?? away, let server, let adb else { return }
         let mode: MirrorMode = kind == .panelOff ? .panelOff : .defaultDesk
         let window = MirrorWindowController(phone: phone, adbPath: adb.adbPath, serverPath: server.path, mode: mode, app: app,
-                                            session: session)
+                                            phoneShape: kind == .phone, phoneSize: linkScreen, session: session)
         window.onOpenAppWindow = { [weak self] in self?.openAppWindow($0) }
         window.onClose = { [weak self] in
             self?.windows[kind] = nil

@@ -47,7 +47,8 @@ extension MirrorWindowController {
         case .button(let button): send(button)
         case .larger: scale(by: Self.sizeStep)
         case .smaller: scale(by: 1 / Self.sizeStep)
-        case .defaultSize: resize(to: defaultPictureSize)
+        case .defaultSize: returnToDefaultSize()
+        case .phoneSize: returnToPhoneSize()
         case .close: window.close()
         case .minimize: if !chrome.isFullScreen { window.miniaturize(nil) }
         case .fullScreen: window.toggleFullScreen(nil)
@@ -79,10 +80,35 @@ extension MirrorWindowController {
         if isNew, !isDesk { resize(to: defaultPictureSize) }
     }
 
+    /// On a virtual display the density follows, so the phone's layout stays as it is.
     private func scale(by factor: CGFloat) {
-        guard isDesk || shape != nil else { return }
-        resize(to: ChromeLayout.scaled(ChromeLayout.picture(in: window.frame.size), by: factor,
-                                       least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size))
+        guard isDesk || shape != nil, !chrome.isFullScreen else { return }
+        let wanted = isDesk ? (scale.zoom * factor).clamped(to: DisplayScale.zooms) / scale.zoom : factor
+        let old = ChromeLayout.picture(in: window.frame.size)
+        let new = ChromeLayout.scaled(old, by: wanted, least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size)
+        if isDesk, old.width > 0 { scale.zoom *= new.width / old.width }
+        resize(to: new)
+    }
+
+    private func returnToDefaultSize() {
+        guard isDesk else { return resize(to: defaultPictureSize) }
+        guard !isPhone else { return returnToPhoneSize() }
+        setPicture(deskPictureSize, zoom: 1)
+    }
+
+    /// The phone's own screen has that shape already.
+    private func returnToPhoneSize() {
+        guard isDesk else { return resize(to: defaultPictureSize) }
+        let size = DisplayScale.phonePicture(phoneSize, on: CGSize(width: screenFrame.width, height: screenFrame.height - dockHeight))
+        setPicture(CGSize(width: size.width, height: size.height + dockHeight), zoom: size.width / phoneSize.width)
+    }
+
+    private func setPicture(_ size: CGSize, zoom: CGFloat) {
+        guard !chrome.isFullScreen else { return }
+        scale.zoom = zoom
+        resize(to: size)
+        // The window may have this size already, with another zoom.
+        deskWindowResized()
     }
 
     private func resize(to picture: CGSize?) {

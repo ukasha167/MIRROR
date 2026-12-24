@@ -20,6 +20,8 @@ public enum ScrcpyControlEncoder {
         case startApp = 16
         case resetVideo = 17
         case resizeDisplay = 21
+        /// Only our fork of the server knows it.
+        case resizeDisplayDpi = 123
     }
 
     public enum TouchAction: UInt8, Sendable {
@@ -193,6 +195,14 @@ public enum ScrcpyControlEncoder {
         var data = Data([MessageType.resizeDisplay.rawValue])
         appendBigEndian(UInt16(clamping: width), to: &data)
         appendBigEndian(UInt16(clamping: height), to: &data)
+        return data
+    }
+
+    /// Encodes our fork's `TYPE_RESIZE_DISPLAY_DPI` (7 bytes): `[0] type=123 (u8), [1..3] width (u16 BE),
+    /// [3..5] height (u16 BE), [5..7] dpi (u16 BE)`. The server resizes at once.
+    public static func resizeDisplay(width: Int, height: Int, dpi: Int) -> Data {
+        var data = Data([MessageType.resizeDisplayDpi.rawValue])
+        for value in [width, height, dpi] { appendBigEndian(UInt16(clamping: value), to: &data) }
         return data
     }
 

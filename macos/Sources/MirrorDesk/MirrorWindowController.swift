@@ -22,6 +22,12 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public var onOpenAppWindow: ((PhoneApp) -> Void)?
     /// Set for a window that shows one app on its own virtual display, with no launcher.
     public let soloApp: PhoneApp?
+    /// The window opens in the phone's shape and has no dock of the Mac's: Mirror Home has one.
+    let isPhone: Bool
+    /// The phone's own screen, in dp.
+    let phoneSize: CGSize
+    /// Turns the picture's size into the virtual display's.
+    var scale: DisplayScale
 
     var phone: PhoneEndpoint
     private let adbPath: String
@@ -74,10 +80,14 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// The phone cannot list its apps for the switcher. Until the next session.
     var lacksTasks = false
 
-    /// Without a `session` the window mirrors over adb.
+    /// Without a `session` the window mirrors over adb. `phoneShape` opens a virtual display in the
+    /// phone's shape, not the desk's.
     public init(phone: PhoneEndpoint, adbPath: String, serverPath: String, mode: MirrorMode, app: PhoneApp? = nil,
-                session: (any WindowSession)? = nil) {
+                phoneShape: Bool = false, phoneSize: CGSize? = nil, session: (any WindowSession)? = nil) {
         self.soloApp = app
+        isPhone = phoneShape && app == nil && mode != .panelOff
+        self.phoneSize = phoneSize ?? DisplayScale.usualPhone
+        scale = isPhone ? .phone : .window
         self.phone = phone
         self.adbPath = adbPath
         self.serverPath = serverPath
@@ -89,7 +99,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         buttons = app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
         chrome = ChromeView(buttons: buttons)
         super.init()
-        window.title = app?.name ?? (isDesk ? "\(phone.model) desk" : phone.model)
+        window.title = app?.name ?? (isDesk && !isPhone ? "\(phone.model) desk" : phone.model)
         lastApp = app?.package
         window.delegate = self
         window.contentView = chrome

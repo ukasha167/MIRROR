@@ -18,20 +18,6 @@ public enum MirrorMode: Equatable, Sendable {
     public static let deskPixelsPerPoint: CGFloat = 1.5
     /// Longest virtual display side. Larger sizes cost encoder time for little sharpness.
     public static let deskMaxSide = 2560
-
-    /// Virtual display size for a video area of `points`, in even pixel counts (the encoder
-    /// wants even sizes).
-    public static func deskPixels(forPoints points: CGSize) -> (width: Int, height: Int) {
-        var w = points.width * deskPixelsPerPoint
-        var h = points.height * deskPixelsPerPoint
-        let longest = max(w, h)
-        if longest > CGFloat(deskMaxSide) {
-            w *= CGFloat(deskMaxSide) / longest
-            h *= CGFloat(deskMaxSide) / longest
-        }
-        func even(_ v: CGFloat) -> Int { max(320, Int(v) & ~1) }
-        return (even(w), even(h))
-    }
 }
 
 /// Our build of scrcpy-server and the version it was built for.

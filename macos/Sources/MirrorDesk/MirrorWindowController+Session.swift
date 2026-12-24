@@ -96,7 +96,9 @@ extension MirrorWindowController {
 
     /// Repeats what the phone missed while it was away.
     private func catchUp() {
-        guard case .desk(let width, let height, _) = currentMode else { return }
+        guard isDesk else { return }
+        // First: a new display has the size of the window's start, and an app opens on it next.
+        sendDisplaySize()
         if displayIsNew {
             if let lastApp {
                 session.sendControl(ScrcpyControlEncoder.startApp(packageName: lastApp))
@@ -105,7 +107,6 @@ extension MirrorWindowController {
             }
         }
         displayIsNew = false
-        if surface.videoSize != CGSize(width: width, height: height) { deskWindowResized() }
     }
 
     /// Keeps the window and tries again every 3 s until a session starts or the window closes.
