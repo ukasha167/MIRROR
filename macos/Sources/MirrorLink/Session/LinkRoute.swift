@@ -26,9 +26,17 @@ struct LinkRoute: Sendable {
         do {
             try control.send(request)
             let waiting = LinkFailure.silent(waitingFor: "SessionOpened", after: displayLimit)
-            let (opened, early) = try await withDeadline(displayLimit, clock, else: waiting) {
-                try await answer(to: request, on: control)
+            let answered = Task {
+                try await withDeadline(displayLimit, clock, else: waiting) { try await answer(to: request, on: control) }
             }
+            // A cancelled read closes the connection. The phone would then go on to make a display
+            // that nobody can close, so a new session waits for the answer even when it is cancelled.
+            let (opened, early) = try await withTaskCancellationHandler {
+                try await answered.value
+            } onCancel: {
+                if isResume { answered.cancel() }
+            }
+            try Task.checkCancellation()
             async let sound = openSound(path, request, credentials, clock)
             let video = try await LinkConnection.open(path, .video, session: request.session, credentials: credentials, clock: clock)
             let (audio, soundFailure) = await sound

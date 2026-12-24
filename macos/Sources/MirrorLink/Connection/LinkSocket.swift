@@ -106,7 +106,8 @@ final class LinkSocket: Sendable {
         connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [connection] _ in
             connection.cancel()
         })
-        queue.asyncAfter(deadline: .now() + 1) { [connection] in connection.cancel() }
+        // Holds this object as well: `deinit` would drop what is still on its way.
+        queue.asyncAfter(deadline: .now() + 1) { [self] in connection.cancel() }
     }
 
     var remoteHost: String? {
