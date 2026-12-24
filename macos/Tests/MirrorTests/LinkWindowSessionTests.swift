@@ -1,0 +1,175 @@
+import Foundation
+import Testing
+@testable import MirrorDesk
+@testable import MirrorLink
+@testable import MirrorRenderer
+
+/// A window's session on the fake phone, with real pictures through the whole path.
+@Suite("Window session over the link", .enabled(if: SyntheticVideo.isAvailable), .timeLimit(.minutes(1)))
+struct LinkWindowSessionTests {
+    private let clock = LinkTestClock()
+    private let phone: LinkFakePhone
+    private let wifi = LinkTestFinder(.lastAddress)
+    private let usb = LinkTestFinder(.usb)
+    private let link: PhoneLink
+    private let session: LinkWindowSession
+    private let first: SyntheticVideo
+    private let second: SyntheticVideo
+    private let set: PlayerSetUp
+    private let events = LinkBox<[WindowSessionEvent]>([])
+
+    init() async throws {
+        let mac = try MacIdentity()
+        phone = try LinkFakePhone(mac: mac)
+        first = try SyntheticVideo(codec: .h265, width: 640, height: 480, count: 12, firstPTS: 1_000_000)
+        second = try SyntheticVideo(codec: .h265, width: 640, height: 480, count: 12, firstPTS: 5_000_000)
+        let store = MemoryPairingStore(identity: mac, phone: PairedPhone(
+            serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1))
+        link = PhoneLink(store: store, finders: [wifi, usb], triggers: [], build: "test", clock: clock)
+        let set = PlayerSetUp([first, second])
+        self.set = set
+        session = LinkWindowSession(link: link) { onPicture, onEvent in
+            LinkMediaPlayer(
+                playback: set.playback, keyFrameInterval: .seconds(60),
+                onPicture: { picture, pts in
+                    set.recorder.add(.picture(picture, pts))
+                    onPicture(picture)
+                }, onEvent: onEvent)
+        }
+        session.onEvent = { [events] event in events.edit { $0.append(event) } }
+        wifi.paths.value = [try await phone.addPath()]
+    }
+
+    /// New video connections start with this clip.
+    private func use(_ clip: SyntheticVideo) async {
+        await phone.change {
+            $0.video = clip.linkConfig
+            $0.keyFrame = clip.linkFrames()[0]
+            $0.sound = AudioConfig(codec: .pcm, sampleRate: 48_000, channels: 2, setup: Data())
+        }
+    }
+
+    private func start(app: String? = nil) async throws {
+        await use(first)
+        try await link.start()
+        let config = NativeMirrorConfig(mode: .desk(width: 640, height: 480, dpi: 240), serverPath: "")
+        try await session.start(config, on: PhoneEndpoint(serial: "SER1", transport: .usb, model: "Fake"), app: app)
+    }
+
+    private func times(_ clip: SyntheticVideo, _ count: Int) -> [Int64] { clip.frames.prefix(count).map { Int64($0.pts) } }
+
+    private func has(_ expected: [WindowSessionEvent]) async -> Bool {
+        let done = await linkEventually { events.value == expected }
+        if !done { Issue.record("events: \(events.value), expected: \(expected)") }
+        return done
+    }
+
+    @Test("Opens the app on a display of the window's size, shows it, and sends input in order")
+    func opens() async throws {
+        try await start(app: "com.example.app")
+        for frame in first.linkFrames().dropFirst() { await phone.sendVideo(frame) }
+        #expect(await set.shown(12) == times(first, 12))
+        #expect(await has([.size(CGSize(width: 640, height: 480)), .live, .display(7)]))
+        let request = await phone.received.compactMap { if case .openSession(let request) = $0 { request } else { nil } }.first
+        #expect(request?.width == 640 && request?.height == 480 && request?.dpi == 240 && request?.maxFps == 60)
+        #expect(request?.startApp == "com.example.app" && request?.audioCodec == .pcm && request?.systemBars == true)
+
+        for number in 0..<200 { session.sendControl(Data([2, UInt8(number)])) }
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 200 })
+        let sent = await phone.received.compactMap { if case .scrcpyControl(let control) = $0 { control.message.last } else { nil } }
+        #expect(sent == (0..<200).map { UInt8($0) })
+
+        session.stop()
+        #expect(await linkEventually { await phone.held.isEmpty })
+    }
+
+    @Test("The connection breaks: the last picture stays, and the next one is whole", arguments: [true, false])
+    func resumes(startsWithKeyFrame: Bool) async throws {
+        try await start()
+        for frame in first.linkFrames()[1..<6] { await phone.sendVideo(frame) }
+        #expect(await set.shown(6) == times(first, 6))
+        await phone.sendSound(Data(repeating: 7, count: 3840))
+        #expect(await linkEventually { set.playback.settle(); return set.output.calls == ["start"] })
+
+        await use(second)
+        await phone.change { $0.sendsKeyFrames = startsWithKeyFrame }
+        await phone.cut()
+        if !startsWithKeyFrame {
+            #expect(await linkEventually { await phone.isSwitching })
+            // Builds on a key frame that never came.
+            await phone.sendVideo(second.linkFrames()[1])
+            #expect(await set.shown(6) == times(first, 6))
+            #expect(events.value.contains(.reconnecting) && events.value.last != .live)
+            await phone.sendVideo(second.linkFrames()[0])
+        }
+        #expect(await has([.size(CGSize(width: 640, height: 480)), .live, .display(7), .reconnecting, .display(7), .live]))
+        for frame in second.linkFrames().dropFirst() { await phone.sendVideo(frame) }
+        #expect(await set.shown(18) == times(first, 6) + times(second, 12))
+        set.playback.settle()
+        #expect(set.output.calls == ["start", "stop"])
+        #expect(await phone.count(.requestKeyFrame) == 0)
+    }
+
+    @Test("A bad frame sends one request for a key frame, however many frames follow it")
+    func badFrame() async throws {
+        try await start()
+        var frames = first.linkFrames()
+        frames[1].data = Data([1, 2, 3])
+        for frame in frames.dropFirst() { await phone.sendVideo(frame) }
+        #expect(await linkEventually { await phone.count(.requestKeyFrame) == 1 })
+        for frame in second.linkFrames() { await phone.sendVideo(frame) }
+        #expect(await linkEventually { set.recorder.shown.count >= 12 })
+        #expect(await set.shown(13).suffix(12) == times(second, 12)[...])
+        #expect(await phone.count(.requestKeyFrame) == 1)
+    }
+
+    @Test("A bad first frame is asked for again once the session is known")
+    func badStart() async throws {
+        await phone.change { $0.keyFrame.timeUs = 1 }
+        await use(first)
+        await phone.change { $0.keyFrame.data = Data([1, 2, 3]) }
+        try await link.start()
+        let config = NativeMirrorConfig(mode: .defaultDesk, serverPath: "", soloApp: true)
+        try await session.start(config, on: PhoneEndpoint(serial: "", transport: .usb, model: ""), app: nil)
+        #expect(await linkEventually { await phone.count(.requestKeyFrame) == 1 })
+    }
+
+    @Test("A move between USB and Wi-Fi keeps the display and shows no gap in the events")
+    func moves() async throws {
+        try await start()
+        usb.paths.value = [try await phone.addPath(.usb)]
+        try await link.moveSessions(to: .usb)
+        #expect(await session.session?.path?.kind == .usb)
+        try await link.moveSessions(to: .lastAddress)
+        #expect(await session.session?.path?.kind == .lastAddress)
+        #expect(await has([.size(CGSize(width: 640, height: 480)), .live, .display(7), .display(7), .display(7)]))
+        #expect(await phone.held.count == 1)
+    }
+
+    @Test("Connections dropped on purpose come back in the same session")
+    func dropped() async throws {
+        try await start()
+        await session.session?.dropConnections()
+        #expect(await has([.size(CGSize(width: 640, height: 480)), .live, .display(7), .reconnecting, .display(7), .live]))
+        #expect(await phone.held.count == 1)
+    }
+
+    @Test("Stopping while it opens leaves no display on the phone")
+    func stopEarly() async throws {
+        await phone.change { $0.sendsKeyFrames = false }
+        let opening = Task { try await start() }
+        #expect(await linkEventually { await phone.held.count == 1 })
+        session.stop()
+        await #expect(throws: (any Error).self) { try await opening.value }
+        #expect(await linkEventually { await phone.held.isEmpty })
+        #expect(!events.value.contains(.live))
+    }
+
+    @Test("The phone's own screen is refused with a reason")
+    func panelOff() async throws {
+        let config = NativeMirrorConfig(mode: .panelOff, serverPath: "")
+        await #expect(throws: LinkWindowError.self) {
+            try await session.start(config, on: PhoneEndpoint(serial: "", transport: .usb, model: ""), app: nil)
+        }
+    }
+}

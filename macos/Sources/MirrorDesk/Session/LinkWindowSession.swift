@@ -1,0 +1,178 @@
+import CoreVideo
+import Foundation
+import MirrorLink
+import MirrorRenderer
+
+/// A window's session over the link. It survives a change of network and up to 70 s without one.
+public final class LinkWindowSession: WindowSession, @unchecked Sendable {
+    /// One start, from its request to its end.
+    private struct Run {
+        let number: Int
+        let player: LinkMediaPlayer
+        var opening: Task<LinkSession, any Error>?
+        var session: LinkSession?
+        /// One task sends them, so they keep their order.
+        var control: AsyncStream<Data>.Continuation?
+        /// A picture was lost before `session` was known.
+        var needsKeyFrame = false
+    }
+
+    public let followsPhone = true
+    public var onPicture: (@Sendable (CVPixelBuffer) -> Void)?
+    public var onEvent: (@Sendable (WindowSessionEvent) -> Void)?
+
+    private let link: PhoneLink
+    private let makePlayer: MakePlayer
+    private let lock = NSLock()
+    private var run: Run?
+    private var runs = 0
+
+    typealias MakePlayer = @Sendable (
+        _ onPicture: @escaping @Sendable (CVPixelBuffer) -> Void, _ onEvent: @escaping @Sendable (LinkMediaPlayer.Event) -> Void
+    ) -> LinkMediaPlayer
+
+    public convenience init(link: PhoneLink) {
+        self.init(link: link) { onPicture, onEvent in
+            LinkMediaPlayer(onPicture: { picture, _ in onPicture(picture) }, onEvent: onEvent)
+        }
+    }
+
+    /// Tests give a player without a loudspeaker.
+    init(link: PhoneLink, makePlayer: @escaping MakePlayer) {
+        self.link = link
+        self.makePlayer = makePlayer
+    }
+
+    /// The session on the link while one runs. The checks on a real phone use it.
+    public var session: LinkSession? { lock.withLock { run?.session } }
+
+    public func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {
+        let request = try OpenSession(config, app: app)
+        stop()
+        let number = lock.withLock {
+            runs += 1
+            return runs
+        }
+        let player = makePlayer(
+            { [weak self] picture in if let self, isCurrent(number) { onPicture?(picture) } },
+            { [weak self] in self?.received($0, in: number) })
+        let opening = Task { [link] in try await link.openSession(request, sink: player) }
+        lock.withLock { run = Run(number: number, player: player, opening: opening) }
+
+        let session: LinkSession
+        do {
+            session = try await opening.value
+        } catch let failure as LinkFailure {
+            throw LinkWindowError(failure)
+        }
+        let (messages, control) = AsyncStream<Data>.makeStream()
+        let needsKeyFrame: Bool? = lock.withLock {
+            guard run?.number == number else { return nil }
+            run?.opening = nil
+            run?.session = session
+            run?.control = control
+            return run?.needsKeyFrame
+        }
+        guard let needsKeyFrame else {
+            await session.close()
+            throw CancellationError()
+        }
+        Task { for await message in messages { try? await session.sendControl(message) } }
+        if needsKeyFrame { try? await session.requestKeyFrame() }
+        send(.live, in: number)
+        Task { [weak self] in
+            for await event in session.events { self?.received(event, in: number) }
+        }
+    }
+
+    public func stop() {
+        let old = lock.withLock {
+            defer { run = nil }
+            return run
+        }
+        guard let old else { return }
+        old.player.close()
+        old.opening?.cancel()
+        old.control?.finish()
+        if let session = old.session { Task { await session.close() } }
+    }
+
+    public func sendControl(_ message: Data) {
+        _ = lock.withLock { run?.control }?.yield(message)
+    }
+
+    // MARK: - Events
+
+    private func isCurrent(_ number: Int) -> Bool { lock.withLock { run?.number == number } }
+
+    private func send(_ event: WindowSessionEvent, in number: Int) {
+        if isCurrent(number) { onEvent?(event) }
+    }
+
+    private func received(_ event: LinkMediaPlayer.Event, in number: Int) {
+        switch event {
+        case .size(let width, let height):
+            send(.size(CGSize(width: width, height: height)), in: number)
+        case .noSound(let reason):
+            send(.note("No phone sound: \(reason)"), in: number)
+        case .needsKeyFrame:
+            let session: LinkSession? = lock.withLock {
+                guard run?.number == number else { return nil }
+                if run?.session == nil { run?.needsKeyFrame = true }
+                return run?.session
+            }
+            // Without a connection there is nothing to ask for: the next one starts with a key frame.
+            if let session { Task { try? await session.requestKeyFrame() } }
+        }
+    }
+
+    private func received(_ event: LinkSession.Event, in number: Int) {
+        let player = lock.withLock { run?.number == number ? run?.player : nil }
+        switch event {
+        case .opened(let opened):
+            send(.display(Int(opened.displayId)), in: number)
+        case .quality(.good):
+            send(.live, in: number)
+        case .quality(.weak):
+            send(.weak, in: number)
+        case .quality(.lost):
+            player?.restSound()
+            send(.reconnecting, in: number)
+        case .soundFailed(let failure):
+            player?.restSound()
+            send(.note("No phone sound: \(failure.localizedDescription)"), in: number)
+        case .ended(.closedOnMac), .device:
+            break
+        case .ended(.lost):
+            send(.ended("the phone did not come back"), in: number)
+        case .ended(.byPhone(let reason)):
+            send(.ended("the phone ended the session (\(reason))"), in: number)
+        }
+    }
+}
+
+/// Why a window could not show the phone over the link, in words for the user.
+struct LinkWindowError: Error, CustomStringConvertible {
+    let description: String
+
+    init(_ description: String) { self.description = description }
+
+    init(_ failure: LinkFailure) {
+        self.init([failure.errorDescription, failure.recoverySuggestion].compactMap(\.self).joined(separator: " "))
+    }
+}
+
+extension OpenSession {
+    /// The link shows virtual displays only: the phone's own screen still goes over adb.
+    init(_ config: NativeMirrorConfig, app: String?) throws(LinkWindowError) {
+        guard case .desk(let width, let height, let dpi) = config.mode, let width = UInt16(exactly: width),
+              let height = UInt16(exactly: height), let dpi = UInt16(exactly: dpi) else {
+            throw LinkWindowError("The link shows virtual displays of at most 65535 pixels a side, not \(config.mode).")
+        }
+        self.init(
+            // `PhoneLink` chooses the real id.
+            session: UUID(), width: width, height: height, dpi: dpi, maxFps: UInt8(NativeMirrorConfig.maxFps),
+            systemBars: !config.soloApp, videoCodec: .h265, bitRate: UInt32(config.videoBitRate),
+            audioCodec: config.audio ? .pcm : .none, startApp: app ?? "")
+    }
+}

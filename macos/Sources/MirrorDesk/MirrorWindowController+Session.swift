@@ -1,0 +1,111 @@
+import Foundation
+import MirrorRenderer
+
+/// Starts sessions and shows how the running one does. Nothing here closes or resizes the window.
+extension MirrorWindowController {
+    /// The controller found the phone. Starts a session when the stream is down or the phone
+    /// moved to another transport (USB plugged in: switch to the faster cable).
+    public func use(_ endpoint: PhoneEndpoint) {
+        guard !closing else { return }
+        if session.followsPhone {
+            // Only for the commands that still go over adb.
+            phone = endpoint
+            return
+        }
+        guard endpoint.serial != phone.serial || status == .lost else { return }
+        phone = endpoint
+        startSession()
+    }
+
+    /// The phone answers again. Starts a session when the last one ended.
+    public func restartIfLost() {
+        guard !closing, status == .lost else { return }
+        startSession()
+    }
+
+    func startSession() {
+        retryTask?.cancel()
+        retryTask = nil
+        status = .connecting(phone.transport)
+        displayID = nil
+        displayIsNew = false
+        let config = NativeMirrorConfig(mode: currentMode, serverPath: serverPath, transport: phone.transport,
+                                        soloApp: soloApp != nil)
+        let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
+        Task {
+            do {
+                try await session.start(config, on: phone, app: reopen)
+            } catch {
+                lost("\(error)")
+            }
+        }
+        if config.turnsPanelOff { watchPowerKey() }
+    }
+
+    func received(_ event: WindowSessionEvent) {
+        guard !closing else { return }
+        switch event {
+        case .size(let size):
+            videoSizeChanged(size)
+        case .display(let id):
+            if let displayID, displayID != id { displayIsNew = true }
+            displayID = id
+        case .live:
+            live()
+        case .weak:
+            if status == .live { status = .weak }
+        case .reconnecting:
+            if status == .live || status == .weak { status = .reconnecting }
+        case .note(let text):
+            onStatus?(text)
+        case .ended(let reason):
+            lost(reason)
+        }
+    }
+
+    private func live() {
+        let old = status
+        status = .live
+        switch old {
+        case .live, .weak: break
+        case .reconnecting: catchUp()
+        case .connecting, .lost: sessionStarted()
+        }
+    }
+
+    private func sessionStarted() {
+        if mode == .panelOff, panelOffWanted {
+            session.sendControl(ScrcpyControlEncoder.setDisplayPower(on: false))
+        }
+        if isDesk { deskSessionStarted() }
+    }
+
+    /// Repeats what the phone missed while it was away.
+    private func catchUp() {
+        guard case .desk(let width, let height, _) = currentMode else { return }
+        if displayIsNew, let lastApp { session.sendControl(ScrcpyControlEncoder.startApp(packageName: lastApp)) }
+        displayIsNew = false
+        if surface.videoSize != CGSize(width: width, height: height) { deskWindowResized() }
+    }
+
+    /// Keeps the window and tries again every 3 s until a session starts or the window closes.
+    /// For a session that follows the phone the owner knows when it is back, so one try is enough.
+    private func lost(_ reason: String) {
+        guard !closing, status != .lost else { return }
+        // Give adb a second to drop the dead transport. A start that failed waits longer.
+        let pause: Duration = if session.followsPhone, case .connecting = status { .seconds(3) } else { .seconds(1) }
+        let once = session.followsPhone
+        status = .lost
+        stopWatchingPowerKey()
+        session.stop()
+        onStatus?("Mirror lost the phone: \(reason)")
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: pause)
+            while !Task.isCancelled {
+                self?.onLost?()
+                if once { return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+}

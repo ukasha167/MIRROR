@@ -101,7 +101,7 @@ extension MirrorWindowController {
     func open(_ app: PhoneApp) {
         lastApp = app.package
         // START_APP opens the app on this session's display, or brings its task to the front.
-        client.sendControl(ScrcpyControlEncoder.startApp(packageName: app.package))
+        session.sendControl(ScrcpyControlEncoder.startApp(packageName: app.package))
     }
 
     /// Returns true when desk mode handled the button itself.
@@ -143,7 +143,7 @@ extension MirrorWindowController {
         resizeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, case .desk(let w, let h, _) = self.currentMode else { return }
-            self.client.sendControl(ScrcpyControlEncoder.resizeDisplay(width: w, height: h))
+            self.session.sendControl(ScrcpyControlEncoder.resizeDisplay(width: w, height: h))
         }
         resizeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)

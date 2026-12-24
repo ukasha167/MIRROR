@@ -1,0 +1,65 @@
+import CoreVideo
+import Foundation
+import MirrorRenderer
+
+/// What a mirror window needs from a session on the phone: a picture out, control messages in.
+///
+/// `ScrcpyWindowSession` runs it over adb, `LinkWindowSession` over the link. After an end the
+/// window may call `start` again.
+public protocol WindowSession: AnyObject, Sendable {
+    /// Called on the decoder's thread for each picture, in order. Set it before `start`.
+    var onPicture: (@Sendable (CVPixelBuffer) -> Void)? { get set }
+    /// Called on any thread. Set it before `start`.
+    var onEvent: (@Sendable (WindowSessionEvent) -> Void)? { get set }
+    /// True when the session moves between cable and Wi-Fi by itself and waits for a phone that is
+    /// gone. A window must not restart such a session because the phone's adb serial changed.
+    var followsPhone: Bool { get }
+
+    /// Ends a session that still runs, then starts one. `app` opens on a virtual display.
+    func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws
+    /// Ends the session on the phone too. No event follows.
+    func stop()
+    /// Sends one scrcpy control message (see `ScrcpyControlEncoder`), in the order of the calls.
+    /// Drops it while no connection is up.
+    func sendControl(_ message: Data)
+}
+
+public enum WindowSessionEvent: Equatable, Sendable {
+    /// The size of the pictures that follow, in pixels.
+    case size(CGSize)
+    /// The virtual display's id. Another id than before means that the phone made a new, empty one.
+    case display(Int)
+    /// Pictures arrive. Comes again after `weak` and `reconnecting`.
+    case live
+    /// Pictures still arrive, but the phone answers late.
+    case weak
+    /// The phone is silent. The session goes on by itself when it is back.
+    case reconnecting
+    /// Something the user may want to know. The session goes on.
+    case note(String)
+    /// The session is over.
+    case ended(String)
+}
+
+/// What a window tells the user about its session.
+enum WindowStatus: Equatable {
+    case connecting(AdbDevice.Transport)
+    case live
+    case weak
+    case reconnecting
+    /// The session ended. The window waits for the phone to start a new one.
+    case lost
+
+    /// Shown over the picture.
+    var overlay: String? {
+        switch self {
+        case .connecting(let transport): "Connecting over \(transport == .usb ? "USB" : "Wi-Fi")..."
+        case .live, .weak: nil
+        case .reconnecting: "Reconnecting"
+        case .lost: "Phone disconnected. Reconnecting..."
+        }
+    }
+
+    /// Shown in the title bar, where it hides nothing.
+    var subtitle: String { self == .weak ? "Weak signal" : "" }
+}
