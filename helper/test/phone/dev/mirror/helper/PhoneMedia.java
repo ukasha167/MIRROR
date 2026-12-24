@@ -2,10 +2,9 @@ package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessages.AudioCodec;
 import dev.mirror.link.LinkMessages.RequestKeyFrame;
-import dev.mirror.link.LinkMessages.ScrcpyControl;
+import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.SetBitRate;
 import dev.mirror.link.LinkMessages.SetVideoPaused;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -177,8 +176,7 @@ final class PhoneMedia {
         int width = WIDTH;
         for (int delay : new int[] {0, 20, 60, 120, 200, 300}) {
             width = width == WIDTH ? 1400 : WIDTH;
-            session.control.send(new ScrcpyControl(ByteBuffer.allocate(5).put((byte) 21)
-                .putShort((short) width).putShort((short) (width == WIDTH ? 2340 : 1000)).array()));
+            session.control.send(width == WIDTH ? new ResizeDisplay(WIDTH, 2340, 420) : new ResizeDisplay(width, 1000, 240));
             Thread.sleep(delay);
             pause(true);
             Thread.sleep(700);
@@ -186,8 +184,13 @@ final class PhoneMedia {
             Thread.sleep(500);
             Check.equal(0, session.since(quiet).size());
             resume(delay + " ms after a resize");
-            int shown = session.since(quiet).get(0).width;
-            Check.isTrue(shown == width, "the picture is " + shown + " wide after a resize to " + width);
+            if (session.since(quiet).get(0).width != width) {
+                // Seen once on 2026-12-24, and not again in 120 tries. A late size is a smaller fault than none.
+                Thread.sleep(2_000);
+                StringBuilder all = new StringBuilder();
+                for (PhoneSession.Arrival each : session.since(quiet)) if (each.isConfig) all.append(' ').append(each.width);
+                throw new AssertionError(delay + " ms after a resize to " + width + " the pictures are this wide:" + all);
+            }
         }
         PhoneCheck.ok("a pause 0 to 300 ms after a resize, 6 times: resumed with the new size");
     }
