@@ -7,7 +7,7 @@ Use an Android phone from a Mac. Each phone app opens in its own Mac window whil
 ![Kotlin](https://img.shields.io/badge/Kotlin-companion_app-7F52FF?logo=kotlin&logoColor=white)
 ![scrcpy](https://img.shields.io/badge/scrcpy--server-4.1,_5_patches-2E7D32)
 ![adb](https://img.shields.io/badge/adb-USB_·_Wi--Fi_·_mDNS-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/Swift_tests-110_passing-2EA043)
+[![CI](https://github.com/ukasha167/MIRROR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ukasha167/MIRROR/actions/workflows/ci.yml)
 
 Tested on a Pixel 7 Pro (Android 17, not rooted) and a MacBook Air on macOS 26.
 
@@ -45,7 +45,7 @@ Needs Xcode, a JDK for the scrcpy-server build, and a phone with USB debugging o
 ```bash
 make scrcpy-server                          # build the patched server
 cd macos && swift build --product mirror-desk
-swift test                                  # 110 tests
+swift test
 make phone-check                            # locate, clipboard round trip, desk stream
 make companion                              # the Android companion app
 ```
