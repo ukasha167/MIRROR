@@ -19,6 +19,10 @@ actor LinkFakePhone {
         /// False: a new video connection gets its configuration and then nothing.
         var sendsKeyFrames = true
         var openSessionFailure: Failure?
+        /// What each new video connection starts with. A test with a real picture sets both.
+        var video = VideoConfig(codec: .h265, width: 1080, height: 2340, parameterSets: Data([1]))
+        var keyFrame = VideoFrame(timeUs: 0, keyFrame: true, data: Data(count: 8))
+        var sound = AudioConfig(codec: .opus, sampleRate: 48000, channels: 2, setup: Data())
         var delay = Duration.zero
     }
 
@@ -89,6 +93,17 @@ actor LinkFakePhone {
         for session in sessions.values { send(VideoFrame(timeUs: UInt64(frames), keyFrame: key, data: Data(count: 8)), to: session) }
     }
 
+    /// Any message on the newest video connections, such as a real frame.
+    func sendVideo(_ message: some LinkPayload) {
+        sessions.values.compactMap { $0.nextVideo ?? $0.video }.forEach { $0.socket.send(message) }
+    }
+
+    func sendSound(_ data: Data) {
+        sessions.values.compactMap(\.audio).forEach { $0.socket.send(AudioPacket(timeUs: 0, data: data)) }
+    }
+
+    func count(_ type: LinkMessageType) -> Int { received.count { $0.payload.messageType == type } }
+
     func sendSound() {
         frames += 1
         for case let audio? in sessions.values.map(\.audio) where !silentPaths.contains(audio.path) {
@@ -154,13 +169,15 @@ actor LinkFakePhone {
         if hello.channel == .audio {
             session.audio?.socket.close()
             session.audio = (socket, path)
-            socket.send(AudioConfig(codec: .opus, sampleRate: 48000, channels: 2, setup: Data()))
+            socket.send(settings.sound)
             return
         }
         guard hello.channel == .video else { return }
-        socket.send(VideoConfig(codec: .h265, width: 1080, height: 2340, parameterSets: Data([1])))
+        socket.send(settings.video)
         if session.video == nil { session.video = (socket, path) } else { session.nextVideo = (socket, path) }
-        if settings.sendsKeyFrames { sendFrame(key: true) }
+        guard settings.sendsKeyFrames else { return }
+        if settings.keyFrame.timeUs == 0 { return sendFrame(key: true) }
+        sessions.values.forEach { send(settings.keyFrame, to: $0) }
     }
 
     private func send(_ frame: VideoFrame, to session: Session) {
@@ -188,7 +205,7 @@ actor LinkFakePhone {
         case .closeSession(let request):
             sessions[request.session] = nil
             socket.send(SessionEnded(session: request.session, reason: .closedByMac))
-        case .requestKeyFrame:
+        case .requestKeyFrame where settings.keyFrame.timeUs == 0:
             sendFrame(key: true)
         default:
             break

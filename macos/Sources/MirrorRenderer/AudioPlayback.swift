@@ -14,7 +14,7 @@ struct SilenceGate {
 
     enum Action: Equatable { case skip, start, play, stop }
 
-    private var running = false
+    private(set) var running = false
     private var silentFrames = 0
 
     mutating func next(frames: Int, silent: Bool) -> Action {
@@ -65,6 +65,14 @@ final class AudioPlayback: @unchecked Sendable {
                 do { try output.start() } catch { onLog?("Mac audio output failed: \(error)") }
             }
         }
+    }
+
+    /// Stops the output until the next sound, for a stream that broke off without its silence.
+    /// Call it as you call `play`: one at a time.
+    func rest() {
+        guard gate.running else { return }
+        gate = SilenceGate()
+        queue.async { [self] in output.stop() }
     }
 
     /// For good: later packets do not start the output again.

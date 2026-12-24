@@ -22,11 +22,25 @@ final class PacketBuffer {
     let bytes: UnsafeMutableRawPointer
     let count: Int
     private var owned = true
+    /// Set when the bytes belong to a message that others may hold too. Nobody writes to them then.
+    let message: NSData?
 
     init(count: Int) throws(VideoStreamError) {
         guard let bytes = malloc(max(count, 1)) else { throw .outOfMemory(bytes: count) }
         self.bytes = bytes
         self.count = count
+        message = nil
+    }
+
+    /// The bytes of `data` where they are, without a copy.
+    init(sharing data: Data) {
+        // NSData promises that its pointer stays valid as long as the object lives. Data does not.
+        // An empty one may have no pointer, so it gets a byte that nobody reads.
+        let message = (data.isEmpty ? Data(count: 1) : data) as NSData
+        self.message = message
+        bytes = UnsafeMutableRawPointer(mutating: message.bytes)
+        count = data.count
+        owned = false
     }
 
     /// Call once something else has taken over the job of calling `free`.

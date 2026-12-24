@@ -28,7 +28,7 @@ let package = Package(
         ),
         .target(
             name: "MirrorRenderer",
-            dependencies: [],
+            dependencies: ["MirrorLink"],
             path: "Sources/MirrorRenderer"
         ),
         .target(
@@ -44,17 +44,17 @@ let package = Package(
         ),
         .target(
             name: "MirrorDesk",
-            dependencies: ["MirrorRenderer", "NearbyShare"],
+            dependencies: ["MirrorLink", "MirrorRenderer", "NearbyShare"],
             path: "Sources/MirrorDesk"
         ),
         .executableTarget(
             name: "MirrorDeskCLI",
-            dependencies: ["MirrorDesk"],
+            dependencies: ["MirrorDesk", "MirrorLink"],
             path: "Sources/MirrorDeskCLI"
         ),
         .executableTarget(
             name: "MirrorWindowCLI",
-            dependencies: ["MirrorDesk"],
+            dependencies: ["MirrorDesk", "MirrorLink"],
             path: "Sources/MirrorWindowCLI"
         ),
         .executableTarget(

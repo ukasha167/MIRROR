@@ -116,21 +116,13 @@ final class VideoDecoder: @unchecked Sendable {
     private func sampleBuffer(
         _ units: [NALUnit], of packet: VideoPacket, _ format: CMFormatDescription
     ) throws -> CMSampleBuffer {
-        let (data, range) = try AnnexB.lengthPrefixed(units, in: packet.payload)
-        var block: CMBlockBuffer?
-        var status = CMBlockBufferCreateWithMemoryBlock(
-            allocator: nil, memoryBlock: data.bytes, blockLength: data.count, blockAllocator: kCFAllocatorMalloc,
-            customBlockSource: nil, offsetToData: range.lowerBound, dataLength: range.count, flags: 0,
-            blockBufferOut: &block)
-        guard status == noErr, let block else { throw VideoPacketError.videoToolbox(step: "wrapping a frame", status) }
-        // The block buffer frees the memory from here on.
-        data.handOver()
+        let block = try AnnexB.blockBuffer(units, in: packet.payload)
         var timing = CMSampleTimingInfo(
             duration: .invalid, presentationTimeStamp: CMTime(value: CMTimeValue(packet.pts), timescale: 1_000_000),
             decodeTimeStamp: .invalid)
-        var size = range.count
+        var size = CMBlockBufferGetDataLength(block)
         var sample: CMSampleBuffer?
-        status = CMSampleBufferCreateReady(
+        let status = CMSampleBufferCreateReady(
             allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 1,
             sampleTimingArray: &timing, sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
         guard status == noErr, let sample else { throw VideoPacketError.videoToolbox(step: "wrapping a frame", status) }

@@ -77,7 +77,7 @@ enum AnnexB {
         _ units: [NALUnit], in packet: PacketBuffer
     ) throws -> (buffer: PacketBuffer, range: Range<Int>) {
         guard let first = units.first, let last = units.last else { return (packet, 0..<0) }
-        let inPlace = first.offset >= 4 && zip(units, units.dropFirst()).allSatisfy { $1.offset - $0.end == 4 }
+        let inPlace = packet.message == nil && first.offset >= 4 && zip(units, units.dropFirst()).allSatisfy { $1.offset - $0.end == 4 }
         if inPlace {
             for unit in units { store(unit.length, packet.bytes + unit.offset - 4) }
             return (packet, first.offset - 4..<last.end)
