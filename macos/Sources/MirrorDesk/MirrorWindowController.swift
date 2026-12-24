@@ -11,6 +11,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public let mode: MirrorMode
     public var onClose: (() -> Void)?
     public var onStatus: ((String) -> Void)?
+    /// Called on the decoder's thread for each decoded frame.
+    public var onFrame: (@Sendable () -> Void)? { didSet { connectFrames() } }
     public var onDropFiles: (([URL]) -> Void)?
     /// The stream broke. The owner should look for the phone and call `use(_:)`.
     public var onLost: (() -> Void)?
@@ -123,13 +125,20 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         ])
     }
 
+    private func connectFrames() {
+        let sink = self.sink
+        client.onPixelBuffer = { [onFrame] buffer, _ in
+            sink.submit(pixelBuffer: buffer)
+            onFrame?()
+        }
+    }
+
     private func connectInput() {
         sink.attach(pipeline: surface.renderPipeline)
         let client = self.client
         surface.onControl = { client.sendControl($0) }
         surface.onDropFiles = { [weak self] urls in self?.onDropFiles?(urls) }
-        let sink = self.sink
-        client.onPixelBuffer = { buffer, _ in sink.submit(pixelBuffer: buffer) }
+        connectFrames()
         client.onVideoDimensionsChanged = { [weak self] size in
             Task { @MainActor in self?.videoSizeChanged(size) }
         }

@@ -39,9 +39,10 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 | `cd macos && swift test` | Mac code | No |
 | `cd android && ./gradlew --offline :companion:assembleDebug :companion:testDebugUnitTest` | Android app | No |
 | `make check` | Scripts parse, the Mac package builds | No |
+| `scripts/perf.sh` | CPU and memory of the release app against the gates below. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
 | `make phone-check` | Clipboard, video and parallel sessions on a real phone | Yes. It replaces the phone's clipboard. |
 
-- GitHub Actions runs everything except `make phone-check` on each push to `main` and each pull request (`.github/workflows/ci.yml`). It also builds scrcpy-server and keeps the file as an artifact.
+- GitHub Actions runs everything that needs no phone on each push to `main` and each pull request (`.github/workflows/ci.yml`). It also builds scrcpy-server and keeps the file as an artifact.
 - Use `./gradlew`, never a system `gradle`.
 - A bug fix comes with an automated test that failed before the fix. If only a phone can show the bug, add the check to `mirror-desk`.
 - Every unit test runs without a phone. Put adb, sockets and USB behind a protocol or interface with an in-memory fake.
@@ -90,7 +91,7 @@ The main gates, for the Mirror process on an M1 MacBook Air, in percent of one c
 - An error says what arrived and what was expected: packet type, expected length, actual length.
 - An error the user sees says what happened and what to do.
 
-**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
+**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). The app also carries Google's adb (Apache-2.0) with its notice. Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
 
 ## Working with several agents
 
