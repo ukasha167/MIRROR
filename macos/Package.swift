@@ -14,6 +14,8 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
+        // The app in the Dock, and the menu bar app that stays for debugging.
+        .executable(name: "MirrorDock", targets: ["MirrorDock"]),
         .executable(name: "MirrorApp", targets: ["MirrorAppLauncher"]),
         .library(name: "MirrorRenderer", targets: ["MirrorRenderer"]),
         .library(name: "MirrorDesk", targets: ["MirrorDesk"]),
@@ -69,6 +71,11 @@ let package = Package(
             name: "MirrorWindowCLI",
             dependencies: ["MirrorDesk", "MirrorLink"],
             path: "Sources/MirrorWindowCLI"
+        ),
+        .executableTarget(
+            name: "MirrorDock",
+            dependencies: ["MirrorDesk"],
+            path: "Sources/MirrorDock"
         ),
         .executableTarget(
             name: "MirrorAppLauncher",

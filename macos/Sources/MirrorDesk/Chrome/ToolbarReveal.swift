@@ -12,6 +12,8 @@ final class ToolbarReveal {
         case keyboard
         /// The toolbar tells something about the connection.
         case notice
+        /// "Always Show Toolbar" in the menu.
+        case always
     }
 
     static let delay = Duration.milliseconds(100)
@@ -37,10 +39,10 @@ final class ToolbarReveal {
 
     /// For a window that goes away.
     func hideNow() {
-        reasons = []
+        reasons.formIntersection([.always])
         hiding?.cancel()
         hiding = nil
-        change(to: false)
+        change(to: !reasons.isEmpty)
     }
 
     private func hideLater() {

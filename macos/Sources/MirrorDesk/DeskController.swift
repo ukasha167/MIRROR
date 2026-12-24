@@ -21,6 +21,8 @@ public final class DeskController: ObservableObject {
 
     public enum WindowKind: Hashable, Sendable {
         case desk, panelOff
+        /// The Dock app's one window. `DockController` makes it.
+        case main
         /// A virtual display in the phone's shape, with Mirror Home. The phone stays locked.
         case phone
         /// One phone app on its own virtual display.
@@ -43,6 +45,15 @@ public final class DeskController: ObservableObject {
     /// What went wrong, or what is going on. Takes the place of the state in the menu.
     @Published var linkNote: String?
     @Published var isPairing = false
+
+    // For the Dock app. The menu bar app leaves them empty.
+    /// The paths of adb and of the phone's server.
+    var onTools: (_ adb: String, _ server: String) -> Void = { _, _ in }
+    /// The link is made, and not started yet.
+    var onLink: (LinkService, any AdbBridge) -> Void = { _, _ in }
+    var onLinkState: (LinkState, PairedPhone?) -> Void = { _, _ in }
+    /// Something is wrong with this copy of Mirror.
+    var onProblem: (String) -> Void = { _ in }
 
     private var adb: AdbClient?
     private(set) var server: ScrcpyServer?
@@ -111,11 +122,16 @@ public final class DeskController: ObservableObject {
             adb = client
             cableTask = Task { [weak self] in await self?.followCable(AdbServer(adbPath: adbPath)) }
             server = ScrcpyServer.locate()
-            if server == nil { status = "The phone server is missing. Run make scrcpy-server" }
+            if server == nil {
+                status = "The phone server is missing. Run make scrcpy-server"
+                onProblem("A part of Mirror is missing (scrcpy-server). Install Mirror again.")
+            }
+            onTools(adbPath, server?.path ?? "")
             // On its own: the keychain may ask the user something first.
             if LinkService.isEnabled() { Task { await setUpLink(adbPath: adbPath) } }
         } catch {
             status = "\(error)"
+            onProblem("\(error)")
         }
     }
 
@@ -277,6 +293,12 @@ public final class DeskController: ObservableObject {
         let mode: MirrorMode = kind == .panelOff ? .panelOff : .defaultDesk
         let window = MirrorWindowController(phone: phone, adbPath: adb.adbPath, serverPath: server.path, mode: mode, app: app,
                                             phoneShape: kind == .phone, phoneSize: linkScreen, session: session)
+        adopt(window, as: kind)
+        window.show()
+    }
+
+    /// Hands the phone's address, files and lost connections on between `window` and this controller.
+    func adopt(_ window: MirrorWindowController, as kind: WindowKind) {
         window.onOpenAppWindow = { [weak self] in self?.openAppWindow($0) }
         window.onClose = { [weak self] in
             self?.windows[kind] = nil
@@ -291,7 +313,6 @@ public final class DeskController: ObservableObject {
         windows[kind] = window
         openWindows.insert(kind)
         updateTarget()
-        window.show()
     }
 
     public func shutdown() {

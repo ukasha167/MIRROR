@@ -5,9 +5,9 @@ import MirrorRenderer
 extension MirrorWindowController {
     func connectChrome() {
         let toolbar = chrome.toolbar
-        toolbar.title = window.title
+        toolbar.title = isMain ? "" : window.title
         window.buttons = toolbar.windowButtons
-        window.onShortcut = { [weak self] in self?.shortcut($0) ?? false }
+        if !isMain { window.onShortcut = { [weak self] in self?.shortcut($0) ?? false } }
         toolbar.onButton = { [weak self] in self?.send($0) }
         toolbar.onWindowButton = { [weak self] in self?.pressed($0) }
         toolbar.onLeave = { [weak self] in self?.leaveToolbar() }
@@ -23,6 +23,7 @@ extension MirrorWindowController {
 
     /// The keyboard goes to what covers the picture, or else to the picture and so to the phone.
     private func leaveToolbar() {
+        guard connect?.screen == nil else { return }
         let isCovered = switcher?.model.state == .open
         window.makeFirstResponder(isCovered ? switcher : surface)
     }
@@ -86,9 +87,10 @@ extension MirrorWindowController {
         // A large phone on a small screen may have opened below the least zoom.
         let zooms = min(DisplayScale.zooms.lowerBound, scale.zoom)...max(DisplayScale.zooms.upperBound, scale.zoom)
         let wanted = isDesk ? (scale.zoom * factor).clamped(to: zooms) / scale.zoom : factor
-        let old = ChromeLayout.picture(in: window.frame.size)
-        let new = ChromeLayout.scaled(old, by: wanted, least: ChromeLayout.picture(in: window.contentMinSize), screen: screenFrame.size)
+        let old = chrome.edges.picture(in: window.frame.size)
+        let new = ChromeLayout.scaled(old, by: wanted, least: chrome.edges.picture(in: window.contentMinSize), screen: screenFrame.size, edges: chrome.edges)
         if isDesk, old.width > 0 { scale.zoom *= new.width / old.width }
+        if isMain { placeCorner() }
         keepsLayout = true
         resize(to: new)
         keepsLayout = false
@@ -110,6 +112,7 @@ extension MirrorWindowController {
     private func setPicture(_ size: CGSize, zoom: CGFloat) {
         guard !chrome.isFullScreen else { return }
         scale.zoom = zoom
+        if isMain { placeCorner() }
         resize(to: size)
         // The window may have this size already, with another zoom.
         deskWindowResized()
@@ -117,7 +120,7 @@ extension MirrorWindowController {
 
     private func resize(to picture: CGSize?) {
         guard let picture, !chrome.isFullScreen else { return }
-        window.setFrame(ChromeLayout.place(ChromeLayout.window(for: picture), around: window.frame, on: screenFrame), display: true)
+        window.setFrame(ChromeLayout.place(chrome.edges.window(for: picture), around: window.frame, on: screenFrame), display: true)
     }
 
     // MARK: - NSWindowDelegate
@@ -127,12 +130,12 @@ extension MirrorWindowController {
 
     public func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         guard let shape, !chrome.isFullScreen else { return frameSize }
-        return ChromeLayout.drag(from: dragStart ?? sender.frame.size, to: frameSize, shape: shape)
+        return ChromeLayout.drag(from: dragStart ?? sender.frame.size, to: frameSize, shape: shape, edges: chrome.edges)
     }
 
     public func windowWillUseStandardFrame(_ window: NSWindow, defaultFrame newFrame: NSRect) -> NSRect {
         guard let shape else { return newFrame }
-        let size = ChromeLayout.window(for: ChromeLayout.fit(shape, in: ChromeLayout.picture(in: newFrame.size)))
+        let size = chrome.edges.window(for: ChromeLayout.fit(shape, in: chrome.edges.picture(in: newFrame.size)))
         return ChromeLayout.place(size, around: window.frame, on: newFrame)
     }
 
@@ -159,6 +162,10 @@ extension MirrorWindowController {
     private func setFullScreen(_ isFullScreen: Bool) {
         if chrome.toolbar.hasFocus { leaveToolbar() }
         chrome.isFullScreen = isFullScreen
+        if isMain {
+            placeShadow()
+            keepToolbar(keepsToolbar)
+        }
         showNotice()
     }
 

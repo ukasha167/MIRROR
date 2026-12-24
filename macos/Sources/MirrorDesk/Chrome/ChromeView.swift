@@ -6,13 +6,21 @@ final class ChromeView: NSView {
     let picture = NSView()
     let toolbar: ToolbarView
     let reveal: ToolbarReveal
+    let edges: ChromeEdges
     private let hover = HoverZone()
+
+    /// The corner radius of the phone's screen, in points of this window.
+    var phoneCorner = ChromeLayout.corner { didSet { if phoneCorner != oldValue { place() } } }
+
+    /// There is no picture, and the glass of the connect screen shows what is behind the window.
+    var isClear = false { didSet { if isClear != oldValue { colour() } } }
 
     var isFullScreen = false {
         didSet {
             guard isFullScreen != oldValue else { return }
             reveal.hideNow()
             toolbar.comesFromAbove = isFullScreen
+            toolbar.isSheet = edges == .sheet && !isFullScreen
             // Outside full screen the toolbar comes out from behind the picture.
             addSubview(toolbar, positioned: isFullScreen ? .above : .below, relativeTo: picture)
             place()
@@ -20,15 +28,16 @@ final class ChromeView: NSView {
         }
     }
 
-    init(buttons: [NavigationButtons.Button], reveal: ToolbarReveal = ToolbarReveal()) {
+    init(buttons: [NavigationButtons.Button], reveal: ToolbarReveal = ToolbarReveal(), edges: ChromeEdges = .pill) {
         toolbar = ToolbarView(buttons: buttons)
+        toolbar.isSheet = edges == .sheet
+        self.edges = edges
         self.reveal = reveal
         super.init(frame: .zero)
         wantsLayer = true
         picture.wantsLayer = true
         picture.layer?.masksToBounds = true
         picture.layer?.cornerCurve = .continuous
-        picture.layer?.backgroundColor = .black
         for view in [toolbar, picture, hover] { addSubview(view) }
         hover.onChange = { [weak self] in self?.reveal.set(.pointer, $0) }
         toolbar.onFocus = { [weak self] in self?.reveal.set(.keyboard, $0) }
@@ -47,11 +56,12 @@ final class ChromeView: NSView {
     }
 
     private func place() {
-        let layout = ChromeLayout(bounds: bounds, isFullScreen: isFullScreen, isShown: toolbar.isShown)
+        let layout = ChromeLayout(bounds: bounds, isFullScreen: isFullScreen, isShown: toolbar.isShown, edges: edges, corner: phoneCorner)
         for (view, frame) in [(picture, layout.picture), (toolbar, layout.toolbar), (hover, layout.hover)] where view.frame != frame {
             view.frame = frame
         }
         picture.layer?.cornerRadius = layout.corner
+        if toolbar.isSheet { toolbar.corner = layout.corner + edges.side }
         picture.layer?.borderWidth = isFullScreen ? 0 : ChromeLayout.edge
     }
 
@@ -63,6 +73,7 @@ final class ChromeView: NSView {
     private func colour() {
         let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         picture.layer?.borderColor = isDark ? CGColor(gray: 1, alpha: 0.25) : CGColor(gray: 0, alpha: 0.25)
+        picture.layer?.backgroundColor = isClear ? .clear : .black
         layer?.backgroundColor = isFullScreen ? .black : .clear
     }
 }

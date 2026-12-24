@@ -3,6 +3,14 @@ import Foundation
 import ImageIO
 import MirrorLink
 
+/// What the window needs to know before the phone answers.
+struct SavedPhone: Codable, Equatable, Sendable {
+    var name: String?
+    /// The size of its screen, in dp.
+    var screen: CGSize?
+    var look = PhoneLook()
+}
+
 /// Keeps what the phone looks like between launches, so that the window has the phone's shape and wallpaper
 /// before the phone answers. The pairing itself is in the keychain.
 struct SavedLook: Sendable {
@@ -15,18 +23,18 @@ struct SavedLook: Sendable {
         .appendingPathComponent("Mirror/Phone", isDirectory: true))
 
     /// Nil when none is saved, or when it cannot be read: the next cable brings a new one.
-    func load() -> PhoneLook? {
-        guard let data = try? Data(contentsOf: file), var look = try? JSONDecoder().decode(PhoneLook.self, from: data) else { return nil }
-        look.wallpaper = try? Data(contentsOf: wallpaper)
-        return look
+    func load() -> SavedPhone? {
+        guard let data = try? Data(contentsOf: file), var phone = try? JSONDecoder().decode(SavedPhone.self, from: data) else { return nil }
+        phone.look.wallpaper = try? Data(contentsOf: wallpaper)
+        return phone
     }
 
-    func save(_ look: PhoneLook) throws {
+    func save(_ phone: SavedPhone) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        var fields = look
-        fields.wallpaper = nil
+        var fields = phone
+        fields.look.wallpaper = nil
         try JSONEncoder().encode(fields).write(to: file, options: .atomic)
-        if let picture = look.wallpaper {
+        if let picture = phone.look.wallpaper {
             try picture.write(to: wallpaper, options: .atomic)
         } else {
             try? FileManager.default.removeItem(at: wallpaper)

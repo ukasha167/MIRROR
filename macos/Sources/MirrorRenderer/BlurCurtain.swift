@@ -39,6 +39,15 @@ final class BlurCurtain {
         }
     }
 
+    /// Covers everything with a blurred `picture` at once. `open` takes it away.
+    func cover(with picture: CVPixelBuffer) {
+        show(picture)
+        for copy in copies {
+            copy.removeAllAnimations()
+            copy.opacity = 1
+        }
+    }
+
     /// Changes to `picture` and takes the blur away.
     func open(on picture: CVPixelBuffer) {
         let old = copies.map(\.contents)

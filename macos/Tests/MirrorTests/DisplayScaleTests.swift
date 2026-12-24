@@ -30,7 +30,7 @@ struct DisplayScaleTests {
     }
 
     private func drag(_ window: MirrorWindowController, to width: CGFloat) {
-        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: width, height: 700)))
+        window.window.setContentSize(ChromeEdges.pill.window(for: CGSize(width: width, height: 700)))
     }
 
     @Test("Points become even pixels, at most 2560 on the long side, and the density follows")

@@ -43,10 +43,11 @@ struct PhoneLookTests {
         let store = SavedLook(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { store.forget() }
         #expect(store.load() == nil)
-        let look = PhoneLook(corner: 19, hole: .init(x: 1, y: 2, width: 3, height: 4), wallpaper: try jpeg(54, 117))
+        let look = SavedPhone(name: "Pixel", screen: CGSize(width: 457, height: 990), look: PhoneLook(
+            corner: 19, hole: .init(x: 1, y: 2, width: 3, height: 4), wallpaper: try jpeg(54, 117)))
         try store.save(look)
-        #expect(store.load() == look && store.load()?.picture()?.width == 54)
-        let live = PhoneLook(corner: 19)
+        #expect(store.load() == look && store.load()?.look.picture()?.width == 54)
+        let live = SavedPhone(name: "Pixel", look: PhoneLook(corner: 19))
         try store.save(live)
         #expect(store.load() == live, "the old wallpaper must not stay behind a live one")
         store.forget()

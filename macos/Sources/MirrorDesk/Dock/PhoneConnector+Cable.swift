@@ -9,7 +9,7 @@ extension PhoneConnector {
     /// Follows adb's list until it is cancelled.
     func watchCable() async {
         var pause = Duration.seconds(1)
-        while !Task.isCancelled {
+        while !Task.isCancelled, let adb {
             do {
                 for try await list in adb.phones() {
                     pause = .seconds(1)
@@ -48,7 +48,7 @@ extension PhoneConnector {
     private func waitForUnlock(_ serial: String) async {
         while !Task.isCancelled {
             // An error or an empty answer is no reason to stop here: pairing says what is wrong.
-            let answer = try? await adb.run("getprop sys.user.0.ce_available", serial: serial)
+            let answer = try? await adb?.run("getprop sys.user.0.ce_available", serial: serial)
             guard !Task.isCancelled else { return }
             guard answer?.contains("false") == true else { return cableChanged(to: .ready) }
             cableChanged(to: .neverUnlocked)

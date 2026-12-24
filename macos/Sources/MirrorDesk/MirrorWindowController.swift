@@ -24,14 +24,31 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public let soloApp: PhoneApp?
     /// The window opens in the phone's shape and has no dock of the Mac's: Mirror Home has one.
     let isPhone: Bool
+    /// The Dock app's window: glass behind the phone, a connect screen, and the main menu for the keys. It
+    /// opens without a phone and starts no session by itself (see MirrorWindowController+Main.swift).
+    let isMain: Bool
+    let connect: ConnectView?
+    let shadow: PhoneShadow?
+    /// How the session does, for the connect screen.
+    var onSession: (ConnectFacts.Session) -> Void = { _ in }
+    /// False: `restartIfLost` waits. The Dock app gives up after a few failures.
+    var mayStart: () -> Bool = { true }
+    var hasPicture = false
+    private(set) var firstPicture: FirstPicture?
+    var blurWork: DispatchWorkItem?
+    /// "Always Show Toolbar".
+    var keepsToolbar = false
     /// The phone's own screen, in dp.
-    let phoneSize: CGSize
+    var phoneSize: CGSize
+    /// The radius of its corners, in dp. Nil until the phone has told it.
+    var phoneCorner: CGFloat?
     /// Turns the picture's size into the virtual display's.
     var scale: DisplayScale
 
     var phone: PhoneEndpoint
-    private let adbPath: String
-    let serverPath: String
+    /// Empty in the Dock app until it has found its tools.
+    var adbPath: String
+    var serverPath: String
     let session: any WindowSession
     let surface = MirrorSurfaceView()
     private let statusLabel = NSTextField(labelWithString: "")
@@ -87,7 +104,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Without a `session` the window mirrors over adb. `phoneShape` opens a virtual display in the
     /// phone's shape, not the desk's.
     public init(phone: PhoneEndpoint, adbPath: String, serverPath: String, mode: MirrorMode, app: PhoneApp? = nil,
-                phoneShape: Bool = false, phoneSize: CGSize? = nil, session: (any WindowSession)? = nil) {
+                phoneShape: Bool = false, phoneSize: CGSize? = nil, isMain: Bool = false, session: (any WindowSession)? = nil) {
+        self.isMain = isMain
+        connect = isMain ? ConnectView() : nil
+        shadow = isMain ? PhoneShadow() : nil
         self.soloApp = app
         isPhone = phoneShape && app == nil && mode != .panelOff
         self.phoneSize = phoneSize ?? DisplayScale.usualPhone
@@ -97,20 +117,22 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         self.serverPath = serverPath
         self.mode = mode
         self.session = session ?? ScrcpyWindowSession(adbPath: adbPath)
-        status = .connecting(phone.transport)
+        status = isMain ? .lost : .connecting(phone.transport)
         usesHome = app == nil && self.session.hasHome
-        window = PhoneWindow(picture: CGSize(width: 400, height: 800))
-        buttons = app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
-        chrome = ChromeView(buttons: buttons)
+        let edges = isMain ? ChromeEdges.sheet : .pill
+        window = PhoneWindow(picture: CGSize(width: 400, height: 800), edges: edges)
+        buttons = isMain ? [.home, .recents] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
+        chrome = ChromeView(buttons: buttons, edges: edges)
         super.init()
         window.title = app?.name ?? (isDesk && !isPhone ? "\(phone.model) desk" : phone.model)
         lastApp = app?.package
         window.delegate = self
         window.contentView = chrome
-        window.contentMinSize = ChromeLayout.window(for: CGSize(width: ChromeLayout.minWidth, height: 100))
+        window.contentMinSize = chrome.edges.window(for: CGSize(width: ChromeLayout.minWidth, height: 100))
         if soloApp != nil || !isDesk { buildPhoneContent() } else { buildDeskContent() }
         connectInput()
         connectChrome()
+        if isMain { prepareMain() }
     }
 
     var isDesk: Bool { mode != .panelOff }
@@ -159,8 +181,11 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
 
     private func connectFrames() {
         let frames = surface.frames
+        let first = isMain ? FirstPicture { [weak self] in self?.firstPictureCame() } : nil
+        firstPicture = first
         session.onPicture = { [onFrame] buffer in
             frames.submit(pixelBuffer: buffer)
+            first?.came()
             onFrame?()
         }
     }
@@ -176,6 +201,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     }
 
     private func showStatus() {
+        if isMain { return showMainStatus() }
         statusLabel.stringValue = status.overlay ?? ""
         statusLabel.isHidden = status.overlay == nil
         // The last picture stays behind this text and may be white.
@@ -220,10 +246,12 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         switcher?.model.close()
         session.stop()
         surface.frames.close()
+        if isMain { mainClosed() }
         onClose?()
     }
 
     public func windowDidResize(_ notification: Notification) {
+        if isMain { placeShadow() }
         guard isDesk else { return }
         if !keepsLayout { surface.holdPicture() }
         deskWindowResized()

@@ -1,19 +1,37 @@
 import CoreGraphics
 
+/// The clear part of a phone window around the picture. The toolbar shows there. It always belongs to the
+/// window, so the picture stays in its place when the toolbar comes.
+struct ChromeEdges: Equatable {
+    var top, side, bottom: CGFloat
+
+    /// The debug windows: a separate bar above the picture.
+    static let pill = ChromeEdges(top: ChromeLayout.strip, side: 0, bottom: 0)
+    /// The Dock app: one sheet of glass behind the whole phone. About 10% and 1.7% of a phone's usual width,
+    /// as in iPhone Mirroring, but fixed: buttons do not shrink with the window.
+    static let sheet = ChromeEdges(top: 36, side: 6, bottom: 6)
+
+    func window(for picture: CGSize) -> CGSize {
+        CGSize(width: picture.width + 2 * side, height: picture.height + top + bottom)
+    }
+
+    func picture(in window: CGSize) -> CGSize {
+        CGSize(width: max(0, window.width - 2 * side), height: max(0, window.height - top - bottom))
+    }
+}
+
 /// Where the parts of a phone window go, and which sizes keep the picture's shape. y grows upwards.
 ///
-///     strip    clear, `bar` + `gap` high: the toolbar slides out here
-///     picture  the rest, with round corners
+///     pill     clear, `bar` + `gap` high, then the picture. The toolbar slides out above the picture.
+///     sheet    the picture inside the edges. The toolbar is the whole window, behind the picture.
 ///
-/// The strip always belongs to the window, so the picture stays in its place when the toolbar comes.
-/// Clicks on the empty strip go to whatever is behind the window.
+/// Clicks on the empty edges go to whatever is behind the window.
 struct ChromeLayout: Equatable {
     static let bar: CGFloat = 44
     static let gap: CGFloat = 8
     static let strip = bar + gap
-    /// The Mac does not know the phone's own corner radius: nothing in the link protocol tells it.
-    /// Until it does, every window uses this one. It is not smaller than the radius that macOS
-    /// gives a window, which would cut the edge line.
+    /// For the debug windows, and until the phone has told its own. It is not smaller than the radius that
+    /// macOS gives a window, which would cut the edge line. Inside a sheet's edges a smaller one is safe.
     static let corner: CGFloat = 26
     static let edge: CGFloat = 1
     /// The pointer shows the toolbar from this far below the top of the picture.
@@ -30,12 +48,12 @@ struct ChromeLayout: Equatable {
     let hover: CGRect
     let corner: CGFloat
 
-    init(bounds: CGRect, isFullScreen: Bool, isShown: Bool) {
+    init(bounds: CGRect, isFullScreen: Bool, isShown: Bool, edges: ChromeEdges = .pill, corner: CGFloat = Self.corner) {
         guard isFullScreen else {
-            picture = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - Self.strip))
-            toolbar = CGRect(x: 0, y: picture.maxY + Self.gap, width: bounds.width, height: Self.bar)
-            hover = CGRect(x: 0, y: picture.maxY - Self.nearTop, width: bounds.width, height: Self.nearTop + Self.strip)
-            corner = Self.corner
+            picture = CGRect(origin: CGPoint(x: edges.side, y: edges.bottom), size: edges.picture(in: bounds.size))
+            toolbar = edges == .pill ? CGRect(x: 0, y: picture.maxY + Self.gap, width: bounds.width, height: Self.bar) : bounds
+            hover = CGRect(x: 0, y: picture.maxY - Self.nearTop, width: bounds.width, height: Self.nearTop + edges.top)
+            self.corner = corner
             return
         }
         let width = min(bounds.width, Self.widthFullScreen)
@@ -43,13 +61,10 @@ struct ChromeLayout: Equatable {
         toolbar = CGRect(x: ((bounds.width - width) / 2).rounded(), y: bounds.maxY - Self.strip, width: width, height: Self.bar)
         let height = isShown ? Self.strip + Self.nearTop : Self.nearTopFullScreen
         hover = CGRect(x: 0, y: bounds.maxY - height, width: bounds.width, height: height)
-        corner = 0
+        self.corner = 0
     }
 
     // MARK: - Sizes
-
-    static func window(for picture: CGSize) -> CGSize { CGSize(width: picture.width, height: picture.height + strip) }
-    static func picture(in window: CGSize) -> CGSize { CGSize(width: window.width, height: max(0, window.height - strip)) }
 
     /// The largest size of this shape inside `space`.
     static func fit(_ shape: CGSize, in space: CGSize) -> CGSize {
@@ -60,20 +75,20 @@ struct ChromeLayout: Equatable {
 
     /// The window size for a drag from `start` to `wanted` whose picture has this shape. An edge sets
     /// its own side and the other one follows. At a corner the larger picture wins.
-    static func drag(from start: CGSize, to wanted: CGSize, shape: CGSize) -> CGSize {
+    static func drag(from start: CGSize, to wanted: CGSize, shape: CGSize, edges: ChromeEdges = .pill) -> CGSize {
         guard shape.width > 0, shape.height > 0 else { return wanted }
-        let byHeight = (picture(in: wanted).height * shape.width / shape.height).rounded()
+        let byHeight = (edges.picture(in: wanted).height * shape.width / shape.height).rounded()
         let width = if wanted.width == start.width { byHeight }
-            else if wanted.height == start.height { wanted.width }
-            else { max(wanted.width, byHeight) }
+            else if wanted.height == start.height { edges.picture(in: wanted).width }
+            else { max(edges.picture(in: wanted).width, byHeight) }
         let clamped = max(minWidth, width)
-        return window(for: CGSize(width: clamped, height: (clamped * shape.height / shape.width).rounded()))
+        return edges.window(for: CGSize(width: clamped, height: (clamped * shape.height / shape.width).rounded()))
     }
 
     /// The picture `factor` times as large, but not too large for the screen and not below `least`.
-    static func scaled(_ picture: CGSize, by factor: CGFloat, least: CGSize, screen: CGSize) -> CGSize {
+    static func scaled(_ picture: CGSize, by factor: CGFloat, least: CGSize, screen: CGSize, edges: ChromeEdges = .pill) -> CGSize {
         guard picture.width > 0, picture.height > 0 else { return picture }
-        let room = self.picture(in: screen)
+        let room = edges.picture(in: screen)
         let most = max(1, min(room.width / picture.width, room.height / picture.height))
         let smallest = min(1, max(least.width / picture.width, least.height / picture.height))
         let scale = min(most, max(smallest, factor))

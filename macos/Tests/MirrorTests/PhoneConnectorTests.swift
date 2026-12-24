@@ -35,17 +35,18 @@ struct PhoneConnectorTests {
             adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate)], localPort: path.port)
             await adb.set(look: PhoneConnectorTests.look)
             let home = MacNetworks(ranges: [.init(address: MacNetworks.number("192.168.1.20")!, mask: 0xffff_ff00)])
-            connector = PhoneConnector(adb: adb, looks: looks, addresses: addresses, clock: clock, networks: { home })
+            connector = PhoneConnector(looks: looks, addresses: addresses, clock: clock, networks: { home })
             service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [])
         }
 
         /// What `DeskController` does in the app.
         func start() async throws {
-            connector.start(service)
+            connector.start(service, adb: adb)
             follower = Task { [service, connector] in
                 for await state in service.link.states { connector.linkChanged(to: state, await service.link.phone) }
             }
             try await service.link.start()
+            connector.linkChanged(to: await service.link.state, await service.link.phone)
         }
 
         func end() async {
@@ -77,8 +78,12 @@ struct PhoneConnectorTests {
             await bench.adb.show("SER1 unauthorized usb:1X")
             #expect(await bench.shows("Tap Allow on your phone"))
             #expect(await bench.adb.log.isEmpty, "nothing goes to a phone that did not allow it")
+            // The window starts its session at this moment, and nothing else tells it.
+            let mayStart = LinkBox(false)
+            bench.connector.onPaired = { mayStart.value = bench.connector.wantsSession || !bench.connector.facts.isReachable }
             await bench.adb.show(Self.cable)
             #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures && bench.connector.facts.isReachable } })
+            #expect(mayStart.value && bench.connector.wantsSession)
             #expect(bench.connector.screen?.ticks.map(\.state) == [.done, .done, .working])
             bench.connector.sessionChanged(.starting)
             bench.connector.sessionChanged(.live)
@@ -86,7 +91,7 @@ struct PhoneConnectorTests {
             bench.clock.advance(PhoneConnector.doneTime)
             #expect(await linkEventually { await MainActor.run { bench.connector.screen == nil } })
             // Its looks are read once and kept.
-            #expect(await linkEventually { await MainActor.run { bench.looks.load()?.corner != nil } })
+            #expect(await linkEventually { await MainActor.run { bench.looks.load()?.look.corner != nil } })
             #expect(await bench.adb.log.filter { $0 == "look" }.count == 1)
         }
     }
@@ -110,11 +115,11 @@ struct PhoneConnectorTests {
     func forget() async throws {
         try await bench { bench in
             await bench.adb.show(Self.cable)
-            #expect(await linkEventually { await MainActor.run { bench.looks.load() != nil && bench.connector.facts.isReachable } })
+            #expect(await linkEventually { await MainActor.run { bench.looks.load()?.look.corner != nil && bench.connector.facts.isReachable } })
             bench.addresses.saveAddress("192.168.1.230")
             try await bench.connector.forget()
             #expect(await bench.shows("Pair this phone?"))
-            #expect(bench.looks.load() == nil && bench.addresses.loadAddress() == nil && bench.connector.look == nil)
+            #expect(bench.looks.load() == nil && bench.addresses.loadAddress() == nil && bench.connector.saved == nil)
             #expect(await bench.store.phone() == nil)
             #expect(await bench.adb.log.contains("left"), "the phone's side goes too")
             let pushes = await bench.adb.log.count

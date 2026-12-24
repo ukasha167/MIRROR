@@ -68,6 +68,9 @@ public final class MirrorSurfaceView: NSView {
     /// The phone was asked for a display of `size`, in pixels.
     public func releasePicture(at size: CGSize) { frames.release(at: size) }
 
+    /// The first picture of a session comes in blurred and gets sharp.
+    public func sharpenPicture() { if !reducesMotion() { frames.sharpen() } }
+
     /// No picture in a new size came.
     public func releasePicture() { frames.releaseNow() }
 

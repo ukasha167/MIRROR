@@ -30,7 +30,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
     public var onPicture: (@Sendable (CVPixelBuffer) -> Void)?
     public var onEvent: (@Sendable (WindowSessionEvent) -> Void)?
 
-    private let link: PhoneLink
+    private let findLink: @Sendable () -> PhoneLink?
     private let makePlayer: MakePlayer
     private let lock = NSLock()
     private var run: Run?
@@ -41,15 +41,20 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         _ onPicture: @escaping @Sendable (CVPixelBuffer) -> Void, _ onEvent: @escaping @Sendable (LinkMediaPlayer.Event) -> Void
     ) -> LinkMediaPlayer
 
-    public convenience init(link: PhoneLink) {
-        self.init(link: link) { onPicture, onEvent in
+    public convenience init(link: PhoneLink) { self.init(findLink: { link }) }
+
+    /// For a window that opens before the link is there. A start without one fails.
+    convenience init(findLink: @escaping @Sendable () -> PhoneLink?) {
+        self.init(findLink: findLink) { onPicture, onEvent in
             LinkMediaPlayer(onPicture: { picture, _ in onPicture(picture) }, onEvent: onEvent)
         }
     }
 
     /// Tests give a player without a loudspeaker.
-    init(link: PhoneLink, makePlayer: @escaping MakePlayer) {
-        self.link = link
+    convenience init(link: PhoneLink, makePlayer: @escaping MakePlayer) { self.init(findLink: { link }, makePlayer: makePlayer) }
+
+    private init(findLink: @escaping @Sendable () -> PhoneLink?, makePlayer: @escaping MakePlayer) {
+        self.findLink = findLink
         self.makePlayer = makePlayer
     }
 
@@ -57,6 +62,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
     public var session: LinkSession? { lock.withLock { run?.session } }
 
     public func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {
+        guard let link = findLink() else { throw LinkWindowError(.notConnected) }
         let request = try OpenSession(config, app: app)
         let number = endRun()
         let player = makePlayer(
@@ -65,7 +71,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         // Under one lock, so that a `stop` finds either no task or all of it.
         let opening: Task<LinkSession, any Error>? = lock.withLock {
             guard runs == number else { return nil }
-            let opening = Task { [link] in try await link.openSession(request, sink: player) }
+            let opening = Task { try await link.openSession(request, sink: player) }
             run = Run(number: number, player: player, opening: opening)
             return opening
         }

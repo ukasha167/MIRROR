@@ -71,6 +71,18 @@ public final class MirrorFrameSink: @unchecked Sendable {
         lock.withLock { if blur != .none { endBlur() } }
     }
 
+    /// The first picture of a session: blurred, and sharp after 0.6 s.
+    func sharpen() {
+        lock.withLock {
+            guard let newest, !closed else { return }
+            blur = .none
+            change {
+                curtain.cover(with: newest)
+                curtain.open(on: newest)
+            }
+        }
+    }
+
     var isBlurred: Bool { lock.withLock { blur != .none } }
 
     private func endBlur() {

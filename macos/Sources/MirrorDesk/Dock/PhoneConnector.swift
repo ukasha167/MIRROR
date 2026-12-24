@@ -8,21 +8,25 @@ import MirrorLink
 final class PhoneConnector {
     /// The present screen, after each change. Nil: only the picture.
     var onScreen: (ConnectScreen?) -> Void = { _ in }
-    /// The phone's looks changed. Nil after the phone was forgotten.
-    var onLook: (PhoneLook?) -> Void = { _ in }
+    /// The phone's name, size or looks changed. Nil after the phone was forgotten.
+    var onPhone: (SavedPhone?) -> Void = { _ in }
+    /// The set-up let go of the phone, so a session may start now. The link was ready before that.
+    var onPaired: () -> Void = {}
     private(set) var screen: ConnectScreen?
-    private(set) var look: PhoneLook?
+    private(set) var saved: SavedPhone?
 
     /// All changes go through `change`.
     private(set) var facts = ConnectFacts()
 
-    let adb: any AdbBridge
+    private(set) var adb: (any AdbBridge)?
     let clock: any LinkClock
     let addresses: any SavedPhoneStore
     private let looks: SavedLook
     private let findNetworks: @Sendable () -> MacNetworks
     var link: LinkService?
     private var paired: PairedPhone?
+    /// The link has read the pairing. Before that, "no phone" may be wrong, and must not start a set-up.
+    private var isPairingKnown = false
     private var watchers: [Task<Void, Never>] = []
 
     // The cable (see PhoneConnector+Cable.swift).
@@ -53,17 +57,18 @@ final class PhoneConnector {
     /// a phone joined its Wi-Fi.
     nonisolated static let retryPauses: [Duration] = [.seconds(3), .seconds(5), .seconds(10), .seconds(20), .seconds(30)]
 
-    init(adb: any AdbBridge, looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
+    init(looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
          clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() }) {
-        (self.adb, self.looks, self.addresses, self.clock, findNetworks) = (adb, looks, addresses, clock, networks)
+        (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
-        look = looks.load()
+        saved = looks.load()
+        facts.phone = saved?.name
         screen = ConnectScreen(facts)
     }
 
     /// Watches the cable and the searches of `link`.
-    func start(_ link: LinkService) {
-        self.link = link
+    func start(_ link: LinkService, adb: any AdbBridge) {
+        (self.link, self.adb) = (link, adb)
         watchers = [
             Task { [weak self] in await self?.watchCable() },
             Task { [weak self] in
@@ -110,7 +115,11 @@ final class PhoneConnector {
 
     /// The link has another state, or learned something about the phone.
     func linkChanged(to state: LinkState, _ phone: PairedPhone?) {
-        paired = phone
+        (paired, isPairingKnown) = (phone, true)
+        if let phone {
+            let size = phone.screen.map { CGSize(width: $0.width, height: $0.height) }
+            learn { ($0.name, $0.screen) = (phone.model, size ?? $0.screen) }
+        }
         let isReachable = switch state {
         case .ready, .live, .weak: true
         case .notSetUp, .away, .nearby, .reconnecting: false
@@ -150,12 +159,18 @@ final class PhoneConnector {
         change {
             $0.session = session
             if session == .live { $0.failures = 0 }
-            if session == .none, old == .starting || old == .opened { $0.failures += 1 }
+            if session == .none, old == .starting || old == .opened, !$0.isPaused { $0.failures += 1 }
             if $0.setUp == .pictures, $0.failures >= ConnectFacts.mostFailures {
                 $0.setUp = .failed("The phone is paired, but it sent no picture.")
             }
         }
         if session == .live, facts.setUp == .pictures { finishSetUp() }
+    }
+
+    /// A session may start now.
+    var wantsSession: Bool {
+        if case .step = facts.setUp { return false }
+        return facts.isReachable && !facts.isPaused && facts.failures < ConnectFacts.mostFailures
     }
 
     /// The Mac's screen was locked, or unlocked.
@@ -207,7 +222,7 @@ final class PhoneConnector {
 
     /// Without a paired phone, the one on the cable gets paired. Not one that the user has just forgotten.
     func pairFirstPhone() {
-        guard facts.phone == nil, facts.pairsByItself, facts.setUp == nil else { return }
+        guard isPairingKnown, facts.phone == nil, facts.pairsByItself, facts.setUp == nil else { return }
         pair()
     }
 
@@ -223,7 +238,7 @@ final class PhoneConnector {
         Task {
             do {
                 try await link.pair(serial: serial, model: model) { step in
-                    Task { @MainActor [weak self] in self?.reached(step) }
+                    Task { @MainActor in self.reached(step) }
                 }
                 waitFromNow()
                 hasFreshLook = false
@@ -234,6 +249,7 @@ final class PhoneConnector {
                 }
                 if facts.setUp == .done { finishSetUp() }
                 if facts.isReachable { readLook() }
+                onPaired()
             } catch {
                 change { $0.setUp = .failed(Self.words(error)) }
             }
@@ -267,7 +283,7 @@ final class PhoneConnector {
         ending?.cancel()
         looks.forget()
         addresses.forgetAddress()
-        look = nil
+        saved = nil
         sameNetworkAt = nil
         change {
             $0.pairsByItself = $0.cable == .none
@@ -275,7 +291,7 @@ final class PhoneConnector {
             $0.failures = 0
             $0.failure = nil
         }
-        onLook(nil)
+        onPhone(nil)
         try await link?.forget(serial: onCable)
     }
 
@@ -287,11 +303,18 @@ final class PhoneConnector {
         hasFreshLook = true
         Task {
             // Nothing depends on it. The next cable tries again.
-            guard let new = try? await link.look(serial: serial), facts.phone != nil, new != look else { return }
-            look = new
-            try? looks.save(new)
-            onLook(new)
+            guard let new = try? await link.look(serial: serial), facts.phone != nil else { return }
+            learn { $0.look = new }
         }
+    }
+
+    private func learn(_ edit: (inout SavedPhone) -> Void) {
+        var new = saved ?? SavedPhone()
+        edit(&new)
+        guard new != saved else { return }
+        saved = new
+        try? looks.save(new)
+        onPhone(new)
     }
 
     // MARK: - From the cable
@@ -307,6 +330,8 @@ final class PhoneConnector {
             // The user did something about it, so an old failure says nothing any more.
             if case .failed = $0.setUp { $0.setUp = nil }
         }
-        if cable == .ready { pairFirstPhone() }
+        guard cable == .ready else { return }
+        pairFirstPhone()
+        if facts.isReachable { readLook() }
     }
 }

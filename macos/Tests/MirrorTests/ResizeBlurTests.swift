@@ -110,7 +110,7 @@ struct ResizeBlurTests {
         window.surface.frames.submit(pixelBuffer: try picture())
         window.perform(.smaller)
         #expect(!window.surface.frames.isBlurred)
-        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: 600, height: 700)))
+        window.window.setContentSize(ChromeEdges.pill.window(for: CGSize(width: 600, height: 700)))
         #expect(window.surface.frames.isBlurred && window.surface.fillsView)
     }
 }

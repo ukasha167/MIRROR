@@ -9,13 +9,17 @@ extension DeskController {
         guard let server else { return }
         guard let helper = MirrorHelper.locate() else {
             linkNote = "New link: mirror-helper.jar is missing. Run make helper"
+            onProblem("A part of Mirror is missing (mirror-helper.jar). Install Mirror again.")
             return
         }
         do {
             let files = try await helper.files(with: server)
-            await startLink(LinkService(adb: AdbServer(adbPath: adbPath), files: files, store: KeychainPairingStore(),
-                                        addresses: UserDefaultsPhoneStore()))
+            let bridge = AdbServer(adbPath: adbPath)
+            let service = LinkService(adb: bridge, files: files, store: KeychainPairingStore(), addresses: UserDefaultsPhoneStore())
+            onLink(service, bridge)
+            await startLink(service)
         } catch {
+            onProblem(error.localizedDescription)
             linkNote = "New link: \(error.localizedDescription)"
         }
     }
@@ -29,13 +33,22 @@ extension DeskController {
                 self?.linkChanged(to: state, phone: phone)
             }
         }
-        do { try await service.link.start() } catch { linkNote = "New link: \(error.localizedDescription)" }
+        do {
+            try await service.link.start()
+            // A phone that is not paired changes no state, but it has to be told too.
+            let (state, phone) = (await service.link.state, await service.link.phone)
+            linkChanged(to: state, phone: phone)
+        } catch {
+            linkNote = "New link: \(error.localizedDescription)"
+            onProblem(error.localizedDescription)
+        }
     }
 
     private func linkChanged(to state: LinkState, phone: PairedPhone?) {
         linkModel = phone?.model
         linkScreen = phone?.screen.map { CGSize(width: $0.width, height: $0.height) }
         if linkState != state { linkState = state }
+        onLinkState(state, phone)
         if state == .ready { restartLostWindows() }
     }
 

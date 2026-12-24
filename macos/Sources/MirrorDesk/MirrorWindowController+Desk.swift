@@ -38,7 +38,7 @@ extension MirrorWindowController {
             overview.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
         ])
         addSwitcher(to: content)
-        window.contentMinSize = ChromeLayout.window(for: CGSize(width: ChromeLayout.minWidth, height: 360))
+        window.contentMinSize = chrome.edges.window(for: CGSize(width: ChromeLayout.minWidth, height: 360))
         addStatusLabel(over: content)
         apps.open = { [weak self] in self?.open($0) }
         apps.openWindow = { [weak self] in self?.onOpenAppWindow?($0) }
@@ -77,7 +77,7 @@ extension MirrorWindowController {
 
     func sizeDeskWindow() {
         scale.zoom = isPhone ? deskPictureSize.width / phoneSize.width : 1
-        window.setContentSize(ChromeLayout.window(for: deskPictureSize))
+        window.setContentSize(chrome.edges.window(for: deskPictureSize))
     }
 
     /// Desk mode sized to the video area as it is now, so a reconnect keeps the window's shape.

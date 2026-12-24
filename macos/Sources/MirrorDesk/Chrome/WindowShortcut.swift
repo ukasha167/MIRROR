@@ -1,7 +1,7 @@
 import AppKit
 
-/// What the keys do in a phone window. The window reads them itself: Mirror runs without a Dock
-/// icon, so it has no main menu that the user sees. A later main menu can offer the same list.
+/// What the keys do in a phone window. The debug windows read them themselves: the menu bar app has no main
+/// menu that the user sees. In the Dock app the main menu has the same commands (`MainMenu`).
 enum WindowShortcut: Equatable {
     case button(NavigationButtons.Button)
     case larger, smaller, defaultSize

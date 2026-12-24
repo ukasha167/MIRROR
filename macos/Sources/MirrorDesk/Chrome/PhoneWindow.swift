@@ -8,8 +8,8 @@ final class PhoneWindow: NSWindow {
     /// The buttons that stand in for the title bar's.
     weak var buttons: WindowButtons?
 
-    init(picture: CGSize) {
-        super.init(contentRect: CGRect(origin: .zero, size: ChromeLayout.window(for: picture)),
+    init(picture: CGSize, edges: ChromeEdges = .pill) {
+        super.init(contentRect: CGRect(origin: .zero, size: edges.window(for: picture)),
                    styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
         isReleasedWhenClosed = false

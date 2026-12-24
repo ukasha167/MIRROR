@@ -1,8 +1,8 @@
 import AppKit
 import QuartzCore
 
-/// The toolbar above the picture: window buttons, the window's name, and Android's buttons.
-/// It moves the window. `ToolbarReveal` decides when it shows.
+/// The toolbar: window buttons, the window's name, and Android's buttons. A bar above the picture, or a
+/// sheet of glass behind the whole phone (`isSheet`). It moves the window. `ToolbarReveal` decides when it shows.
 ///
 /// Hidden, it is clear but still there, so that VoiceOver finds its buttons.
 final class ToolbarView: NSView {
@@ -16,6 +16,18 @@ final class ToolbarView: NSView {
     var onLeave: () -> Void = {}
 
     private(set) var isShown = false
+    /// It fills the window behind the phone and grows out of it, with the buttons in its top edge.
+    var isSheet = false {
+        didSet {
+            guard isSheet != oldValue else { return }
+            corner = ChromeLayout.bar / 2
+            rows.forEach { $0.constant = (isSheet ? ChromeEdges.sheet.top : ChromeLayout.bar) / 2 }
+        }
+    }
+    var corner = ChromeLayout.bar / 2 { didSet { if corner != oldValue { setCorner() } } }
+    /// Where the middle of the buttons is, from the top.
+    private var rows: [NSLayoutConstraint] = []
+    private var glass = NSView()
     /// In full screen the toolbar comes from above the picture, otherwise from behind it.
     var comesFromAbove = false
 
@@ -61,7 +73,8 @@ final class ToolbarView: NSView {
         alphaValue = 0
         subtitle = ""
         fillContent()
-        let glass = Self.glass(around: content)
+        glass = Self.glass(around: content)
+        setCorner()
         glass.frame = bounds
         glass.autoresizingMask = [.width, .height]
         addSubview(glass)
@@ -92,8 +105,9 @@ final class ToolbarView: NSView {
         for view in [windowButtons, names, actions] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
-            view.centerYAnchor.constraint(equalTo: content.centerYAnchor).isActive = true
+            rows.append(view.centerYAnchor.constraint(equalTo: content.topAnchor, constant: ChromeLayout.bar / 2))
         }
+        NSLayoutConstraint.activate(rows)
         NSLayoutConstraint.activate([
             windowButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             names.leadingAnchor.constraint(equalTo: windowButtons.trailingAnchor, constant: 12),
@@ -113,10 +127,8 @@ final class ToolbarView: NSView {
 
     /// Liquid Glass, or the older blur before macOS 26.
     private static func glass(around content: NSView) -> NSView {
-        let radius = ChromeLayout.bar / 2
         if #available(macOS 26.0, *) {
             let glass = NSGlassEffectView()
-            glass.cornerRadius = radius
             glass.contentView = content
             return glass
         }
@@ -125,13 +137,20 @@ final class ToolbarView: NSView {
         blur.blendingMode = .behindWindow
         blur.state = .active
         blur.wantsLayer = true
-        blur.layer?.cornerRadius = radius
         blur.layer?.cornerCurve = .continuous
         blur.layer?.masksToBounds = true
         content.frame = blur.bounds
         content.autoresizingMask = [.width, .height]
         blur.addSubview(content)
         return blur
+    }
+
+    private func setCorner() {
+        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
+            glass.cornerRadius = corner
+        } else {
+            glass.layer?.cornerRadius = corner
+        }
     }
 
     /// The buttons come first. A name with room for only a letter or two goes.
@@ -190,6 +209,7 @@ final class ToolbarView: NSView {
 
     /// How far the toolbar is from its place, and how clear it is.
     struct Pose: Equatable {
+        /// In points. For a sheet: 0 is out, -1 is behind the phone and as small as it.
         var slide: CGFloat
         var opacity: Float
     }
@@ -198,11 +218,23 @@ final class ToolbarView: NSView {
     lazy var seen: () -> Pose = { [weak self] in
         guard let self else { return Pose(slide: 0, opacity: 0) }
         guard let layer, layer.animation(forKey: "fade") != nil, let now = layer.presentation() else { return pose(isShown) }
-        return Pose(slide: now.value(forKeyPath: "transform.translation.y") as? CGFloat ?? 0, opacity: now.opacity)
+        let slide = isSheet ? (now.transform.m11 - 1) * bounds.width / (2 * ChromeEdges.sheet.side)
+            : now.value(forKeyPath: "transform.translation.y") as? CGFloat ?? 0
+        return Pose(slide: slide, opacity: now.opacity)
+    }
+
+    /// The sheet at `slide`, between its own size and the phone's. AppKit's layers grow from their lower left corner.
+    private func sheet(at slide: CGFloat) -> CATransform3D {
+        let edges = ChromeEdges.sheet
+        guard bounds.width > 0, bounds.height > 0 else { return CATransform3DIdentity }
+        var transform = CATransform3DMakeTranslation(-slide * edges.side, -slide * edges.bottom, 0)
+        transform.m11 = 1 + slide * 2 * edges.side / bounds.width
+        transform.m22 = 1 + slide * (edges.top + edges.bottom) / bounds.height
+        return transform
     }
 
     private func pose(_ shown: Bool) -> Pose {
-        Pose(slide: shown ? 0 : comesFromAbove ? ChromeLayout.bar : -ChromeLayout.bar, opacity: shown ? 1 : 0)
+        Pose(slide: shown ? 0 : isSheet ? -1 : comesFromAbove ? ChromeLayout.bar : -ChromeLayout.bar, opacity: shown ? 1 : 0)
     }
 
     /// Starts from what the user sees, so a change of mind in the middle does not jump.
@@ -216,13 +248,23 @@ final class ToolbarView: NSView {
         layer?.add(Self.spring("opacity", from.opacity, to.opacity), forKey: "fade")
         if reducesMotion() {
             layer?.removeAnimation(forKey: "slide")
+        } else if isSheet {
+            layer?.add(Self.spring("transform", sheet(at: from.slide), sheet(at: to.slide)), forKey: "slide")
         } else {
             layer?.add(Self.spring("transform.translation.y", from.slide, to.slide), forKey: "slide")
         }
         content.layer?.removeAnimation(forKey: "fade")
         // The glass is half way out before its buttons show.
         if shown, from.opacity < 0.5, !reducesMotion() { content.layer?.add(Self.lateFade(), forKey: "fade") }
+        if !shown, isSheet { content.layer?.add(Self.earlyFade(), forKey: "fade") }
         CATransaction.commit()
+    }
+
+    /// The buttons go before their glass.
+    private static func earlyFade() -> CAAnimation {
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        (fade.values, fade.keyTimes, fade.duration) = ([1, 0, 0], [0, 0.25, 1], 0.4)
+        return fade
     }
 
     private static func lateFade() -> CAAnimation {

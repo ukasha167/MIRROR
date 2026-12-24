@@ -19,13 +19,14 @@ extension MirrorWindowController {
 
     /// The phone answers again. Starts a session when the last one ended.
     public func restartIfLost() {
-        guard !closing, status == .lost else { return }
+        guard !closing, status == .lost, mayStart() else { return }
         startSession()
     }
 
     func startSession() {
         retryTask?.cancel()
         retryTask = nil
+        firstPicture?.wait()
         status = .connecting(phone.transport)
         displayID = nil
         displayIsNew = false

@@ -162,7 +162,7 @@ struct MirrorWindowStatusTests {
         window.received(.display(7))
         window.received(.live)
         for width in [450, 480, 500] {
-            window.window.setContentSize(ChromeLayout.window(for: CGSize(width: width, height: 700)))
+            window.window.setContentSize(ChromeEdges.pill.window(for: CGSize(width: width, height: 700)))
             window.deskWindowResized()
         }
         let last = ResizeDisplay(width: 750, height: 1050, dpi: 240)
@@ -178,7 +178,7 @@ struct MirrorWindowStatusTests {
     func resizeAtStart() async {
         let session = FakeSession(followsPhone: true)
         let window = window(session)
-        window.window.setContentSize(ChromeLayout.window(for: CGSize(width: 500, height: 700)))
+        window.window.setContentSize(ChromeEdges.pill.window(for: CGSize(width: 500, height: 700)))
         window.received(.live)
         #expect(session.resizes == [ResizeDisplay(width: 750, height: 1050, dpi: 240)])
     }
