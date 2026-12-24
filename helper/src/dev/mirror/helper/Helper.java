@@ -20,14 +20,16 @@ final class Helper {
     final ConnectionTable connections = new ConnectionTable();
     final String build;
     final String model;
+    final Cork.Maker corks;
     final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
-    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, int port, String build,
-            String model) throws IOException, GeneralSecurityException {
+    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, Cork.Maker corks, int port,
+            String build, String model) throws IOException, GeneralSecurityException {
         this.timers = timers;
         this.build = build;
         this.model = model;
+        this.corks = corks;
         tls = new PinnedTls(identity.key, identity.phone, identity.mac);
         sessions = new SessionRegistry(timers, starter, home, tasks, new TaskWorkers());
         server = bind(port);

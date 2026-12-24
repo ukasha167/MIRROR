@@ -168,7 +168,8 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         welcome(reader, Channel.VIDEO);
         VideoQueue video = session.attachVideo(this::endSoon);
         if (video == null) return;
-        try {
+        try (Cork cork = helper.corks.of(raw)) {
+            out = new Cork.Stream(out, cork);
             serveMedia(reader, video);
         } finally {
             session.detachVideo(video);

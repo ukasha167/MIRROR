@@ -38,28 +38,29 @@ import java.util.stream.Stream;
 
 /** The whole helper over real TLS connections on this computer, with fake children. */
 public final class ConnectionTest {
-    private final FakeChild.Starter starter = new FakeChild.Starter();
+    final FakeChild.Starter starter = new FakeChild.Starter();
     private final FakeHome home = new FakeHome();
+    final FakeCork.Maker corks = new FakeCork.Maker();
     private final KeyPair key = Samples.key();
     private final X509Certificate certificate = Samples.certificate(key);
     private Helper helper;
     private Identity identity;
-    private TestMac mac;
+    TestMac mac;
 
     private ConnectionTest() throws Exception {}
 
-    private interface Body {
+    interface Body {
         void run(ConnectionTest test) throws Exception;
     }
 
-    private static void withHelper(Body body) throws Exception {
+    static void withHelper(Body body) throws Exception {
         Path root = Files.createTempDirectory("mirror-helper-test");
         ConnectionTest test = new ConnectionTest();
         try {
             HelperFiles files = new HelperFiles(root);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
-            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), 0, "1.0-test", "Test phone");
+            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, 0, "1.0-test", "Test phone");
             test.helper.start();
             test.mac = new TestMac(test.key, test.certificate, test.identity.phone, "127.0.0.1", test.helper.port());
             body.run(test);
@@ -71,7 +72,7 @@ public final class ConnectionTest {
         }
     }
 
-    private static void until(String what, java.util.function.BooleanSupplier done) throws Exception {
+    static void until(String what, java.util.function.BooleanSupplier done) throws Exception {
         for (int i = 0; i < 300 && !done.getAsBoolean(); i++) Thread.sleep(10);
         Check.isTrue(done.getAsBoolean(), what);
     }
@@ -339,7 +340,7 @@ public final class ConnectionTest {
     public static void aTakenPortIsReplaced() throws Exception {
         try (ServerSocket other = new ServerSocket(0)) {
             withHelper(test -> {
-                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), other.getLocalPort(), "b", "m");
+                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, other.getLocalPort(), "b", "m");
                 Check.isTrue(second.port() != other.getLocalPort() && second.port() > 0, "another port");
                 second.stop();
             });
