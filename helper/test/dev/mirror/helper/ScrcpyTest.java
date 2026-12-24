@@ -143,8 +143,10 @@ public final class ScrcpyTest {
     public static void messagesOfOurFork() {
         Check.equal(new byte[] {124, 0, 0x7a, 0x12, 0}, ControlMessages.setVideoBitRate(8_000_000));
         Check.equal(new byte[] {125}, ControlMessages.requestKeyFrame());
-        Check.equal(new byte[] {126, 1}, ControlMessages.setCapturePaused(true));
-        Check.equal(new byte[] {126, 0}, ControlMessages.setCapturePaused(false));
+        Check.equal(new byte[] {126, 1}, ControlMessages.setCapturePaused(true, false));
+        Check.equal(new byte[] {126, 2}, ControlMessages.setCapturePaused(false, true));
+        Check.equal(new byte[] {126, 3}, ControlMessages.setCapturePaused(true, true));
+        Check.equal(new byte[] {126, 0}, ControlMessages.setCapturePaused(false, false));
         Check.equal(new byte[] {127}, ControlMessages.heartbeat());
     }
 

@@ -56,9 +56,12 @@ final class ControlMessages {
         return ByteBuffer.allocate(5).put(SET_VIDEO_BIT_RATE).putInt(bitsPerSecond).array();
     }
 
-    /** Stops the encoder and the sound. After a pause, parameter sets and a key frame come first. */
-    static byte[] setCapturePaused(boolean paused) {
-        return new byte[] {SET_CAPTURE_PAUSED, (byte) (paused ? 1 : 0)};
+    /**
+     * Stops the encoder, the sound, both or neither. Byte 1 is the sum of 1 (picture) and 2 (sound).
+     * When the picture starts again, parameter sets and a key frame come first.
+     */
+    static byte[] setCapturePaused(boolean picture, boolean sound) {
+        return new byte[] {SET_CAPTURE_PAUSED, (byte) ((picture ? 1 : 0) + (sound ? 2 : 0))};
     }
 
     static byte[] startApp(String packageName) {

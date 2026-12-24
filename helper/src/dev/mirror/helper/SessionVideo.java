@@ -4,7 +4,10 @@ import dev.mirror.link.LinkMessages.LinkReport;
 import dev.mirror.link.LinkMessages.VideoConfig;
 import dev.mirror.link.LinkMessages.VideoFrame;
 
-/** The video half of a session. The session is its lock, and holds it during each call. */
+/**
+ * The video half of a session, and the pauses of its picture and sound. The session is its lock,
+ * and holds it during each call.
+ */
 final class SessionVideo {
     static final long REPORT_MS = 1_000;
 
@@ -24,7 +27,9 @@ final class SessionVideo {
     private boolean paused;
     /** Nobody has listened since the Mac went silent. */
     private boolean unheard;
+    /** What the child was told last. */
     private boolean childPaused;
+    private boolean childMuted;
     /** Frames were left out, so the next ones cannot be decoded without a key frame. */
     private boolean needsKeyFrame;
     private int bitRate;
@@ -148,13 +153,15 @@ final class SessionVideo {
 
     /**
      * Before its first parameter sets the child has not told its size, and a new connection takes
-     * over with a key frame. A pause waits for both.
+     * over with a key frame. A pause waits for both. The sound of a paused picture goes on: it stops
+     * only when nobody listens.
      */
     private void updatePause() {
         boolean wanted = unheard || (paused && config != null && next == null);
-        if (wanted == childPaused) return;
+        if (wanted == childPaused && unheard == childMuted) return;
         childPaused = wanted;
-        child.send(ControlMessages.setCapturePaused(wanted));
+        childMuted = unheard;
+        child.send(ControlMessages.setCapturePaused(childPaused, childMuted));
     }
 
     /** The control connection that gets LinkReport once a second, or null. */

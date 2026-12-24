@@ -120,7 +120,7 @@ public final class SessionTest {
         Check.equal(1, test.starter.children.size());
 
         VideoQueue video = test.session.attachVideo(() -> {});
-        Check.equal("10", test.child.pauses());
+        Check.equal("30", test.child.pauses());
         test.child.events.videoFrame(2, false, new byte[1]);
         test.child.events.videoFrame(3, true, new byte[1]);
         Check.equal(CONFIG, type(video.take()));

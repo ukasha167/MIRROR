@@ -53,7 +53,7 @@ final class FakeChild implements Child {
         return count(127);
     }
 
-    /** Each pause (1) and its end (0), in order. */
+    /** What the child had to stop, in order: 1 the picture, 2 the sound, 3 both, 0 nothing. */
     synchronized String pauses() {
         StringBuilder all = new StringBuilder();
         for (byte[] message : sent) if (message[0] == 126) all.append(message[1]);

@@ -81,6 +81,24 @@ public final class PauseTest {
         Check.equal("1", test.child.pauses());
     }
 
+    /** Music in a covered window goes on, and stops when the Mac is gone. */
+    public static void aPausedPictureKeepsItsSound() throws Exception {
+        PauseTest test = new PauseTest();
+        test.openVideo();
+        test.session.pauseVideo(test.link, true);
+        Check.equal("1", test.child.pauses());
+        test.session.lost(test.link);
+        test.timers.advance(10_000);
+        Check.equal("13", test.child.pauses());
+        FakeLink second = new FakeLink();
+        test.registry.open(Samples.request(Samples.ID), second);
+        // The picture stays paused until its own connection is back or the Mac asks for it.
+        test.session.attachAudio(() -> {});
+        Check.equal("131", test.child.pauses());
+        test.session.pauseVideo(second, false);
+        Check.equal("1310", test.child.pauses());
+    }
+
     public static void silencePausesAfterTenSeconds() throws Exception {
         PauseTest test = new PauseTest();
         test.openVideo();
@@ -88,12 +106,12 @@ public final class PauseTest {
         test.timers.advance(9_999);
         Check.equal("", test.child.pauses());
         test.timers.advance(1);
-        Check.equal("1", test.child.pauses());
+        Check.equal("3", test.child.pauses());
         FakeLink second = new FakeLink();
         test.registry.open(Samples.request(Samples.ID), second);
-        Check.equal("1", test.child.pauses());
+        Check.equal("3", test.child.pauses());
         VideoQueue video = test.session.attachVideo(() -> {});
-        Check.equal("10", test.child.pauses());
+        Check.equal("30", test.child.pauses());
         Check.equal(0, test.child.keyFrameRequests());
         test.child.events.videoConfig(new byte[] {5});
         test.frame(50, true);
@@ -106,11 +124,11 @@ public final class PauseTest {
         PauseTest test = new PauseTest();
         test.openVideo();
         test.timers.advance(10_000);
-        Check.equal("1", test.child.pauses());
+        Check.equal("3", test.child.pauses());
         test.registry.open(Samples.request(Samples.ID), new FakeLink());
         test.child.events.audioConfig(AudioCodec.PCM, new byte[0]);
         test.session.attachAudio(() -> {});
-        Check.equal("10", test.child.pauses());
+        Check.equal("30", test.child.pauses());
         test.session.attachVideo(() -> {});
         Check.equal(1, test.child.keyFrameRequests());
     }
@@ -125,7 +143,7 @@ public final class PauseTest {
         test.frame(60, true);
         Check.equal("config 3", next(video));
         Check.equal("frame 60", next(video));
-        Check.equal("10", test.child.pauses());
+        Check.equal("30", test.child.pauses());
         Check.equal(0, test.child.keyFrameRequests());
     }
 

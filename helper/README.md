@@ -23,7 +23,7 @@ All in `/data/local/tmp/mirror-helper/`. The helper sets the directory to mode 0
 | `phone.key`, `phone.crt` | Helper, at the first start | The phone's key (PKCS #8) and certificate (DER) |
 | `server-*.jar` | Helper | One session's copy of `scrcpy-server`, deleted when the session is up |
 
-`scrcpy-server` has to come from our fork at commit `c98c0f1d` or later: a stock or older one ends the session at the first message it does not know.
+`scrcpy-server` has to come from our fork at commit `10cac2be` or later: a stock or older one ends the session at the first message it does not know.
 
 `adb push` replaces a file by a new one, so the Mac may push `helper.jar` and `scrcpy-server` while a helper runs.
 
@@ -73,8 +73,8 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 - PCM that has been silent for 1 s (every sample within -1 to 1) is not sent. The next packet with sound arrives whole, and the time stamps show the gap.
 - `SetBitRate` changes the running encoder, within 2 to 24 Mbit/s. `LinkReport.bitRate` is the rate the encoder has now. It obeys a lower rate at once and needs a few seconds to fill a much higher one.
 - `RequestKeyFrame` takes about 40 ms while the picture moves. A still picture gives the encoder nothing to encode, so it starts again, which takes about 270 ms.
-- `SetVideoPaused` stops the encoder and the sound. The display and its apps go on. The first messages after a pause are `VideoConfig` and a key frame. A new video connection starts unpaused.
-- After 10 s of silence the session pauses in the same way, until a video or sound connection is back.
+- `SetVideoPaused` stops the encoder. The display, its apps and the sound go on. The first messages after a pause are `VideoConfig` and a key frame. A new video connection starts unpaused.
+- After 10 s of silence picture and sound stop, until a video or sound connection is back.
 - While a session with sound is open, the phone's speaker plays nothing, also during a pause.
 - The helper closes TCP without a TLS `close_notify`.
 - Connections over mobile data, over a VPN or at a public address, IPv6 included, are closed before TLS. The Mac has to use the phone's private or link-local address.

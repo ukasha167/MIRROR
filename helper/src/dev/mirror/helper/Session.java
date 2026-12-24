@@ -104,7 +104,7 @@ final class Session implements ChildListener {
         if (link == control && state != State.ENDED) video.setBitRate(bitsPerSecond);
     }
 
-    /** Pauses the sound too: the child has one pause for both. */
+    /** The sound goes on. */
     synchronized void pauseVideo(ControlLink link, boolean paused) {
         if (link == control && state != State.ENDED) video.pause(paused);
     }

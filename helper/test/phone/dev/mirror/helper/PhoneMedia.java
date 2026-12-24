@@ -45,7 +45,8 @@ final class PhoneMedia {
         Thread.sleep(500);
         double paused = cpu(10_000);
         resume("after 10 s");
-        Check.isTrue(paused < 1, "scrcpy-server takes " + paused + "% while paused");
+        // Reading the sound takes about 4%. In silence(), without it, the limit is 1%.
+        Check.isTrue(paused < 7, "scrcpy-server takes " + paused + "% while paused");
         PhoneCheck.ok(String.format("scrcpy-server takes %.1f%% of a core still, %.1f%% scrolling, %.1f%% paused", still, moving, paused));
 
         bitRates();
@@ -54,6 +55,7 @@ final class PhoneMedia {
         silence(id);
         session.closeSession();
         PhoneCheck.until("SessionEnded", 3_000, () -> session.ended != null);
+        soundInAPause();
     }
 
     private PhoneSession open(UUID id) throws Exception {
@@ -146,12 +148,10 @@ final class PhoneMedia {
         pause(true);
         Thread.sleep(300);
         long quiet = System.nanoTime();
-        int sound = session.soundPackets;
         scrolling.join();
         Check.equal(0, session.since(quiet).size());
-        Check.equal(sound, session.soundPackets);
         double ms = resume("after a scroll");
-        PhoneCheck.ok(String.format("nothing arrives while paused, though the list scrolls. Resumed in %.0f ms", ms));
+        PhoneCheck.ok(String.format("no picture arrives while paused, though the list scrolls. Resumed in %.0f ms", ms));
 
         pause(true);
         Thread.sleep(300);
@@ -188,6 +188,25 @@ final class PhoneMedia {
             Check.isTrue(shown == width, "the picture is " + shown + " wide after a resize to " + width);
         }
         PhoneCheck.ok("a pause 0 to 300 ms after a resize, 6 times: resumed with the new size");
+    }
+
+    /** Silence shows it without a sound: the helper leaves silent PCM out, but no silent Opus. */
+    private void soundInAPause() throws Exception {
+        session = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.OPUS, APP);
+        session.keepsVideo = false;
+        Thread.sleep(2_000);
+        pause(true);
+        Thread.sleep(1_000);
+        long quiet = System.nanoTime();
+        int before = session.soundPackets;
+        Thread.sleep(5_000);
+        int packets = session.soundPackets - before;
+        Check.equal(0, session.since(quiet).size());
+        // One packet holds 20 ms.
+        Check.isTrue(packets > 200 && packets < 300, packets + " sound packets in 5 s of a paused picture");
+        session.closeSession();
+        PhoneCheck.until("SessionEnded", 3_000, () -> session.ended != null);
+        PhoneCheck.ok(packets + " sound packets in 5 s while the picture is paused");
     }
 
     /** A frame that refers to one that was left out makes ffmpeg report an error. */
