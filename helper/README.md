@@ -56,4 +56,19 @@ Each command prints one line of JSON on standard output. It exits with 0, or wit
 {"running":true,"version":"1.0-3f9a0c1b2d4e","port":47113,"pid":4242,"certificate":"MIIB...","sessions":0,"started":true}
 ```
 
+An answer that is not JSON means that `helper.jar` is not on the phone.
+
 Pairing: push the three files, run `start`, and save `certificate`. After a new `mac.crt`, run `start` again.
+
+## What the protocol leaves open
+
+- A control connection drives one session: the one of its last `OpenSession`. A second session needs a second control connection. After `SessionEnded` the connection may open another.
+- When an `OpenSession` resumes a session, only its id counts. The size, codec, bit rate and app stay as they were.
+- `CloseSession` for an id the helper does not hold is answered with `SessionEnded`.
+- `parameterSets` and `data` are H.264 or H.265 in Annex B format. PCM is 48 kHz stereo, signed 16-bit, little-endian. `setup` for Opus is its `OpusHead`.
+- `VideoFrame.timeUs`, `AudioPacket.timeUs` and `Pong.phoneTimeUs` are the same clock.
+- When the phone cannot capture sound, `AudioConfig` arrives with codec `none`.
+- PCM that has been silent for 1 s (every sample within -1 to 1) is not sent. The next packet with sound arrives whole, and the time stamps show the gap.
+- `SetBitRate` has no effect yet, and a paused or silent session still encodes: scrcpy-server has no message for either. `LinkReport.bitRate` is the real rate.
+- The helper closes TCP without a TLS `close_notify`.
+- Connections over mobile data, over a VPN or at a public address, IPv6 included, are closed before TLS. The Mac has to use the phone's private or link-local address.
