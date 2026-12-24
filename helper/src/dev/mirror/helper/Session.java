@@ -11,6 +11,7 @@ import dev.mirror.link.LinkMessages.HomeResult;
 import dev.mirror.link.LinkMessages.ScrcpyDevice;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SessionOpened;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -41,6 +42,7 @@ final class Session implements ChildListener {
     private final Consumer<Session> onEnded;
     private final SessionVideo video;
     private final SessionHome home;
+    final SessionTasks tasks;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;
@@ -54,12 +56,14 @@ final class Session implements ChildListener {
     private Timers.Timer startLimit;
     private Timers.Timer beat;
 
-    Session(SessionRequest request, Timers timers, HomeScreen homeScreen, Consumer<Session> onEnded) {
+    Session(SessionRequest request, Timers timers, HomeScreen homeScreen, AppTasks appTasks, TaskWorkers workers,
+            Consumer<Session> onEnded) {
         this.request = request;
         this.timers = timers;
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
-        home = new SessionHome(homeScreen, this::homeStarted);
+        tasks = new SessionTasks(appTasks, workers, timers, this::answer);
+        home = new SessionHome(homeScreen, tasks::beforeCovering, this::homeStarted);
     }
 
     synchronized void start(Child.Starter starter, ControlLink first) {
@@ -96,7 +100,9 @@ final class Session implements ChildListener {
     }
 
     synchronized void sendToChild(ControlLink link, byte[] scrcpyMessage) {
-        if (link == control && state != State.ENDED) child.send(scrcpyMessage);
+        if (link != control || state == State.ENDED) return;
+        if (ControlMessages.startsApp(scrcpyMessage)) tasks.beforeCovering(() -> child.send(scrcpyMessage));
+        else child.send(scrcpyMessage);
     }
 
     synchronized void requestKeyFrame(ControlLink link) {
@@ -120,6 +126,17 @@ final class Session implements ChildListener {
     private synchronized void homeStarted(HomeResult result) {
         if (state == State.ENDED || !home.started()) return;
         if (control != null) control.send(result);
+    }
+
+    /** True while requests of this connection count. */
+    synchronized boolean isDrivenBy(ControlLink link) {
+        return link == control && state != State.ENDED;
+    }
+
+    /** The messages stay together on one connection. */
+    private synchronized void answer(List<LinkMessage> messages) {
+        if (state == State.ENDED || control == null) return;
+        for (LinkMessage message : messages) control.send(message);
     }
 
     /** The queue for a new video connection, or null when the session has ended. */
@@ -162,6 +179,7 @@ final class Session implements ChildListener {
     @Override
     public synchronized void displayOpened(int id) {
         displayId = id;
+        tasks.open(id);
         openIfReady();
     }
 
@@ -295,6 +313,6 @@ final class Session implements ChildListener {
         // The control connection stays: the Mac may open another session on it.
         control = null;
         closeConnections();
-        child.stop();
+        tasks.end(child::stop);
     }
 }

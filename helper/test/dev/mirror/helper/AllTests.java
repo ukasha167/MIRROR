@@ -7,7 +7,7 @@ import java.lang.reflect.Method;
 public final class AllTests {
     private static final Class<?>[] CLASSES = {
         RuleTest.class, FilesTest.class, ScrcpyTest.class, QueueTest.class, SessionTest.class, PauseTest.class,
-        HomeTest.class, ConnectionTest.class,
+        HomeTest.class, TasksTest.class, ConnectionTest.class,
     };
 
     public static void main(String[] args) throws Exception {

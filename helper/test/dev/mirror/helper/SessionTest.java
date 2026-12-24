@@ -15,7 +15,8 @@ public final class SessionTest {
 
     private final FakeTimers timers = new FakeTimers();
     private final FakeChild.Starter starter = new FakeChild.Starter();
-    private final SessionRegistry registry = new SessionRegistry(timers, starter, new FakeHome());
+    private final SessionRegistry registry = new SessionRegistry(timers, starter, new FakeHome(), new FakeTasks(),
+        new TaskWorkers(Runnable::run, Runnable::run));
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);
     private final FakeChild child = starter.last();

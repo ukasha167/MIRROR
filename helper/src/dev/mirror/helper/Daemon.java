@@ -41,7 +41,7 @@ final class Daemon {
         Timers timers = new SystemTimers();
         children = new ScrcpyStarter(files, timers);
         home = new HomeLauncher(timers);
-        helper = new Helper(identity, timers, children, home, Helper.PORT, Commands.VERSION, Build.MODEL);
+        helper = new Helper(identity, timers, children, home, new AndroidTasks(), Helper.PORT, Commands.VERSION, Build.MODEL);
     }
 
     /** Runs until a command stops the helper. */

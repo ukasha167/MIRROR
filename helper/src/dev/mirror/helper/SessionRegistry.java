@@ -14,12 +14,16 @@ final class SessionRegistry {
     private final Timers timers;
     private final Child.Starter starter;
     private final HomeScreen home;
+    private final AppTasks tasks;
+    private final TaskWorkers workers;
     private boolean stopping;
 
-    SessionRegistry(Timers timers, Child.Starter starter, HomeScreen home) {
+    SessionRegistry(Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, TaskWorkers workers) {
         this.timers = timers;
         this.starter = starter;
         this.home = home;
+        this.tasks = tasks;
+        this.workers = workers;
     }
 
     /** Resumes the session with this id or starts it. Null when it cannot, and then the link has failed. */
@@ -36,7 +40,8 @@ final class SessionRegistry {
             link.fail(ErrorCode.TOO_MANY_SESSIONS, "The helper holds " + LIMIT + " sessions and no more.");
             return null;
         }
-        Session session = new Session(request, timers, home, ended -> sessions.remove(ended.request.id, ended));
+        Session session = new Session(request, timers, home, tasks, workers,
+            ended -> sessions.remove(ended.request.id, ended));
         sessions.put(request.id, session);
         session.start(starter, link);
         return session;

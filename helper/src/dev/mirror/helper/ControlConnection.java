@@ -6,6 +6,8 @@ import dev.mirror.link.LinkMessages.CloseSession;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
+import dev.mirror.link.LinkMessages.GetTaskPicture;
+import dev.mirror.link.LinkMessages.ListTasks;
 import dev.mirror.link.LinkMessages.OpenSession;
 import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
@@ -13,14 +15,15 @@ import dev.mirror.link.LinkMessages.ScrcpyControl;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SetBitRate;
 import dev.mirror.link.LinkMessages.SetVideoPaused;
+import dev.mirror.link.LinkMessages.TaskCommand;
 import java.io.IOException;
 import java.util.UUID;
 
 /**
  * Serves one control connection after Welcome.
  *
- * SetBitRate, RequestKeyFrame, SetVideoPaused, OpenHome and ScrcpyControl name no session, so a control
- * connection drives one session at a time: the one of its last OpenSession.
+ * SetBitRate, RequestKeyFrame, SetVideoPaused, OpenHome, ScrcpyControl and the messages about tasks name
+ * no session, so a control connection drives one session at a time: the one of its last OpenSession.
  */
 final class ControlConnection implements ControlLink {
     /** Room for a few clipboard texts. More means that the Mac stopped reading. */
@@ -81,6 +84,9 @@ final class ControlConnection implements ControlLink {
             case SET_VIDEO_PAUSED:
             case OPEN_HOME:
             case SCRCPY_CONTROL:
+            case LIST_TASKS:
+            case GET_TASK_PICTURE:
+            case TASK_COMMAND:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
             default:
@@ -123,6 +129,15 @@ final class ControlConnection implements ControlLink {
                 return true;
             case OPEN_HOME:
                 current.openHome(this);
+                return true;
+            case LIST_TASKS:
+                if (current.isDrivenBy(this)) current.tasks.list(((ListTasks) message).request);
+                return true;
+            case GET_TASK_PICTURE:
+                if (current.isDrivenBy(this)) current.tasks.picture((GetTaskPicture) message);
+                return true;
+            case TASK_COMMAND:
+                if (current.isDrivenBy(this)) current.tasks.command((TaskCommand) message);
                 return true;
             default: {
                 byte[] control = ((ScrcpyControl) message).message;

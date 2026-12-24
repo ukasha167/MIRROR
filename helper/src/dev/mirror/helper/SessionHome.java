@@ -11,14 +11,19 @@ import java.util.function.Consumer;
  */
 final class SessionHome {
     private final HomeScreen screen;
+    private final Consumer<Runnable> beforeCovering;
     private final Consumer<HomeResult> onStarted;
     private int displayId = -1;
     private boolean wanted;
     private boolean running;
 
-    /** onStarted runs without the lock, on another thread. It has to call started() with the lock. */
-    SessionHome(HomeScreen screen, Consumer<HomeResult> onStarted) {
+    /**
+     * beforeCovering runs what it gets at once or a little later, on any thread. onStarted runs without
+     * the lock, on another thread. It has to call started() with the lock.
+     */
+    SessionHome(HomeScreen screen, Consumer<Runnable> beforeCovering, Consumer<HomeResult> onStarted) {
         this.screen = screen;
+        this.beforeCovering = beforeCovering;
         this.onStarted = onStarted;
     }
 
@@ -45,6 +50,7 @@ final class SessionHome {
         if (!wanted || running || displayId < 0) return;
         wanted = false;
         running = true;
-        screen.open(displayId, onStarted);
+        int display = displayId;
+        beforeCovering.accept(() -> screen.open(display, onStarted));
     }
 }

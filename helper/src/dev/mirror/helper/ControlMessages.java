@@ -70,6 +70,11 @@ final class ControlMessages {
         return ByteBuffer.allocate(2 + name.length).put((byte) START_APP).put((byte) name.length).put(name).array();
     }
 
+    /** For a message that problem() lets pass. */
+    static boolean startsApp(byte[] message) {
+        return message[0] == START_APP;
+    }
+
     /** Null when the message may pass, otherwise what is wrong with it. */
     static String problem(byte[] message) {
         if (message.length == 0) return "A scrcpy control message is empty.";
