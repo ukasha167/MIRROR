@@ -6,6 +6,8 @@
 #   scripts/perf.sh idle            one part: idle, app (one phone app) or desk
 #   scripts/perf.sh --link app desk the windows over the new link instead of adb. This replaces the
 #                                   phone's pairing and deletes it at the end.
+# It refuses while Settings is open on the phone, because it would scroll in what is open there. It ends
+# the Settings it started itself.
 # Build first: scripts/package-macos.sh arm64 <version>
 # CPU is in percent of one core, for the Mirror process alone. Leave the Mac idle meanwhile.
 set -e
@@ -19,6 +21,10 @@ PARTS=(${@:-idle app desk})
 MISSED=0
 PID=
 SCROLL=
+APP=com.android.settings
+# The display that Settings runs on, and the number of its task.
+SHOWN=
+TASK=
 LOG=$(mktemp -t mirror-perf)
 
 [[ -x $MIRROR && -x $ADB ]] || { echo "no release app: run scripts/package-macos.sh arm64 <version>"; exit 1; }
@@ -30,8 +36,53 @@ if $ADB -s $SERIAL shell ps -A -o ARGS | grep '^app_process.*com.genymobile.scrc
   echo "note: another Mirror or scrcpy window is open. It takes part of the phone's encoder, so close it for figures you can compare."
 fi
 
+activities() { $ADB -s $SERIAL shell dumpsys activity activities }
+
+# front <display>, with the activities as input: succeeds when $APP is in front there.
+front() {
+  sed -n "/^Display #$1 /,/^Display #/p" | grep topResumedActivity= | head -n 1 | grep -q " $APP/"
+}
+
+# tasks <display>, with the activities as input: the numbers of $APP's tasks there, front first.
+tasks() {
+  awk -v display="Display #$1 " -v app=" $APP/" '
+    /^Display #/ { on = index($0, display) == 1; task = "" }
+    on && /^  \* Task\{/ { task = substr($3, 2) }
+    on && task != "" && /ActivityRecord\{/ && index($0, app) { print task; task = "" }'
+}
+
+# Android would bring a Settings that is open to the new display. DeskTasks.holds has the same rules.
+refuse_open_app() {
+  local list=$(activities)
+  print -r -- $list | grep -q '^Display #0 ' || { echo "cannot read which apps are open on the phone"; exit 1; }
+  if print -r -- $list | awk -v affinity=":$APP " -v app=" $APP/" '
+      /^ *\* Task\{/ { inside = 1; if (match($0, / A=[0-9]+:/) && index(substr($0, RSTART + RLENGTH - 1), affinity) == 1) found = 1; next }
+      /^ ? ?[^ ]/ { inside = 0 }
+      inside && /ActivityRecord\{/ && index($0, app) { found = 1 }
+      END { exit !found }'; then
+    echo "$APP is open on the phone, and this script would take it over. Close that app on the phone (swipe it away in Recents), then run this again."
+    exit 1
+  fi
+}
+
+# Ends the Settings of this script, by its number. When its display closed already, Android moved it to the
+# phone's own one, and it stays only if the phone shows it now: someone may use it.
+end_app() {
+  [[ -n $SHOWN ]] || return 0
+  local list=$(activities) task
+  if print -r -- $list | grep -q "^Display #$SHOWN "; then
+    TASK=$(print -r -- $list | tasks $SHOWN)
+  elif print -r -- $list | front 0 || ! print -r -- $list | tasks 0 | grep -qx "$TASK"; then
+    TASK=
+  fi
+  for task in ${=TASK}; do $ADB -s $SERIAL shell am stack remove $task >/dev/null 2>&1 || true; done
+  SHOWN= TASK=
+}
+
 stop() {
-  [[ -n $SCROLL ]] && kill $SCROLL 2>/dev/null
+  # The scrolling may have ended by itself. Under set -e a failed kill would leave out the rest.
+  [[ -n $SCROLL ]] && { kill $SCROLL 2>/dev/null || true; }
+  end_app
   [[ -n $PID ]] && kill $PID 2>/dev/null && { wait $PID 2>/dev/null || true; }
   PID= SCROLL=
   return 0
@@ -65,8 +116,10 @@ displays() { $ADB -s $SERIAL shell dumpsys display | grep -oE 'displayId [0-9]+'
 
 # window <name> <gate while scrolling> <mirror-window arguments>
 window() {
-  local before=$(displays) name=$1 gate=$2 id
+  local before name=$1 gate=$2 id
   shift 2
+  refuse_open_app
+  before=$(displays)
   MIRROR_COUNT_FRAMES=1 $BIN/mirror-window $LINK $@ 2>$LOG &
   PID=$!
   # Over the link it pairs and installs the helper first.
@@ -74,14 +127,19 @@ window() {
   sleep 6
   id=$(comm -13 <(echo $before) <(displays) | tail -1)
   [[ -n $id ]] || { echo "$name: no display on the phone"; exit 1; }
+  SHOWN=$id
+  # A window of Settings has it there already. In the desk window, someone may have opened it meanwhile.
+  [[ -n $(activities | tasks $id) ]] || refuse_open_app
   $ADB -s $SERIAL shell am start --display $id -a android.settings.SETTINGS >/dev/null 2>&1
   sleep 4
+  TASK=$(activities | tasks $id | head -n 1)
   cpu "$name, still picture" 12 0.5
   # The loop runs on the phone, so starting adb does not slow the scrolling down.
-  # It stops when another app, such as a call, comes to the front (FrontApp.swift has the same loop).
+  # It looks before each swipe and stops when another app, such as a call, comes to the front
+  # (FrontApp.swift has the same look). The first swipe goes down: up answers a call on many phones.
   $ADB -s $SERIAL shell "front() { case \"\$(dumpsys activity activities | sed -n '/^Display #$id /,/^Display #/p' |
-      grep topResumedActivity= | head -n 1)\" in *' com.android.settings/'*) return 0;; esac; return 1; }
-    while front; do input -d $id swipe 500 900 500 300 180; input -d $id swipe 500 300 500 900 180; done" >/dev/null 2>&1 &
+      grep topResumedActivity= | head -n 1)\" in *' $APP/'*) return 0;; esac; return 1; }
+    while front; do input -d $id swipe 500 300 500 900 180; front || break; input -d $id swipe 500 900 500 300 180; done" >/dev/null 2>&1 &
   SCROLL=$!
   sleep 2
   local lines=$(wc -l < $LOG)
@@ -93,6 +151,9 @@ window() {
   memory "$name, memory" 50
   stop
 }
+
+# Before anything starts, on the Mac or on the phone.
+if (( ${PARTS[(I)app|desk]} )); then refuse_open_app; fi
 
 for part in $PARTS; do
   case $part in
@@ -112,7 +173,7 @@ for part in $PARTS; do
         $build >/dev/null
         BIN=$($build --show-bin-path)
       fi
-      [[ $part == app ]] && window "one app" 6 app com.android.settings || window "desk" 4 desk ;;
+      [[ $part == app ]] && window "one app" 6 app $APP || window "desk" 4 desk ;;
     *) echo "unknown part: $part"; exit 1 ;;
   esac
 done
