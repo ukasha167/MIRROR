@@ -41,8 +41,8 @@ fi
 
 # Fresh checkout every time, so a half-applied patch never leaks into a build.
 rm -rf "$SRC_DIR"
-git clone --quiet --depth 1 --branch "v$SCRCPY_VERSION" \
-    https://github.com/Genymobile/scrcpy.git "$SRC_DIR" 2>/dev/null
+git -c advice.detachedHead=false clone --quiet --depth 1 --branch "v$SCRCPY_VERSION" \
+    https://github.com/Genymobile/scrcpy.git "$SRC_DIR"
 
 for patch in "$PATCH_DIR"/*.patch; do
     echo "applying $(basename "$patch")"
