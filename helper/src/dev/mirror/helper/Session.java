@@ -44,6 +44,7 @@ final class Session implements ChildListener {
     private ControlLink control;
     private boolean resumed;
     private AudioQueue audio;
+    private final SilenceFilter silentSound = new SilenceFilter();
     private byte[] audioConfig;
     private int displayId = -1;
     private long lastHeardMs;
@@ -174,6 +175,8 @@ final class Session implements ChildListener {
 
     @Override
     public synchronized void audioPacket(long timeUs, byte[] data) {
+        // Only PCM shows whether it is silent.
+        if (request.audioCodec == AudioCodec.PCM && !silentSound.passes(data)) return;
         if (audio != null) audio.packet(frame(new AudioPacket(timeUs, data)));
     }
 

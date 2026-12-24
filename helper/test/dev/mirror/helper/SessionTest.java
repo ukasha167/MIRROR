@@ -166,6 +166,11 @@ public final class SessionTest {
         // Messages of the old connection no longer count.
         int before = test.child.keyFrameRequests();
         test.session.requestKeyFrame(test.link);
+        test.timers.advance(9_000);
+        test.session.heard(test.link);
+        test.timers.advance(1_000);
+        Check.isTrue(second.closed, "10 s after the last message of the new connection");
+        test.registry.open(Samples.request(Samples.ID), second);
         test.session.lost(test.link);
         Check.equal(before, test.child.keyFrameRequests());
         test.child.events.deviceMessage(new byte[] {1, 0, 0, 0, 0, 0, 0, 0, 1});
@@ -215,6 +220,48 @@ public final class SessionTest {
         test.child.events.videoFrame(3, true, new byte[] {43});
         byte[] next = video.take();
         Check.equal((byte) 43, next[next.length - 1]);
+    }
+
+    /** A packet of 20 ms in which every sample has this value. */
+    private static byte[] sound(int sample) {
+        byte[] pcm = new byte[3_840];
+        for (int i = 0; i < pcm.length; i += 2) {
+            pcm[i] = (byte) sample;
+            pcm[i + 1] = (byte) (sample >> 8);
+        }
+        return pcm;
+    }
+
+    public static void silentSoundStopsAfterOneSecond() throws Exception {
+        SessionTest test = new SessionTest();
+        test.child.open(57);
+        AudioQueue audio = test.session.attachAudio(() -> {});
+        test.child.events.audioConfig(dev.mirror.link.LinkMessages.AudioCodec.PCM, new byte[0]);
+        Check.equal(48, (int) audio.take()[1]);
+        int[] silence = {0, 1, -1};
+        for (int i = 0; i < 50; i++) {
+            test.child.events.audioPacket(i, sound(silence[i % 3]));
+            Check.equal((long) i, timeOf(audio.take()));
+        }
+        // From here on silence stays out. The next packet that arrives is the one with sound.
+        for (int i = 50; i < 100; i++) test.child.events.audioPacket(i, sound(silence[i % 3]));
+        byte[] start = sound(0);
+        start[start.length - 2] = 2;
+        test.child.events.audioPacket(100, start);
+        byte[] message = audio.take();
+        Check.equal(100L, timeOf(message));
+        Check.equal(start, java.util.Arrays.copyOfRange(message, 20, message.length));
+        // The second counts from the start again.
+        test.child.events.audioPacket(101, sound(0));
+        Check.equal(101L, timeOf(audio.take()));
+        for (int sample : new int[] {2, -2, 256, -256, Short.MIN_VALUE}) {
+            Check.isTrue(!SilenceFilter.isSilent(sound(sample)), "sample " + sample);
+        }
+    }
+
+    /** AudioPacket: 8 bytes of header, then the time as u64. */
+    private static long timeOf(byte[] message) {
+        return java.nio.ByteBuffer.wrap(message).getLong(8);
     }
 
     public static void eightSessionsAndNoMore() {
