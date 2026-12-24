@@ -81,11 +81,12 @@ final class AudioPlayback: @unchecked Sendable {
     func rest() { lock.withLock { stopUntilNextSound() } }
 
     /// The packets stopped without a full second of silence. The phone holds back longer silence,
-    /// and drops old packets on a slow network, so the end of a sound can go missing.
+    /// and drops old packets on a slow network, so the end of a sound can go missing. A last packet or two
+    /// may wait here: too little to start with, so they would never play.
     private func ranDry() {
         // Not on the audio thread: stopping the output waits for that thread.
         queue.async { [self] in
-            lock.withLock { if ring.queuedFrames == 0 { stopUntilNextSound() } }
+            lock.withLock { if ring.isDry { stopUntilNextSound() } }
         }
     }
 

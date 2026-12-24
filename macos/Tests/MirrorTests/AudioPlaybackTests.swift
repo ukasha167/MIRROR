@@ -92,6 +92,26 @@ struct AudioPlaybackTests {
         #expect(output.play(3840) == Array(1000..<4840))
     }
 
+    @Test("One late packet is too little to play, and does not keep the output running")
+    func shortTail() throws {
+        let (playback, output) = try setUp()
+        for i in 0..<4 { playback.play(packet(from: 100 + i * 960)) }
+        playback.settle()
+        _ = output.play(3840 + 480)
+        playback.play(packet(from: 100))
+        _ = output.play(PCMRingBuffer.dryLimit)
+        playback.settle()
+        playback.settle()
+        #expect(output.calls == ["start", "stop"])
+        // What is left of it does not play before the next sound.
+        for i in 0..<4 { playback.play(packet(from: 1000 + i * 960)) }
+        playback.settle()
+        #expect(output.play(3840) == Array(1000..<4840))
+        // A sound that waits for its output is no leftover.
+        playback.ring.hold()
+        #expect(!playback.ring.isDry)
+    }
+
     @Test("A late packet keeps the output running")
     func latePacket() throws {
         let (playback, output) = try setUp()

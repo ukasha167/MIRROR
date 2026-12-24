@@ -35,6 +35,8 @@ public final class PCMRingBuffer: @unchecked Sendable {
     }
 
     public var queuedFrames: Int { lock.withLock { queued } }
+    /// Nothing plays, and what is queued is too little to start.
+    var isDry: Bool { lock.withLock { !playing && !held && queued < startFrames } }
     private var queued: Int { (samples.count - head) / 2 }
 
     /// Empties the buffer for a new sound and plays nothing until `release`.
