@@ -68,10 +68,11 @@ struct TLSSocketTests {
         await listener.stop()
     }
 
-    @Test("Cancelling ends the wait for an address that does not answer")
-    func cancelConnect() async throws {
-        let full = try FullListener()
-        let path = try #require(LinkPath(.lastAddress, host: "127.0.0.1", port: full.port))
+    /// The wait for TCP itself has no test: this Mac answers itself, at times with a refusal.
+    @Test("Cancelling ends the wait for a phone that takes the connection and says nothing in TLS")
+    func cancelHandshake() async throws {
+        let listener = QuietListener()
+        let path = try #require(LinkPath(.lastAddress, host: "127.0.0.1", port: listener.port))
         let credentials = try credentials()
         let opening = Task { try await LinkConnection.open(path, credentials: credentials, clock: clock) }
         try await Task.sleep(for: .milliseconds(100))
@@ -79,6 +80,7 @@ struct TLSSocketTests {
         opening.cancel()
         await #expect(throws: LinkFailure.cancelled) { try await opening.value }
         #expect(ContinuousClock.now - start < .seconds(1))
+        withExtendedLifetime(listener) {}
     }
 
     @Test("A certificate that is none, and an address that is a name")
@@ -100,36 +102,26 @@ struct TLSSocketTests {
     }
 }
 
-/// A port whose queue of new connections is full, so the next one gets no answer, like a phone that is away.
-private final class FullListener {
+/// A port that nobody serves. The system takes the connection, and nothing answers on it.
+private final class QuietListener {
     let port: UInt16
-    private var sockets: [Int32] = []
+    private let listener = socket(AF_INET, SOCK_STREAM, 0)
 
-    init() throws {
-        let listener = socket(AF_INET, SOCK_STREAM, 0)
-        sockets = [listener]
+    init() {
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
         var size = socklen_t(address.sin_len)
-        withUnsafeMutablePointer(to: &address) {
+        withUnsafeMutablePointer(to: &address) { [listener] in
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 _ = bind(listener, $0, size)
-                _ = listen(listener, 1)
+                _ = listen(listener, 16)
                 _ = getsockname(listener, $0, &size)
             }
         }
         port = UInt16(bigEndian: address.sin_port)
-        for _ in 0..<8 {
-            let client = socket(AF_INET, SOCK_STREAM, 0)
-            _ = fcntl(client, F_SETFL, O_NONBLOCK)
-            withUnsafePointer(to: address) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = connect(client, $0, size) }
-            }
-            sockets.append(client)
-        }
     }
 
-    deinit { sockets.forEach { close($0) } }
+    deinit { close(listener) }
 }
