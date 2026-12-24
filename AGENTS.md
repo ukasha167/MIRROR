@@ -26,7 +26,7 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | `macos/MirrorTLS`, `macos/Sources/CMirrorTLS` | The link's TLS in Rust (`rustls`), and its C header for Swift | `scripts/build-tls.sh` builds it into `build/tls`. Only encryption goes here: sockets, messages and video stay in Swift. |
 | `protocol` | The link protocol: schema, generator, Java codec, golden frames | Change `link.json`, then run `generate.py` and `test.sh`. Never edit generated files. |
 | `helper` | The program on the phone that serves the link, as the adb shell user | New in M1. The app does not use it yet. |
-| `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | Replaced in M5 |
+| `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | Becomes the debug menu. Milestone MD puts a new Dock app beside it. |
 | `macos/Sources/MirrorDeskCLI`, `MirrorWindowCLI` | `mirror-desk` (phone checks) and `mirror-window` (one window) | Keep |
 | `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |
 | `macos/Vendor/NearbyShare` | NearDrop's Quick Share receiver with our fixes | Read its `README.md` before you update it |
@@ -43,7 +43,7 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 | `scripts/build-tls.sh`, then `cd macos && swift test` | Mac code. The first command is needed once, and after each change in `macos/MirrorTLS`. | No |
 | `cd android && ./gradlew --offline :companion:assembleRelease :companion:testDebugUnitTest` | Android app | No |
 | `make check` | Scripts parse, the Mac package builds | No |
-| `scripts/perf.sh` | CPU and memory of the release app against the gates below. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
+| `scripts/perf.sh` | CPU and memory of the release app, for information. It still fails at limits that no longer decide. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
 | `make phone-check` | Clipboard, video and parallel sessions on a real phone | Yes. It replaces the phone's clipboard. |
 
 - GitHub Actions runs everything that needs no phone on each push to `main` and each pull request (`.github/workflows/ci.yml`). It also builds scrcpy-server and keeps the file as an artifact.
@@ -75,15 +75,13 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 - Decode video in hardware, H.265 by default. M1 and M2 cannot decode AV1 in hardware.
 - On the phone, hold no wakelock and no open connection while the Mac is away.
 
-The main gates, for the Mirror process on an M1 MacBook Air, in percent of one core. The full table is in `PLAN.md` section 10.
+Smoothness decides, not CPU or memory. The full table is in `PLAN.md` section 10.
 
 | Measure | Gate |
 | --- | --- |
-| CPU, menu bar only, phone connected | 0.1% |
-| CPU, window open, still picture | 0.5% |
-| CPU, 60 fps scrolling, phone-size window | 6% |
-| Memory, menu bar only | 25 MB |
-| Memory, phone window open | 50 MB |
+| Animations that the Mac draws | No missed frame in 20 runs |
+| Scrolling an app for 60 s on the cable | Under 0.5% of frames missed or shown twice |
+| The same on 5 GHz Wi-Fi | Under 2% |
 | Window open to first live frame | 700 ms on USB, 1 s on Wi-Fi |
 | File speed against plain `adb push` | 95% |
 
