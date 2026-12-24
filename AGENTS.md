@@ -21,7 +21,10 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | Path | What it holds | What happens to it |
 | --- | --- | --- |
 | `macos/Sources/MirrorDesk` | Phone finder, windows, clipboard, file push, Quick Share glue | Rewritten in pieces from M1. Keep the wire formats, the resumable push and the tests. |
-| `macos/Sources/MirrorRenderer` | Stream reader, decoder, Metal drawing, input encoding | Keep the stream reader. M1 replaces decoding and drawing, M3 replaces input. |
+| `macos/Sources/MirrorRenderer` | Stream reader, decoder, picture layer, audio, input encoding | Reading, decoding and drawing are the M1 design. M3 replaces input. |
+| `macos/Sources/MirrorLink` | The link protocol on the Mac: codec, pairing, connections, states | New in M1. The app does not use it yet. |
+| `protocol` | The link protocol: schema, generator, Java codec, golden frames | Change `link.json`, then run `generate.py` and `test.sh`. Never edit generated files. |
+| `helper` | The program on the phone that serves the link, as the adb shell user | New in M1. The app does not use it yet. |
 | `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | Replaced in M5 |
 | `macos/Sources/MirrorDeskCLI`, `MirrorWindowCLI` | `mirror-desk` (phone checks) and `mirror-window` (one window) | Keep |
 | `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |

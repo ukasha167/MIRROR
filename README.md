@@ -3,7 +3,7 @@
 Use an Android phone from a Mac. Each phone app opens in its own Mac window while the phone stays locked on the desk, and the clipboard, files and audio follow. It runs over adb, by USB or Wi-Fi, with no root and nothing to install on the phone apart from an optional companion app.
 
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Metal](https://img.shields.io/badge/Metal-VideoToolbox_H.265-A2AAAD?logo=apple&logoColor=white)
+![VideoToolbox](https://img.shields.io/badge/VideoToolbox-H.265-A2AAAD?logo=apple&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-companion_app-7F52FF?logo=kotlin&logoColor=white)
 ![scrcpy](https://img.shields.io/badge/scrcpy--server-5.2,_5_changes-2E7D32)
 ![adb](https://img.shields.io/badge/adb-USB_·_Wi--Fi_·_mDNS-3DDC84?logo=android&logoColor=white)
@@ -17,7 +17,7 @@ Tested on a Pixel 7 Pro (Android 17, not rooted) and a MacBook Air on macOS 26.
 
 - **Desk mode.** Phone apps run on a virtual display sized to a Mac window, while the phone itself stays locked with its screen off. Someone who picks up the phone sees the lock screen.
 - **One window per app.** `mirror-window app <package>` opens a single phone app in its own Mac window.
-- **Native mirror window.** H.265 at 16 Mbit/s, decoded by VideoToolbox and drawn with Metal. It started as scrcpy's SDL window with H.264 at 8 Mbit/s, which stuttered.
+- **Native mirror window.** H.265 at 16 Mbit/s, decoded by VideoToolbox and shown by Core Animation. It started as scrcpy's SDL window with H.264 at 8 Mbit/s, which stuttered.
 - **Trackpad that feels like touch.** Two-finger scrolls become one-finger drags, so Android flings them like a real swipe. Pinch becomes two fingers.
 - **Back, Home and an Overview the Mac draws.** Android hides its own navigation on a virtual display behind the lock screen, and has no Recents there, so the Mac reads `dumpsys activity activities` and draws them.
 - **Clipboard both ways**, with server-side polling for the phone-to-Mac direction.
