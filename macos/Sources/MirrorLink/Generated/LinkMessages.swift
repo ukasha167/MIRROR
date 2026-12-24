@@ -1,0 +1,672 @@
+// Generated from protocol/link.json by protocol/generate.py. Do not edit.
+
+import Foundation
+
+public enum LinkVersion {
+    public static let major: UInt8 = 1
+    public static let minor: UInt8 = 0
+}
+
+/// The largest payload in bytes.
+public enum LinkLimit {
+    public static let beforeWelcome = 4096
+
+    public static func open(_ channel: Channel) -> Int {
+        switch channel {
+        case .control: 1048576
+        case .video: 8388608
+        case .audio: 65536
+        }
+    }
+}
+
+/// The side that sends a message.
+public enum LinkSide: Sendable {
+    case mac, phone
+}
+
+public enum Channel: UInt8, CaseIterable, Sendable {
+    case control = 1
+    case video = 2
+    case audio = 3
+}
+
+public enum VideoCodec: UInt8, CaseIterable, Sendable {
+    case h264 = 1
+    case h265 = 2
+}
+
+public enum AudioCodec: UInt8, CaseIterable, Sendable {
+    case none = 0
+    case pcm = 1
+    case opus = 2
+}
+
+public enum ErrorCode: UInt8, CaseIterable, Sendable {
+    case unsupportedVersion = 1
+    case malformedMessage = 2
+    case messageTooLarge = 3
+    case unexpectedMessage = 4
+    case unknownSession = 5
+    case tooManySessions = 6
+    case displayFailed = 7
+    case encoderFailed = 8
+    case helperStopping = 9
+}
+
+public enum EndReason: UInt8, CaseIterable, Sendable {
+    case closedByMac = 1
+    case macSilent = 2
+    case stoppedOnPhone = 3
+    case displayLost = 4
+    case helperStopping = 5
+}
+
+public enum LinkMessageType: UInt16, CaseIterable, Sendable {
+    case hello = 1
+    case welcome = 2
+    case failure = 3
+    case ping = 4
+    case pong = 5
+    case openSession = 16
+    case sessionOpened = 17
+    case closeSession = 18
+    case sessionEnded = 19
+    case setBitRate = 20
+    case requestKeyFrame = 21
+    case setVideoPaused = 22
+    case scrcpyControl = 23
+    case scrcpyDevice = 24
+    case linkReport = 25
+    case videoConfig = 32
+    case videoFrame = 33
+    case audioConfig = 48
+    case audioPacket = 49
+
+    public var sender: LinkSide {
+        switch self {
+        case .hello: .mac
+        case .welcome: .phone
+        case .failure: .phone
+        case .ping: .mac
+        case .pong: .phone
+        case .openSession: .mac
+        case .sessionOpened: .phone
+        case .closeSession: .mac
+        case .sessionEnded: .phone
+        case .setBitRate: .mac
+        case .requestKeyFrame: .mac
+        case .setVideoPaused: .mac
+        case .scrcpyControl: .mac
+        case .scrcpyDevice: .phone
+        case .linkReport: .phone
+        case .videoConfig: .phone
+        case .videoFrame: .phone
+        case .audioConfig: .phone
+        case .audioPacket: .phone
+        }
+    }
+
+    /// Nil for a message that travels on every channel.
+    public var channel: Channel? {
+        switch self {
+        case .hello: nil
+        case .welcome: nil
+        case .failure: nil
+        case .ping: .control
+        case .pong: .control
+        case .openSession: .control
+        case .sessionOpened: .control
+        case .closeSession: .control
+        case .sessionEnded: .control
+        case .setBitRate: .control
+        case .requestKeyFrame: .control
+        case .setVideoPaused: .control
+        case .scrcpyControl: .control
+        case .scrcpyDevice: .control
+        case .linkReport: .control
+        case .videoConfig: .video
+        case .videoFrame: .video
+        case .audioConfig: .audio
+        case .audioPacket: .audio
+        }
+    }
+}
+
+public enum LinkMessage: Sendable, Equatable {
+    case hello(Hello)
+    case welcome(Welcome)
+    case failure(Failure)
+    case ping(Ping)
+    case pong(Pong)
+    case openSession(OpenSession)
+    case sessionOpened(SessionOpened)
+    case closeSession(CloseSession)
+    case sessionEnded(SessionEnded)
+    case setBitRate(SetBitRate)
+    case requestKeyFrame(RequestKeyFrame)
+    case setVideoPaused(SetVideoPaused)
+    case scrcpyControl(ScrcpyControl)
+    case scrcpyDevice(ScrcpyDevice)
+    case linkReport(LinkReport)
+    case videoConfig(VideoConfig)
+    case videoFrame(VideoFrame)
+    case audioConfig(AudioConfig)
+    case audioPacket(AudioPacket)
+
+    public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
+        switch type {
+        case .hello: self = .hello(try Hello(from: &reader))
+        case .welcome: self = .welcome(try Welcome(from: &reader))
+        case .failure: self = .failure(try Failure(from: &reader))
+        case .ping: self = .ping(try Ping(from: &reader))
+        case .pong: self = .pong(try Pong(from: &reader))
+        case .openSession: self = .openSession(try OpenSession(from: &reader))
+        case .sessionOpened: self = .sessionOpened(try SessionOpened(from: &reader))
+        case .closeSession: self = .closeSession(try CloseSession(from: &reader))
+        case .sessionEnded: self = .sessionEnded(try SessionEnded(from: &reader))
+        case .setBitRate: self = .setBitRate(try SetBitRate(from: &reader))
+        case .requestKeyFrame: self = .requestKeyFrame(RequestKeyFrame(from: &reader))
+        case .setVideoPaused: self = .setVideoPaused(try SetVideoPaused(from: &reader))
+        case .scrcpyControl: self = .scrcpyControl(try ScrcpyControl(from: &reader))
+        case .scrcpyDevice: self = .scrcpyDevice(try ScrcpyDevice(from: &reader))
+        case .linkReport: self = .linkReport(try LinkReport(from: &reader))
+        case .videoConfig: self = .videoConfig(try VideoConfig(from: &reader))
+        case .videoFrame: self = .videoFrame(try VideoFrame(from: &reader))
+        case .audioConfig: self = .audioConfig(try AudioConfig(from: &reader))
+        case .audioPacket: self = .audioPacket(try AudioPacket(from: &reader))
+        }
+    }
+
+    public var payload: any LinkPayload {
+        switch self {
+        case .hello(let payload): payload
+        case .welcome(let payload): payload
+        case .failure(let payload): payload
+        case .ping(let payload): payload
+        case .pong(let payload): payload
+        case .openSession(let payload): payload
+        case .sessionOpened(let payload): payload
+        case .closeSession(let payload): payload
+        case .sessionEnded(let payload): payload
+        case .setBitRate(let payload): payload
+        case .requestKeyFrame(let payload): payload
+        case .setVideoPaused(let payload): payload
+        case .scrcpyControl(let payload): payload
+        case .scrcpyDevice(let payload): payload
+        case .linkReport(let payload): payload
+        case .videoConfig(let payload): payload
+        case .videoFrame(let payload): payload
+        case .audioConfig(let payload): payload
+        case .audioPacket(let payload): payload
+        }
+    }
+}
+
+public struct Hello: LinkPayload {
+    public static let type = LinkMessageType.hello
+    public var major: UInt8
+    public var minor: UInt8
+    public var channel: Channel
+    public var session: UUID
+    public var build: String
+
+    public init(major: UInt8, minor: UInt8, channel: Channel, session: UUID, build: String) {
+        self.major = major
+        self.minor = minor
+        self.channel = channel
+        self.session = session
+        self.build = build
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        major = try reader.u8("major")
+        minor = try reader.u8("minor")
+        channel = try reader.enumeration("channel")
+        session = try reader.id("session")
+        build = try reader.string("build")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(major, "major")
+        try writer.u8(minor, "minor")
+        try writer.enumeration(channel, "channel")
+        try writer.id(session, "session")
+        try writer.string(build, "build")
+    }
+}
+
+public struct Welcome: LinkPayload {
+    public static let type = LinkMessageType.welcome
+    public var major: UInt8
+    public var minor: UInt8
+    public var build: String
+    public var model: String
+    public var heldSessions: UInt8
+
+    public init(major: UInt8, minor: UInt8, build: String, model: String, heldSessions: UInt8) {
+        self.major = major
+        self.minor = minor
+        self.build = build
+        self.model = model
+        self.heldSessions = heldSessions
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        major = try reader.u8("major")
+        minor = try reader.u8("minor")
+        build = try reader.string("build")
+        model = try reader.string("model")
+        heldSessions = try reader.u8("heldSessions")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(major, "major")
+        try writer.u8(minor, "minor")
+        try writer.string(build, "build")
+        try writer.string(model, "model")
+        try writer.u8(heldSessions, "heldSessions")
+    }
+}
+
+public struct Failure: LinkPayload {
+    public static let type = LinkMessageType.failure
+    public var code: ErrorCode
+    public var detail: String
+
+    public init(code: ErrorCode, detail: String) {
+        self.code = code
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        code = try reader.enumeration("code")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(code, "code")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct Ping: LinkPayload {
+    public static let type = LinkMessageType.ping
+    public var sequence: UInt32
+    public var macTimeUs: UInt64
+
+    public init(sequence: UInt32, macTimeUs: UInt64) {
+        self.sequence = sequence
+        self.macTimeUs = macTimeUs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        sequence = try reader.u32("sequence")
+        macTimeUs = try reader.u64("macTimeUs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(sequence, "sequence")
+        try writer.u64(macTimeUs, "macTimeUs")
+    }
+}
+
+public struct Pong: LinkPayload {
+    public static let type = LinkMessageType.pong
+    public var sequence: UInt32
+    public var macTimeUs: UInt64
+    public var phoneTimeUs: UInt64
+
+    public init(sequence: UInt32, macTimeUs: UInt64, phoneTimeUs: UInt64) {
+        self.sequence = sequence
+        self.macTimeUs = macTimeUs
+        self.phoneTimeUs = phoneTimeUs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        sequence = try reader.u32("sequence")
+        macTimeUs = try reader.u64("macTimeUs")
+        phoneTimeUs = try reader.u64("phoneTimeUs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(sequence, "sequence")
+        try writer.u64(macTimeUs, "macTimeUs")
+        try writer.u64(phoneTimeUs, "phoneTimeUs")
+    }
+}
+
+public struct OpenSession: LinkPayload {
+    public static let type = LinkMessageType.openSession
+    public var session: UUID
+    public var width: UInt16
+    public var height: UInt16
+    public var dpi: UInt16
+    public var maxFps: UInt8
+    public var systemBars: Bool
+    public var videoCodec: VideoCodec
+    public var bitRate: UInt32
+    public var audioCodec: AudioCodec
+    public var startApp: String
+
+    public init(session: UUID, width: UInt16, height: UInt16, dpi: UInt16, maxFps: UInt8, systemBars: Bool, videoCodec: VideoCodec, bitRate: UInt32, audioCodec: AudioCodec, startApp: String) {
+        self.session = session
+        self.width = width
+        self.height = height
+        self.dpi = dpi
+        self.maxFps = maxFps
+        self.systemBars = systemBars
+        self.videoCodec = videoCodec
+        self.bitRate = bitRate
+        self.audioCodec = audioCodec
+        self.startApp = startApp
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        session = try reader.id("session")
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        dpi = try reader.u16("dpi")
+        maxFps = try reader.u8("maxFps")
+        systemBars = try reader.bool("systemBars")
+        videoCodec = try reader.enumeration("videoCodec")
+        bitRate = try reader.u32("bitRate")
+        audioCodec = try reader.enumeration("audioCodec")
+        startApp = try reader.string("startApp")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(session, "session")
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+        try writer.u16(dpi, "dpi")
+        try writer.u8(maxFps, "maxFps")
+        try writer.bool(systemBars, "systemBars")
+        try writer.enumeration(videoCodec, "videoCodec")
+        try writer.u32(bitRate, "bitRate")
+        try writer.enumeration(audioCodec, "audioCodec")
+        try writer.string(startApp, "startApp")
+    }
+}
+
+public struct SessionOpened: LinkPayload {
+    public static let type = LinkMessageType.sessionOpened
+    public var session: UUID
+    public var resumed: Bool
+    public var displayId: UInt32
+    public var width: UInt16
+    public var height: UInt16
+
+    public init(session: UUID, resumed: Bool, displayId: UInt32, width: UInt16, height: UInt16) {
+        self.session = session
+        self.resumed = resumed
+        self.displayId = displayId
+        self.width = width
+        self.height = height
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        session = try reader.id("session")
+        resumed = try reader.bool("resumed")
+        displayId = try reader.u32("displayId")
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(session, "session")
+        try writer.bool(resumed, "resumed")
+        try writer.u32(displayId, "displayId")
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+    }
+}
+
+public struct CloseSession: LinkPayload {
+    public static let type = LinkMessageType.closeSession
+    public var session: UUID
+
+    public init(session: UUID) {
+        self.session = session
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        session = try reader.id("session")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(session, "session")
+    }
+}
+
+public struct SessionEnded: LinkPayload {
+    public static let type = LinkMessageType.sessionEnded
+    public var session: UUID
+    public var reason: EndReason
+
+    public init(session: UUID, reason: EndReason) {
+        self.session = session
+        self.reason = reason
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        session = try reader.id("session")
+        reason = try reader.enumeration("reason")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(session, "session")
+        try writer.enumeration(reason, "reason")
+    }
+}
+
+public struct SetBitRate: LinkPayload {
+    public static let type = LinkMessageType.setBitRate
+    public var bitsPerSecond: UInt32
+
+    public init(bitsPerSecond: UInt32) {
+        self.bitsPerSecond = bitsPerSecond
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        bitsPerSecond = try reader.u32("bitsPerSecond")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(bitsPerSecond, "bitsPerSecond")
+    }
+}
+
+public struct RequestKeyFrame: LinkPayload {
+    public static let type = LinkMessageType.requestKeyFrame
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct SetVideoPaused: LinkPayload {
+    public static let type = LinkMessageType.setVideoPaused
+    public var paused: Bool
+
+    public init(paused: Bool) {
+        self.paused = paused
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        paused = try reader.bool("paused")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(paused, "paused")
+    }
+}
+
+public struct ScrcpyControl: LinkPayload {
+    public static let type = LinkMessageType.scrcpyControl
+    public var message: Data
+
+    public init(message: Data) {
+        self.message = message
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        message = try reader.bytes("message")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(message, "message")
+    }
+}
+
+public struct ScrcpyDevice: LinkPayload {
+    public static let type = LinkMessageType.scrcpyDevice
+    public var message: Data
+
+    public init(message: Data) {
+        self.message = message
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        message = try reader.bytes("message")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(message, "message")
+    }
+}
+
+public struct LinkReport: LinkPayload {
+    public static let type = LinkMessageType.linkReport
+    public var queuedBytes: UInt32
+    public var oldestQueuedMs: UInt16
+    public var droppedFrames: UInt32
+    public var bitRate: UInt32
+
+    public init(queuedBytes: UInt32, oldestQueuedMs: UInt16, droppedFrames: UInt32, bitRate: UInt32) {
+        self.queuedBytes = queuedBytes
+        self.oldestQueuedMs = oldestQueuedMs
+        self.droppedFrames = droppedFrames
+        self.bitRate = bitRate
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        queuedBytes = try reader.u32("queuedBytes")
+        oldestQueuedMs = try reader.u16("oldestQueuedMs")
+        droppedFrames = try reader.u32("droppedFrames")
+        bitRate = try reader.u32("bitRate")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(queuedBytes, "queuedBytes")
+        try writer.u16(oldestQueuedMs, "oldestQueuedMs")
+        try writer.u32(droppedFrames, "droppedFrames")
+        try writer.u32(bitRate, "bitRate")
+    }
+}
+
+public struct VideoConfig: LinkPayload {
+    public static let type = LinkMessageType.videoConfig
+    public var codec: VideoCodec
+    public var width: UInt16
+    public var height: UInt16
+    public var parameterSets: Data
+
+    public init(codec: VideoCodec, width: UInt16, height: UInt16, parameterSets: Data) {
+        self.codec = codec
+        self.width = width
+        self.height = height
+        self.parameterSets = parameterSets
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        codec = try reader.enumeration("codec")
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        parameterSets = try reader.bytes("parameterSets")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(codec, "codec")
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
+        try writer.bytes(parameterSets, "parameterSets")
+    }
+}
+
+public struct VideoFrame: LinkPayload {
+    public static let type = LinkMessageType.videoFrame
+    public var timeUs: UInt64
+    public var keyFrame: Bool
+    public var data: Data
+
+    public init(timeUs: UInt64, keyFrame: Bool, data: Data) {
+        self.timeUs = timeUs
+        self.keyFrame = keyFrame
+        self.data = data
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        timeUs = try reader.u64("timeUs")
+        keyFrame = try reader.bool("keyFrame")
+        data = try reader.bytes("data")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u64(timeUs, "timeUs")
+        try writer.bool(keyFrame, "keyFrame")
+        try writer.bytes(data, "data")
+    }
+}
+
+public struct AudioConfig: LinkPayload {
+    public static let type = LinkMessageType.audioConfig
+    public var codec: AudioCodec
+    public var sampleRate: UInt32
+    public var channels: UInt8
+    public var setup: Data
+
+    public init(codec: AudioCodec, sampleRate: UInt32, channels: UInt8, setup: Data) {
+        self.codec = codec
+        self.sampleRate = sampleRate
+        self.channels = channels
+        self.setup = setup
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        codec = try reader.enumeration("codec")
+        sampleRate = try reader.u32("sampleRate")
+        channels = try reader.u8("channels")
+        setup = try reader.bytes("setup")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(codec, "codec")
+        try writer.u32(sampleRate, "sampleRate")
+        try writer.u8(channels, "channels")
+        try writer.bytes(setup, "setup")
+    }
+}
+
+public struct AudioPacket: LinkPayload {
+    public static let type = LinkMessageType.audioPacket
+    public var timeUs: UInt64
+    public var data: Data
+
+    public init(timeUs: UInt64, data: Data) {
+        self.timeUs = timeUs
+        self.data = data
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        timeUs = try reader.u64("timeUs")
+        data = try reader.bytes("data")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u64(timeUs, "timeUs")
+        try writer.bytes(data, "data")
+    }
+}

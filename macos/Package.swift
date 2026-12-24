@@ -21,6 +21,11 @@ let package = Package(
         .package(url: "https://github.com/leif-ibsen/BigInt", exact: "1.9.0"),
     ],
     targets: [
+        // The wire protocol between the Mac and the phone. See protocol/README.md.
+        .target(
+            name: "MirrorLink",
+            path: "Sources/MirrorLink"
+        ),
         .target(
             name: "MirrorRenderer",
             dependencies: [],
@@ -64,6 +69,7 @@ let package = Package(
             dependencies: [
                 "MirrorRenderer",
                 "MirrorDesk",
+                "MirrorLink",
                 "NearbyShare"
             ],
             path: "Tests/MirrorTests"
