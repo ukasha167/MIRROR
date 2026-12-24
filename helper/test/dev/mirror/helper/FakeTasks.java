@@ -17,6 +17,8 @@ final class FakeTasks implements AppTasks {
     final Set<Integer> blocked = new HashSet<>();
     /** Thrown by every call when set. */
     RuntimeException problem;
+    /** Thrown by every call for a task when set. */
+    Error error;
     /** Thrown for this task alone. */
     int refused = -1;
 
@@ -35,6 +37,7 @@ final class FakeTasks implements AppTasks {
 
     private void check(int task) {
         if (problem != null) throw problem;
+        if (task != 0 && error != null) throw error;
         if (task == refused) throw new IllegalStateException("Android refuses.");
     }
 

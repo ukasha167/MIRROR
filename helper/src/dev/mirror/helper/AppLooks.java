@@ -70,8 +70,8 @@ final class AppLooks {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
             return out.size() <= LARGEST_ICON_BYTES ? out.toByteArray() : NONE;
-        } catch (RuntimeException e) {
-            // An app may hold any drawable, also one that fails.
+        } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
+            // An app may hold any drawable, also one that fails or is too large.
             return NONE;
         } finally {
             bitmap.recycle();

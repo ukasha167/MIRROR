@@ -190,6 +190,38 @@ public final class TasksTest {
         Check.isTrue(test.child.stopped, "closed");
     }
 
+    public static void anAppTooLargeForTheMemoryDoesNotEndTheHelper() {
+        for (Error error : List.of(new OutOfMemoryError("a huge icon"), new StackOverflowError())) {
+            TasksTest test = new TasksTest();
+            test.tasks.error = error;
+            test.session.tasks.picture(new GetTaskPicture(6, 11));
+            test.run();
+            TaskResult failed = test.link.last(TaskResult.class);
+            Check.isTrue(failed.request == 6 && failed.outcome == TaskOutcome.FAILED, "answered");
+            // One picture that fails does not take the list away.
+            test.session.tasks.list(4);
+            test.run();
+            Check.equal(TaskOutcome.DONE, test.link.last(TaskList.class).outcome);
+            test.session.openHome(test.link);
+            test.run();
+            Check.equal(List.of(OURS), test.home.displays());
+            test.session.end(EndReason.CLOSED_BY_MAC);
+            test.run();
+            Check.isTrue(test.child.stopped, "closed");
+        }
+        // Any other Error is a mistake in the helper, and stays visible.
+        TasksTest test = new TasksTest();
+        test.tasks.error = new AssertionError("a mistake");
+        test.session.tasks.picture(new GetTaskPicture(6, 11));
+        try {
+            test.run();
+        } catch (AssertionError e) {
+            Check.equal("a mistake", e.getMessage());
+            return;
+        }
+        throw new AssertionError("swallowed");
+    }
+
     public static void aMacThatFloodsIsAnswered() {
         TasksTest test = new TasksTest();
         for (int i = 0; i <= SessionTasks.MOST_JOBS; i++) test.session.tasks.list(i);

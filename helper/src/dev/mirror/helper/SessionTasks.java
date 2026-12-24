@@ -22,6 +22,9 @@ import java.util.function.Consumer;
  * something with a task only if it is there at that moment.
  *
  * Calls return at once: the work runs on TaskWorkers, without the session's lock.
+ *
+ * An app may hold a picture that does not fit in memory, or one nested too deep. So these two Errors are
+ * caught as well: on a thread of its own each would end the helper, and with it every session.
  */
 final class SessionTasks {
     /** More than one window can show at a glance. */
@@ -123,7 +126,7 @@ final class SessionTasks {
         workers.commands.execute(() -> {
             try {
                 if (!started.get()) work.run();
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
                 Trace.log("The apps on a display stay as they are", e);
             } finally {
                 limit.cancel();
@@ -144,7 +147,7 @@ final class SessionTasks {
                 result = ended ? List.of() : job.run();
             } catch (UnsupportedOperationException e) {
                 result = List.of(problem.of(TaskOutcome.NOT_SUPPORTED, detail(e)));
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
                 Trace.log("A task request failed", e);
                 result = List.of(problem.of(TaskOutcome.FAILED, detail(e)));
             } finally {
@@ -187,7 +190,7 @@ final class SessionTasks {
             work.run();
         } catch (UnsupportedOperationException e) {
             throw e;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
             Trace.log(problem, e);
         }
     }
@@ -210,7 +213,7 @@ final class SessionTasks {
         return new TaskResult(request, task, TaskOutcome.NOT_ON_DISPLAY, "Task " + task + " is not on this session's display.");
     }
 
-    private static String detail(RuntimeException e) {
+    private static String detail(Throwable e) {
         String text = e.getMessage();
         return ControlConnection.shorten(text == null ? e.getClass().getSimpleName() : text);
     }
