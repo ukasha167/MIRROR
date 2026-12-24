@@ -101,7 +101,7 @@ public final class ConnectionTest {
 
             control.send(new CloseSession(Samples.ID));
             Check.equal(EndReason.CLOSED_BY_MAC, control.next(SessionEnded.class).reason);
-            Check.isTrue(child.stopped, "stopped");
+            until("the child stops", () -> child.stopped);
             Check.isTrue(video.ends() && audio.ends(), "video and sound close");
 
             // The control connection goes on, and closing twice does no harm.
