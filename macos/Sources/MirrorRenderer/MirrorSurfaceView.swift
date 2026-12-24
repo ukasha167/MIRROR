@@ -96,7 +96,7 @@ public final class MirrorSurfaceView: NSView {
 
     public override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        onControl?(ScrcpyControlEncoder.backOrScreenOnTap())
+        ScrcpyControlEncoder.backOrScreenOnTap().forEach { onControl?($0) }
     }
 
     public override func scrollWheel(with event: NSEvent) {

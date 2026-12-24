@@ -183,15 +183,19 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         window.setFrameOrigin(NSPoint(x: old.midX - new.width / 2, y: old.midY - new.height / 2))
     }
 
-    private func send(_ button: NavigationButtons.Button) {
+    func send(_ button: NavigationButtons.Button) {
         if isDesk, deskHandles(button) { return }
         switch button {
-        case .back: session.sendControl(ScrcpyControlEncoder.tapKeycode(ScrcpyControlEncoder.AndroidKeyCode.back.rawValue))
-        case .home: session.sendControl(ScrcpyControlEncoder.tapKeycode(ScrcpyControlEncoder.AndroidKeyCode.home.rawValue))
-        case .recents: session.sendControl(ScrcpyControlEncoder.tapKeycode(ScrcpyControlEncoder.AndroidKeyCode.appSwitch.rawValue))
+        case .back: press(.back)
+        case .home: press(.home)
+        case .recents: press(.appSwitch)
         case .notifications: session.sendControl(ScrcpyControlEncoder.expandNotificationPanel())
         case .apps: break
         }
+    }
+
+    private func press(_ key: ScrcpyControlEncoder.AndroidKeyCode) {
+        ScrcpyControlEncoder.tapKeycode(key.rawValue).forEach { session.sendControl($0) }
     }
 
     func runAdb(_ arguments: [String]) {

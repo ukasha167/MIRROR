@@ -126,15 +126,14 @@ public enum ScrcpyControlEncoder {
         Data([MessageType.backOrScreenOn.rawValue, action.rawValue])
     }
 
-    /// Encodes both down and up `TYPE_BACK_OR_SCREEN_ON` events back-to-back.
-    public static func backOrScreenOnTap() -> Data {
-        backOrScreenOn(action: .down) + backOrScreenOn(action: .up)
+    /// Down and up. Two messages, because the link takes one at a time.
+    public static func backOrScreenOnTap() -> [Data] {
+        [backOrScreenOn(action: .down), backOrScreenOn(action: .up)]
     }
 
-    /// Encodes a single-key tap (`down` followed by `up`) using `TYPE_INJECT_KEYCODE`.
-    public static func tapKeycode(_ keycode: Int32, metaState: Int32 = 0) -> Data {
-        injectKeycode(action: .down, keycode: keycode, repeatCount: 0, metaState: metaState)
-            + injectKeycode(action: .up, keycode: keycode, repeatCount: 0, metaState: metaState)
+    /// One press of a key: down, then up. Two messages, because the link takes one at a time.
+    public static func tapKeycode(_ keycode: Int32, metaState: Int32 = 0) -> [Data] {
+        [.down, .up].map { injectKeycode(action: $0, keycode: keycode, repeatCount: 0, metaState: metaState) }
     }
 
     /// Encodes `TYPE_SET_DISPLAY_POWER` (2 bytes: `[0]=10`, `[1]=on?1:0`).
