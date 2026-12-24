@@ -38,9 +38,9 @@ final class PhoneMedia {
         Thread.sleep(4_000);
 
         double still = cpu(10_000);
-        Thread scrolling = session.scroll(10_500);
+        Touches.Scroll scrolling = session.touches.scroll(10_500);
         double moving = cpu(10_000);
-        scrolling.join();
+        scrolling.finish();
         pause(true);
         Thread.sleep(500);
         double paused = cpu(10_000);
@@ -85,7 +85,7 @@ final class PhoneMedia {
 
     private void bitRates() throws Exception {
         int[] wanted = {2_000_000, 16_000_000, 2_000_000, 16_000_000};
-        Thread scrolling = session.scroll(wanted.length * 8_000);
+        Touches.Scroll scrolling = session.touches.scroll(wanted.length * 8_000);
         long[] measured = new long[wanted.length];
         for (int i = 0; i < wanted.length; i++) {
             session.control.send(new SetBitRate(wanted[i]));
@@ -97,7 +97,7 @@ final class PhoneMedia {
             measured[i] /= 5;
             Check.equal((long) wanted[i], session.report.bitRate);
         }
-        scrolling.join();
+        scrolling.finish();
         String all = "at 2, 16, 2 and 16 Mbit/s: " + Arrays.toString(measured) + " bytes per second";
         long low = Math.max(measured[0], measured[2]);
         Check.isTrue(low < 300_000 && measured[1] > low && measured[3] > 2 * low, all);
@@ -111,13 +111,13 @@ final class PhoneMedia {
             Thread.sleep(2_000);
             still.add(keyFrame());
         }
-        Thread scrolling = session.scroll(11_000);
+        Touches.Scroll scrolling = session.touches.scroll(11_000);
         List<Double> moving = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             Thread.sleep(1_000);
             moving.add(keyFrame());
         }
-        scrolling.join();
+        scrolling.finish();
         PhoneCheck.print("RequestKeyFrame to key frame, still picture", still);
         PhoneCheck.print("RequestKeyFrame to key frame, moving picture", moving);
         Check.isTrue(Collections.max(still) < 1_000 && Collections.max(moving) < 1_000, "within 1 s");
@@ -143,12 +143,12 @@ final class PhoneMedia {
     }
 
     private void pauses() throws Exception {
-        Thread scrolling = session.scroll(4_000);
+        Touches.Scroll scrolling = session.touches.scroll(4_000);
         Thread.sleep(1_000);
         pause(true);
         Thread.sleep(300);
         long quiet = System.nanoTime();
-        scrolling.join();
+        scrolling.finish();
         Check.equal(0, session.since(quiet).size());
         double ms = resume("after a scroll");
         PhoneCheck.ok(String.format("no picture arrives while paused, though the list scrolls. Resumed in %.0f ms", ms));
@@ -157,7 +157,7 @@ final class PhoneMedia {
         Thread.sleep(300);
         session.restartRecording();
         resume("before the pairs");
-        scrolling = session.scroll(9_000);
+        scrolling = session.touches.scroll(9_000);
         List<Double> pairs = new ArrayList<>();
         for (int i = 0; i < 20; i++) {
             pause(true);
@@ -165,7 +165,7 @@ final class PhoneMedia {
             pairs.add(resume("in pair " + i));
             Thread.sleep(150);
         }
-        scrolling.join();
+        scrolling.finish();
         session.keepsVideo = false;
         decode(session.recording());
         PhoneCheck.print("20 pairs of pause and resume, resume to key frame", pairs);

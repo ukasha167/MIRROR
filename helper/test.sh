@@ -14,6 +14,8 @@ classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 # Daemon, ManagementClient, ScrcpyChild and ScrcpyStarter need Android, and Commands and Main need those.
 sources=$(grep -L 'import android\.' src/dev/mirror/helper/*.java | grep -v -e /Commands.java -e /Main.java -e /ScrcpyStarter.java)
+# The checks on a real phone only have to compile here.
 # shellcheck disable=SC2086
-javac --release 11 -Xlint:all -Werror -d "$classes" $sources ../protocol/java/dev/mirror/link/*.java test/dev/mirror/helper/*.java
+javac --release 11 -Xlint:all -Werror -d "$classes" $sources ../protocol/java/dev/mirror/link/*.java test/dev/mirror/helper/*.java \
+    test/phone/dev/mirror/helper/*.java
 java -ea -cp "$classes" dev.mirror.helper.AllTests

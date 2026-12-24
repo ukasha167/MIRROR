@@ -58,6 +58,12 @@ public final class PhoneCheck {
         return out;
     }
 
+    /** Throws unless the app is in front. The error does not name the other one, which is the owner's. */
+    static void requireInFront(String app, long display) throws Exception {
+        if (PhoneDump.isInFront(app, display, shell("dumpsys activity activities"))) return;
+        throw new IOException(app + " is not in front any more, so the check stopped touching the screen");
+    }
+
     /** scrcpy-server processes with the options that only the helper uses together. */
     private static long children() throws Exception {
         return shell("ps -A -o ARGS").lines()
@@ -129,11 +135,11 @@ public final class PhoneCheck {
         // Time for the app to open.
         Thread.sleep(3_000);
         // AC, then 5 four times.
-        first.tap(12, 55);
+        first.touches.tap(12, 55);
         Thread.sleep(700);
         int still = first.frames;
         for (int i = 0; i < 4; i++) {
-            first.tap(37, 74);
+            first.touches.tap(37, 74);
             Thread.sleep(300);
         }
         Thread.sleep(700);

@@ -16,7 +16,6 @@ import dev.mirror.link.LinkMessages.VideoConfig;
 import dev.mirror.link.LinkMessages.VideoFrame;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +29,8 @@ final class PhoneSession {
     final TestMac.Link control;
     final SessionOpened opened;
     final double openedMs;
+    /** They look at the app in front first: a call can open over it on this display. */
+    final Touches touches;
     TestMac.Link video;
     TestMac.Link audio;
     VideoConfig config;
@@ -78,6 +79,8 @@ final class PhoneSession {
         startPings();
         opened = control.next(SessionOpened.class);
         openedMs = (System.nanoTime() - start) / 1e6;
+        touches = new Touches(opened.width, opened.height, 16, message -> control.send(new ScrcpyControl(message)),
+            () -> PhoneCheck.requireInFront(app, opened.displayId));
         control.socket.setSoTimeout(0);
         Threads.start("control", this::readControl);
 
@@ -150,39 +153,6 @@ final class PhoneSession {
         } catch (IOException e) {
             // Closed.
         }
-    }
-
-    /** A tap at a place given in percent of the width and height. */
-    void tap(int x, int y) throws IOException {
-        control.send(new ScrcpyControl(touch(0, x, y, 0xffff)));
-        control.send(new ScrcpyControl(touch(1, x, y, 0)));
-    }
-
-    /** Drags up and down on another thread until the time is over. */
-    Thread scroll(long ms) {
-        return Threads.start("scroll", () -> {
-            long end = System.nanoTime() + ms * 1_000_000;
-            try {
-                for (int i = 0; System.nanoTime() < end; i++) {
-                    boolean up = i / 4 % 2 == 0;
-                    control.send(new ScrcpyControl(touch(0, 50, up ? 80 : 25, 0xffff)));
-                    for (int step = 1; step <= 20; step++) {
-                        Thread.sleep(16);
-                        int moved = 55 * step / 20;
-                        control.send(new ScrcpyControl(touch(2, 50, up ? 80 - moved : 25 + moved, 0xffff)));
-                    }
-                    control.send(new ScrcpyControl(touch(1, 50, up ? 25 : 80, 0)));
-                }
-            } catch (IOException | InterruptedException e) {
-                // The connection closed.
-            }
-        });
-    }
-
-    private byte[] touch(int action, int x, int y, int pressure) {
-        return ByteBuffer.allocate(32).put((byte) 2).put((byte) action).putLong(-2)
-            .putInt(opened.width * x / 100).putInt(opened.height * y / 100).putShort((short) opened.width).putShort((short) opened.height)
-            .putShort((short) pressure).putInt(0).putInt(0).array();
     }
 
     /** Asks the encoder for a key frame and waits for it. */
