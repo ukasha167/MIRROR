@@ -1,5 +1,6 @@
 package dev.mirror.companion.home
 
+import kotlin.math.abs
 import kotlin.math.floor
 
 /** How many icons fit, for one size of the display and one text size. All sizes are in dp. */
@@ -35,15 +36,31 @@ fun <T> pagesOf(items: List<T>, pageSize: Int): List<List<T>> =
     if (items.isEmpty()) listOf(emptyList()) else items.chunked(pageSize.coerceAtLeast(1))
 
 /**
- * The page to stop at when the trackpad goes quiet. A scroll moves at most one page, and a
- * tenth of a page is enough to turn it.
+ * How much of a page has to move to turn it. Two fingers on a trackpad slow down before they lift, so
+ * a swipe is seldom fast enough to turn the page by its speed, and half a page is a long way for them.
  */
+const val PAGE_TURN = 0.1f
+
+/** The page to stop at when a mouse wheel goes quiet. A scroll moves at most one page. */
 fun pageAfterScroll(startPage: Int, position: Float, pageCount: Int): Int {
     val moved = position - startPage
     val target = when {
-        moved > 0.1f -> startPage + 1
-        moved < -0.1f -> startPage - 1
+        moved > PAGE_TURN -> startPage + 1
+        moved < -PAGE_TURN -> startPage - 1
         else -> startPage
     }
     return target.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+}
+
+/**
+ * Which way a scroll with a wheel goes. Its first event decides for all: choosing again for each one
+ * would turn the page back whenever a slanted scroll has more of the other direction.
+ */
+class ScrollAxis {
+    private var sideways = false
+
+    fun along(across: Float, down: Float, isFirst: Boolean): Float {
+        if (isFirst) sideways = abs(across) > abs(down)
+        return if (sideways) across else down
+    }
 }

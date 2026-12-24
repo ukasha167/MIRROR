@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ fun HomePager(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
         pager,
         modifier.then(ui.places.track(Places.GRID)),
         beyondViewportPageCount = 1,
+        flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = PAGE_TURN),
         userScrollEnabled = state.drag == null && !state.covered,
     ) { page ->
         Cells(ui, pages.getOrElse(page) { emptyList() }, Area.Grid, page * layout.pageSize, layout.columns, layout.rows)

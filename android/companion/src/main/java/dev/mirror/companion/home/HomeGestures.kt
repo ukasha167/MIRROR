@@ -19,7 +19,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 private enum class Press { Up, Moved, Cancelled }
 
@@ -152,12 +151,16 @@ private fun dragInsideFolder(point: Offset, item: HomeItem, state: HomeState, pl
     if (index >= 0) state.dragInFolder(index)
 }
 
-/** The pages follow two fingers on the Mac's trackpad, or a mouse wheel, and settle when it goes quiet. */
+/**
+ * The pages follow a mouse wheel and settle when it goes quiet. The Mac's trackpad comes as a finger,
+ * which the pager itself follows.
+ */
 fun Modifier.trackpadPaging(pager: PagerState, scope: CoroutineScope, rtl: Boolean, enabled: () -> Boolean): Modifier =
     pointerInput(pager, rtl) {
         var settle: Job? = null
         var quiet = true
         var start = 0
+        val axis = ScrollAxis()
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -165,8 +168,8 @@ fun Modifier.trackpadPaging(pager: PagerState, scope: CoroutineScope, rtl: Boole
                 val delta = event.changes.first().scrollDelta
                 event.changes.forEach { it.consume() }
                 val across = if (rtl) -delta.x else delta.x
-                val along = if (abs(delta.x) > abs(delta.y)) across else delta.y
                 if (quiet) start = pager.targetPage
+                val along = axis.along(across, delta.y, isFirst = quiet)
                 quiet = false
                 settle?.cancel()
                 val width = pager.layoutInfo.pageSize.coerceAtLeast(1)

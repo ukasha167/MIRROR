@@ -34,6 +34,15 @@ class HomeGeometryTest {
         assertEquals(4, pageAfterScroll(4, 4.5f, 5))
     }
 
+    @Test fun aSlantedScrollKeepsTheWayItBegan() {
+        val axis = ScrollAxis()
+        // More down than across in the middle: the page must not turn back.
+        assertEquals(listOf(3f, 2f, 3f), listOf(
+            axis.along(3f, -1f, isFirst = true), axis.along(2f, -4f, isFirst = false), axis.along(3f, -1f, isFirst = false),
+        ))
+        assertEquals(-2f, axis.along(1f, -2f, isFirst = true))
+    }
+
     @Test fun cellsCountFromTheReadingSide() {
         val left = CellGrid(4, 2, 400f, 200f, rtl = false)
         assertEquals(CellGrid.Hit(5, 0.5f), left.at(150f, 150f))
