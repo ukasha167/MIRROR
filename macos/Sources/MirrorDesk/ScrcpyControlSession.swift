@@ -42,6 +42,8 @@ public final class ScrcpyControlSession: @unchecked Sendable {
     public var onMessage: (@Sendable (ScrcpyDeviceMessage) -> Void)?
     public var onClose: (@Sendable (String) -> Void)?
 
+    private var cleanUp: Task<Void, Never>?
+
     public init(adb: AdbClient, serial: String, server: ScrcpyServer) {
         self.adb = adb
         self.serial = serial
@@ -121,11 +123,15 @@ public final class ScrcpyControlSession: @unchecked Sendable {
         guard port != 0 else { return }
         let (adb, serial, port, file) = (self.adb, self.serial, self.port, names.remoteFile)
         self.port = 0
-        Task {
+        cleanUp = Task {
             try? await adb.removeForward(serial: serial, localPort: port)
             _ = try? await adb.adb(["-s", serial, "shell", "rm", "-f", file])
         }
     }
+
+    /// Waits until the forward and the server file are gone. A program that exits right after
+    /// its session needs this, or the file stays on the phone.
+    public func finishCleanUp() async { await cleanUp?.value }
 
     private func startReader() {
         let socket = fd

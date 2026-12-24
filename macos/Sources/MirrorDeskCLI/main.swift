@@ -175,6 +175,8 @@ case "clipboard-roundtrip":
     a.send(ScrcpyControlWire.setClipboard(toB))
     guard waitB.wait(seconds: 4) else { fail("Mac-to-phone: session B never saw \(toB)") }
     print("Mac-to-phone ok")
+    await a.finishCleanUp()
+    await b.finishCleanUp()
     print("PASS: clipboard round trip on \(phone.serial)")
 
 case "companion":
