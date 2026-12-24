@@ -29,6 +29,7 @@ public final class DeskController: ObservableObject {
 
     private var adb: AdbClient?
     private var server: ScrcpyServer?
+    private let locator: (AdbClient) -> PhoneLocator
     private var clipboard: ClipboardBridge?
     private var clipboardSerial: String?
     private var windows: [WindowKind: MirrorWindowController] = [:]
@@ -45,7 +46,25 @@ public final class DeskController: ObservableObject {
     /// Wi-Fi measured on the test network, leaving room for the 1 MB/s video.
     public static let wifiPushLimitWithMirror = 3_000_000
 
-    public init() {
+    /// The running app: finds the tools, receives Quick Share and checks for the phone.
+    public convenience init() {
+        self.init(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) })
+        quickShareReceiver.start()
+        quitWatcher = QuitWatcher { [weak self] in self?.shutdown() }
+        refreshTask = Task { [weak self] in
+            await self?.setUpTools()
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(nanoseconds: Self.refreshInterval * 1_000_000_000)
+            }
+        }
+    }
+
+    /// Starts nothing by itself. Tests pass a fake adb and call `refresh`.
+    init(adb: AdbClient?, server: ScrcpyServer?, locator: @escaping (AdbClient) -> PhoneLocator) {
+        self.adb = adb
+        self.server = server
+        self.locator = locator
         let target = self.target
         files = FileDropQueue { url, progress in
             try target.pusher().push(url, progress: progress)
@@ -57,15 +76,6 @@ public final class DeskController: ObservableObject {
         }
         files.onRetry = { [weak self] in Task { await self?.refresh() } }
         quickShareReceiver.onChange = { [weak self] in self?.quickShare = $0 }
-        quickShareReceiver.start()
-        quitWatcher = QuitWatcher { [weak self] in self?.shutdown() }
-        refreshTask = Task { [weak self] in
-            await self?.setUpTools()
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(nanoseconds: Self.refreshInterval * 1_000_000_000)
-            }
-        }
     }
 
     /// One line for the menu, such as "Quick Share: receiving photo.jpg from Pixel 7 Pro".
@@ -113,29 +123,35 @@ public final class DeskController: ObservableObject {
     public func refresh() async {
         guard let adb else { return }
         do {
-            let found = try await PhoneLocator(adb: adb).locate()
+            let found = try await locator(adb).locate()
             if !clearedPhone {
                 await adb.removeOwnServerFiles(serial: found.serial)
                 clearedPhone = true
             }
             let switchedToUsb = phone?.serial != found.serial && found.transport == .usb && phone?.transport == .wifi
-            phone = found
+            publish(\.phone, found)
             updateTarget()
             // A push over Wi-Fi moves to the cable, about 5 times faster here, and continues
             // from the last finished segment.
             if switchedToUsb, files.isSending { files.restartCurrent() }
             windows.values.forEach { $0.use(found) }
-            if server != nil { status = "Ready" }
+            if server != nil { publish(\.status, "Ready") }
             if clipboardSerial != nil && clipboardSerial != found.serial {
                 // USB was unplugged (or plugged in): move clipboard sync to the new transport.
                 stopClipboard()
             }
             startClipboardIfNeeded()
         } catch {
-            phone = nil
-            status = "\(error)"
+            publish(\.phone, nil)
+            publish(\.status, "\(error)")
             stopClipboard()
         }
+    }
+
+    /// Assigning a `@Published` property redraws the menu bar icon even when the value is the
+    /// same. Use this for anything `refresh` sets, since it runs every 5 s.
+    private func publish<Value: Equatable>(_ property: ReferenceWritableKeyPath<DeskController, Value>, _ value: Value) {
+        if self[keyPath: property] != value { self[keyPath: property] = value }
     }
 
     // MARK: - Wi-Fi
@@ -185,7 +201,7 @@ public final class DeskController: ObservableObject {
         clipboard?.stop()
         clipboard = nil
         clipboardSerial = nil
-        clipboardActive = false
+        publish(\.clipboardActive, false)
     }
 
     // MARK: - File transfers
@@ -310,39 +326,4 @@ public final class DeskController: ObservableObject {
         stopClipboard()
         adb?.removeOwnForwardsNow()
     }
-}
-
-/// Where a push goes and how fast, read by the push thread when a file starts and per chunk.
-final class TransferTarget: @unchecked Sendable {
-    private let lock = NSLock()
-    private var serial = ""
-    private var limit: Int?
-    private var stream: AdbByteStream?
-
-    /// A push to the current serial. After a transport switch the queue restarts the file with
-    /// a new pusher, which resumes from the last segment on the phone.
-    func pusher() -> AdbResumablePush {
-        let serial = snapshot.serial
-        return AdbResumablePush(sync: AdbSyncPush(
-            serial: serial, rateLimit: { [weak self] in self?.snapshot.limit },
-            onStream: { [weak self] stream in self?.lock.withLock { self?.stream = stream } }))
-    }
-
-    /// Unblocks the socket the push thread is using.
-    func abort() {
-        lock.withLock { stream }?.abort()
-    }
-
-    func set(serial: String, limit: Int?) {
-        lock.withLock {
-            self.serial = serial
-            self.limit = limit
-        }
-    }
-
-    var snapshot: (serial: String, limit: Int?) { lock.withLock { (serial, limit) } }
-}
-
-extension Comparable {
-    func clamped(to range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }
 }
