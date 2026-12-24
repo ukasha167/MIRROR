@@ -10,12 +10,19 @@ public final class PCMRingBuffer: @unchecked Sendable {
     public let maxFrames: Int
     /// Most frames kept while the output starts: half a second. The Mac's speakers take 40 ms.
     static let heldFrames = 24_000
+    /// Two seconds: longer than most gaps on Wi-Fi.
+    static let dryLimit = 96_000
+
+    /// Runs once on the audio thread when `dryLimit` frames in a row found nothing to play. Set it
+    /// before the output starts.
+    var onDry: (@Sendable () -> Void)?
 
     private let lock = NSLock()
     private var samples: [Int16] = []
     private var head = 0
     private var playing = false
     private var held = false
+    private var dryFrames = 0
     /// Frames that may wait now. Above `maxFrames` only after a slow start, see `release`.
     private var limit: Int
 
@@ -37,6 +44,7 @@ public final class PCMRingBuffer: @unchecked Sendable {
             head = 0
             playing = false
             held = true
+            dryFrames = 0
             limit = max(maxFrames, Self.heldFrames)
         }
     }
@@ -67,7 +75,7 @@ public final class PCMRingBuffer: @unchecked Sendable {
 
     /// Fills `left` and `right` with `count` frames as floats; silence where none are queued.
     public func read(count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
-        lock.withLock {
+        let ranDry = lock.withLock {
             if !playing, !held, queued >= startFrames {
                 playing = true
                 limit = min(limit, max(maxFrames, queued + maxFrames - startFrames))
@@ -84,6 +92,10 @@ public final class PCMRingBuffer: @unchecked Sendable {
             }
             // Ran dry: wait for a fresh cushion instead of clicking on every late packet.
             if n < count { playing = false }
+            let before = dryFrames
+            dryFrames = n > 0 ? 0 : before + count
+            return before < Self.dryLimit && dryFrames >= Self.dryLimit
         }
+        if ranDry { onDry?() }
     }
 }

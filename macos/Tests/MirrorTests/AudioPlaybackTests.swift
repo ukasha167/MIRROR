@@ -70,6 +70,41 @@ struct AudioPlaybackTests {
         #expect(output.calls == ["start"])
     }
 
+    @Test("The output stops after 2 s without packets, and the next sound plays from its first sample")
+    func packetsStop() throws {
+        let (playback, output) = try setUp()
+        // The rest of the second of silence never arrives.
+        for i in 0..<4 { playback.play(packet(from: 100 + i * 960)) }
+        playback.settle()
+        _ = output.play(3840)
+        _ = output.play(PCMRingBuffer.dryLimit - 1)
+        playback.settle()
+        #expect(output.calls == ["start"])
+        _ = output.play(1)
+        // The first wait is for the decision, the second for the stop.
+        playback.settle()
+        playback.settle()
+        #expect(output.calls == ["start", "stop"])
+
+        for i in 0..<4 { playback.play(packet(from: 1000 + i * 960)) }
+        playback.settle()
+        #expect(output.calls == ["start", "stop", "start"])
+        #expect(output.play(3840) == Array(1000..<4840))
+    }
+
+    @Test("A late packet keeps the output running")
+    func latePacket() throws {
+        let (playback, output) = try setUp()
+        for i in 0..<4 { playback.play(packet(from: 100 + i * 960)) }
+        playback.settle()
+        for _ in 0..<3 {
+            _ = output.play(3840 + PCMRingBuffer.dryLimit - 960)
+            for i in 0..<4 { playback.play(packet(from: 100 + i * 960)) }
+        }
+        playback.settle()
+        #expect(output.calls == ["start"])
+    }
+
     @Test("The sound after a silence plays from its first sample, even when the output is slow to start")
     func resume() throws {
         let (playback, output) = try setUp()

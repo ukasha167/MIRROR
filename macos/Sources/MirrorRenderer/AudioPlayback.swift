@@ -31,11 +31,13 @@ struct SilenceGate {
     }
 }
 
-/// Plays PCM packets and stops the output while the phone is silent: an engine that plays
-/// zeros was most of the cost of a still picture.
+/// Plays PCM packets and stops the output while the phone is silent. An engine that plays zeros
+/// costs CPU and keeps the Mac awake.
 final class AudioPlayback: @unchecked Sendable {
     let ring = PCMRingBuffer()
     var onLog: (@Sendable (String) -> Void)?
+    /// Held while `gate` and the ring change together.
+    private let lock = NSLock()
     private var gate = SilenceGate()
     // Starting takes 40 ms or more. On its own queue it does not hold up the packets.
     private let queue = DispatchQueue(label: "dev.mirror.audio", qos: .userInteractive)
@@ -43,11 +45,18 @@ final class AudioPlayback: @unchecked Sendable {
     private let output: any AudioOutput
     private var closed = false
 
-    init(output: (PCMRingBuffer) -> any AudioOutput) { self.output = output(ring) }
+    init(output: (PCMRingBuffer) -> any AudioOutput) {
+        self.output = output(ring)
+        ring.onDry = { [weak self] in self?.ranDry() }
+    }
 
     /// Call from one thread.
     func play(_ pcm: Data) {
         let silent = Self.isSilent(pcm)
+        lock.withLock { play(pcm, silent: silent) }
+    }
+
+    private func play(_ pcm: Data, silent: Bool) {
         switch gate.next(frames: pcm.count / 4, silent: silent) {
         case .skip:
             break
@@ -69,7 +78,18 @@ final class AudioPlayback: @unchecked Sendable {
 
     /// Stops the output until the next sound, for a stream that broke off without its silence.
     /// Call it as you call `play`: one at a time.
-    func rest() {
+    func rest() { lock.withLock { stopUntilNextSound() } }
+
+    /// The packets stopped without a full second of silence. The phone holds back longer silence,
+    /// and drops old packets on a slow network, so the end of a sound can go missing.
+    private func ranDry() {
+        // Not on the audio thread: stopping the output waits for that thread.
+        queue.async { [self] in
+            lock.withLock { if ring.queuedFrames == 0 { stopUntilNextSound() } }
+        }
+    }
+
+    private func stopUntilNextSound() {
         guard gate.running else { return }
         gate = SilenceGate()
         queue.async { [self] in output.stop() }
