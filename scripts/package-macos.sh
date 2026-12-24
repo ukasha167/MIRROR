@@ -2,7 +2,7 @@
 # Build Mirror.app for one CPU and zip it.
 #   scripts/package-macos.sh arm64 0.1      Apple Silicon
 #   scripts/package-macos.sh x86_64 0.1     Intel
-# Needs the server in build/ (make scrcpy-server) and Xcode 26 for macos/AppIcon.icon.
+# Needs both phone programs in build/ (make scrcpy-server helper) and Xcode 26 for macos/AppIcon.icon.
 # The icon follows the system theme on macOS 26; macOS 15 shows the light version.
 # The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
 set -e
@@ -12,6 +12,7 @@ ROOT=${0:A:h:h}
 # The version in ScrcpyStreamClient.serverProtocolVersion. A test compares the two.
 SCRCPY_VERSION=5.2
 SERVER=$ROOT/build/scrcpy-server-v$SCRCPY_VERSION
+HELPER=$ROOT/build/mirror-helper.jar
 # Google's stable adb. ADB_DIR is a platform-tools folder of exactly this version.
 ADB_VERSION=37.0.3
 ADB_SHA256=a1c4253c2f7336dd3e600689aef1c451ca0c74a614ea8495a79058fcd7299de3
@@ -19,6 +20,7 @@ ADB_DIR=${ADB_DIR:-/opt/homebrew/Caskroom/android-platform-tools/$ADB_VERSION/pl
 OUT=$ROOT/build/release/$ARCH
 APP=$OUT/Mirror.app
 [[ -f $SERVER ]] || { echo "missing $SERVER: run make scrcpy-server"; exit 1; }
+[[ -f $HELPER ]] || { echo "missing $HELPER: run make helper"; exit 1; }
 [[ -f $ADB_DIR/adb && $(shasum -a 256 $ADB_DIR/adb | cut -d' ' -f1) == $ADB_SHA256 ]] || {
   echo "$ADB_DIR/adb is missing or is not adb $ADB_VERSION."
   echo "Unpack https://dl.google.com/android/repository/platform-tools_r$ADB_VERSION-darwin.zip and set ADB_DIR to its platform-tools folder."
@@ -34,7 +36,7 @@ BIN=$(swift build -c release --arch $ARCH --product MirrorApp \
 rm -rf $OUT && mkdir -p $APP/Contents/{MacOS,Resources,Helpers}
 cp $BIN/MirrorApp $APP/Contents/MacOS/Mirror
 strip -x $APP/Contents/MacOS/Mirror
-cp $SERVER $APP/Contents/Resources/
+cp $SERVER $HELPER $APP/Contents/Resources/
 lipo $ADB_DIR/adb -thin $ARCH -output $APP/Contents/Helpers/adb
 cp $ADB_DIR/NOTICE.txt $APP/Contents/Resources/adb-NOTICE.txt
 # Compile the Icon Composer file: Assets.car holds the light, dark and tinted icons,

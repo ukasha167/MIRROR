@@ -40,10 +40,11 @@ The phone side is [our fork of scrcpy](https://github.com/ukasha167/scrcpy/tree/
 
 ## Build
 
-Needs Xcode, a JDK for the scrcpy-server build, and a phone with USB debugging on.
+Needs Xcode, a JDK and the Android SDK for the phone programs, and a phone with USB debugging on.
 
 ```bash
 make scrcpy-server                          # build the phone server from our fork
+make helper                                 # build the helper, needed for the release package
 cd macos && swift build --product mirror-desk
 swift test
 make phone-check                            # locate, clipboard round trip, desk stream

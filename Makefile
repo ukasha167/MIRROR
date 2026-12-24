@@ -1,5 +1,5 @@
 .POSIX:
-.PHONY: all check test test-macos vendor-status dev-status dev-status-json clean help scrcpy-server phone-check companion
+.PHONY: all check test test-macos vendor-status dev-status dev-status-json clean help scrcpy-server helper phone-check companion
 
 SHELL := /bin/bash
 
@@ -26,6 +26,9 @@ dev-status-json:
 scrcpy-server:
 	@./scripts/build-scrcpy-server.sh
 
+helper:
+	@./scripts/build-helper.sh
+
 # Needs a phone on USB or saved Wi-Fi. Touches the phone clipboard, not the Mac pasteboard.
 phone-check: scrcpy-server
 	@cd macos && swift build --product mirror-desk >/dev/null && .build/debug/mirror-desk locate && .build/debug/mirror-desk clipboard-roundtrip && .build/debug/mirror-desk stream-check desk com.google.android.calculator && .build/debug/mirror-desk session-check
@@ -46,6 +49,7 @@ help:
 	@echo "  make check           Run full repo checks (shell syntax, macos, vendor)"
 	@echo "  make test            Run all automated test suites across components"
 	@echo "  make scrcpy-server   Build the phone server from our scrcpy fork into build/"
+	@echo "  make helper          Build the helper for the phone into build/"
 	@echo "  make companion       Build, install and set up the phone app (USB)"
 	@echo "  make phone-check     Scripted checks against a connected phone"
 	@echo "  make test-macos      Run swift test inside macos/"
