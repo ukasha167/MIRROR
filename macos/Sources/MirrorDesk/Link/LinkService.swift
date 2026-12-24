@@ -16,12 +16,13 @@ public struct LinkService: Sendable {
     /// `addresses` holds the phone's last Wi-Fi address, which adb reads over the cable.
     public init(
         adb: any AdbBridge, files: HelperFiles, store: any PairingStore, addresses: any SavedPhoneStore,
-        finders: [any LinkFinder] = [LastAddressFinder(), GatewayFinder()], triggers: [any LinkTrigger] = [NetworkTrigger()]
+        finders: [any LinkFinder] = [LastAddressFinder(), GatewayFinder()], triggers: [any LinkTrigger] = [NetworkTrigger()],
+        sleep: any MacSleep = WorkspaceSleep()
     ) {
         let usb = UsbFinder(adb: adb, files: files)
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         link = PhoneLink(store: store, finders: [usb, SavedAddressFinder(store: addresses)] + finders,
-                         triggers: [usb] + triggers, build: build ?? "dev")
+                         triggers: [usb] + triggers, sleep: sleep, build: build ?? "dev")
         pairing = UsbPairing(adb: adb, files: files)
         self.store = store
     }

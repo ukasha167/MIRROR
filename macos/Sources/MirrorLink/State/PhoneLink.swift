@@ -35,6 +35,7 @@ public actor PhoneLink {
     private let store: any PairingStore
     let finders: [any LinkFinder]
     private let triggers: [any LinkTrigger]
+    private let macSleep: (any MacSleep)?
     private let build: String
     let clock: any LinkClock
     private let stateFeed: AsyncStream<LinkState>.Continuation
@@ -48,15 +49,18 @@ public actor PhoneLink {
     private var search: (number: Int, scope: LinkEffect.Scope, task: Task<Void, Never>)?
     private var searchCount = 0
     var giveUp: Task<Void, Never>?
+    /// The Mac sleeps, or is about to. No search starts.
+    var isAsleep = false
 
     /// `build` is this app's build, for the phone's log.
     public init(
         store: any PairingStore, finders: [any LinkFinder], triggers: [any LinkTrigger],
-        build: String, clock: any LinkClock = SystemLinkClock()
+        sleep: (any MacSleep)? = nil, build: String, clock: any LinkClock = SystemLinkClock()
     ) {
         self.store = store
         self.finders = finders
         self.triggers = triggers
+        macSleep = sleep
         self.build = build
         self.clock = clock
         (states, stateFeed) = AsyncStream.makeStream()
@@ -72,6 +76,11 @@ public actor PhoneLink {
             Task { [weak self] in
                 await trigger.watch { [weak self] in await self?.handle(.pathsChanged) }
             }
+        }
+        if let macSleep {
+            watchers.append(Task { [weak self] in
+                await macSleep.watch { [weak self] in await self?.handle($0) }
+            })
         }
         try await loadPairing()
     }
@@ -178,7 +187,7 @@ public actor PhoneLink {
     // Search
 
     private func startSearch(_ scope: LinkEffect.Scope, after pause: Duration = .zero) {
-        guard let phone, let credentials else { return }
+        guard !isAsleep, let phone, let credentials else { return }
         // A search everywhere includes the cable, but its look at the cable may be over: run it again.
         let scope = search?.scope == .everywhere ? .everywhere : scope
         stopSearch()
@@ -194,7 +203,7 @@ public actor PhoneLink {
         })
     }
 
-    private func stopSearch() {
+    func stopSearch() {
         search?.task.cancel()
         search = nil
     }
@@ -243,7 +252,7 @@ public actor PhoneLink {
         }
     }
 
-    private func dropIdle() {
+    func dropIdle() {
         idle?.close()
         idle = nil
     }
@@ -284,6 +293,7 @@ public actor PhoneLink {
     }
 
     private func moveSessions(to path: LinkPath) async {
+        guard !isAsleep else { return }
         for entry in sessions.values where !entry.isOpening {
             let present = await entry.session.path
             // A working cable is never left for a network.
