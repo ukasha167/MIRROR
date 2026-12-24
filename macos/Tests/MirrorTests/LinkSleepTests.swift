@@ -111,10 +111,11 @@ struct LinkSleepTests {
         }
         #expect(await linkEventually {
             center.post(name: NSWorkspace.willSleepNotification, object: nil)
-            return events.value == [.willSleep]
+            // On a busy Mac the notice may give up waiting, and this sends another.
+            return events.value.first == .willSleep
         })
         center.post(name: NSWorkspace.didWakeNotification, object: nil)
-        #expect(await linkEventually { events.value == [.willSleep, .didWake] })
+        #expect(await linkEventually { events.value.last == .didWake })
         watching.cancel()
         await watching.value
     }
