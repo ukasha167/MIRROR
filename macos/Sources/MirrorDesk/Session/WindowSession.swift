@@ -1,5 +1,6 @@
 import CoreVideo
 import Foundation
+import MirrorLink
 import MirrorRenderer
 
 /// What a mirror window needs from a session on the phone: a picture out, control messages in.
@@ -16,6 +17,8 @@ public protocol WindowSession: AnyObject, Sendable {
     var followsPhone: Bool { get }
     /// True when `openHome` shows Mirror Home, so the Mac needs no launcher of its own.
     var hasHome: Bool { get }
+    /// True when `ask` reaches the apps on the display. `noTasks` may still follow.
+    var hasTasks: Bool { get }
 
     /// Ends a session that still runs, then starts one. `app` opens on a virtual display.
     func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws
@@ -27,11 +30,16 @@ public protocol WindowSession: AnyObject, Sendable {
     /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
     /// `noHome` follows when the phone cannot.
     func openHome()
+    /// Asks about the apps on the display, in order with `sendControl`. The answers come as `task`
+    /// events, or as `noTasks` when the phone cannot. Without a connection there is no answer.
+    func ask(_ request: TaskRequest)
 }
 
 extension WindowSession {
     public var hasHome: Bool { false }
+    public var hasTasks: Bool { false }
     public func openHome() {}
+    public func ask(_ request: TaskRequest) {}
 }
 
 public enum WindowSessionEvent: Equatable, Sendable {
@@ -47,6 +55,9 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case reconnecting
     /// The phone cannot show Mirror Home, and why. The session goes on.
     case noHome(String)
+    case task(LinkSession.TaskAnswer)
+    /// The helper on the phone is too old for the App Switcher.
+    case noTasks
     /// Something the user may want to know. The session goes on.
     case note(String)
     /// The session is over.

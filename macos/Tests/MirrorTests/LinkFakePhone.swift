@@ -12,6 +12,8 @@ actor LinkFakePhone {
         var major = LinkVersion.major
         var minor = LinkVersion.minor
         var home = HomeResult(outcome: .opened, detail: "")
+        /// The apps on the display. Any other task belongs to the phone's owner.
+        var tasks: [TaskInfo] = []
         /// False: the phone takes the connection and says nothing.
         var answersHello = true
         /// Sent right after Welcome on every connection.
@@ -160,7 +162,7 @@ actor LinkFakePhone {
             attach(socket, hello, path)
             while let message = try await socket.next() {
                 // Like the helper: input counts only on the session's newest control connection.
-                if [.scrcpyControl, .openHome].contains(message.payload.messageType) {
+                if [.scrcpyControl, .openHome, .listTasks].contains(message.payload.messageType) {
                     if settings.inputDelay > .zero { try await Task.sleep(for: settings.inputDelay) }
                     if !drivesSession(socket) { continue }
                 }
@@ -222,6 +224,19 @@ actor LinkFakePhone {
             socket.send(SessionEnded(session: request.session, reason: .closedByMac))
         case .openHome:
             socket.send(settings.home)
+        case .listTasks(let list):
+            for var info in settings.tasks {
+                info.request = list.request
+                socket.send(info)
+            }
+            socket.send(TaskList(request: list.request, outcome: .done, count: UInt8(settings.tasks.count), detail: ""))
+        case .getTaskPicture(let get) where settings.tasks.contains { $0.task == get.task }:
+            socket.send(TaskPicture(request: get.request, task: get.task, width: 0, height: 0, jpeg: Data(), icon: Data()))
+        case .getTaskPicture(let get):
+            socket.send(TaskResult(request: get.request, task: get.task, outcome: .notOnDisplay, detail: ""))
+        case .taskCommand(let command):
+            let isHere = settings.tasks.contains { $0.task == command.task }
+            socket.send(TaskResult(request: command.request, task: command.task, outcome: isHere ? .done : .notOnDisplay, detail: ""))
         case .requestKeyFrame where settings.keyFrame.timeUs == 0:
             sendFrame(key: true)
         default:

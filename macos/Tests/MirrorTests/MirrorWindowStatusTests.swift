@@ -19,10 +19,14 @@ struct MirrorWindowStatusTests {
         private(set) var sent: [Data] = []
 
         let hasHome: Bool
+        let hasTasks: Bool
+        private(set) var asked: [TaskRequest] = []
+        func ask(_ request: TaskRequest) { asked.append(request) }
         /// The number of messages sent before each `openHome`.
         private(set) var homes: [Int] = []
 
-        init(followsPhone: Bool, hasHome: Bool = false) {
+        init(followsPhone: Bool, hasHome: Bool = false, hasTasks: Bool = false) {
+            self.hasTasks = hasTasks
             self.followsPhone = followsPhone
             self.hasHome = hasHome
         }

@@ -1,5 +1,12 @@
 import Foundation
 
+/// What the Mac may ask about the apps on a session's display.
+public enum TaskRequest: Equatable, Sendable {
+    case list(ListTasks)
+    case picture(GetTaskPicture)
+    case command(TaskCommand)
+}
+
 extension LinkSession {
     /// Session ids of Mirror start with `4d52`, "MR", so that nobody takes them for another program's.
     static func newID() -> UUID {
@@ -16,12 +23,34 @@ extension LinkSession {
         case device(Data)
         /// How `openHome` went.
         case home(HomeResult)
+        /// An answer to `ask`.
+        case task(TaskAnswer)
         /// The picture goes on without sound.
         case soundFailed(LinkFailure)
         /// Comes with each change. A session starts out `good`.
         case quality(Quality)
         /// Always the last event.
         case ended(End)
+    }
+
+    /// The phone answers a list with one `info` for each app and then `list`, and the others with one
+    /// `picture` or `result`.
+    public enum TaskAnswer: Equatable, Sendable {
+        case info(TaskInfo)
+        case list(TaskList)
+        case picture(TaskPicture)
+        case result(TaskResult)
+
+        /// Nil for every other message.
+        init?(_ message: LinkMessage) {
+            switch message {
+            case .taskInfo(let info): self = .info(info)
+            case .taskList(let list): self = .list(list)
+            case .taskPicture(let picture): self = .picture(picture)
+            case .taskResult(let result): self = .result(result)
+            default: return nil
+            }
+        }
     }
 
     /// How well this session reaches the phone. `PhoneLink.state` is about all sessions together.

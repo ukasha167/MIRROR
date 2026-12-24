@@ -8,6 +8,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
     private enum Input {
         case control(Data)
         case home
+        case tasks(TaskRequest)
     }
 
     /// One start, from its request to its end.
@@ -24,6 +25,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public let followsPhone = true
     public let hasHome = true
+    public let hasTasks = true
     public var onPicture: (@Sendable (CVPixelBuffer) -> Void)?
     public var onEvent: (@Sendable (WindowSessionEvent) -> Void)?
 
@@ -94,6 +96,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 switch input {
                 case .control(let message): try? await session.sendControl(message)
                 case .home: await self?.openHome(session, in: number)
+                case .tasks(let request): await self?.ask(request, session, in: number)
                 }
             }
         }
@@ -127,6 +130,20 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func openHome() {
         _ = lock.withLock { run?.input }?.yield(.home)
+    }
+
+    public func ask(_ request: TaskRequest) {
+        _ = lock.withLock { run?.input }?.yield(.tasks(request))
+    }
+
+    private func ask(_ request: TaskRequest, _ session: LinkSession, in number: Int) async {
+        do throws(LinkFailure) {
+            try await session.ask(request)
+        } catch .notSupported {
+            send(.noTasks, in: number)
+        } catch {
+            // Without a connection nobody answers, and the switcher stops waiting by itself.
+        }
     }
 
     private func openHome(_ session: LinkSession, in number: Int) async {
@@ -183,6 +200,8 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 send(.noHome("Mirror's app on the phone is missing or too old for Mirror Home. Install the current one."), in: number)
             case .failed: send(.noHome("The phone could not open Mirror Home: \(result.detail)"), in: number)
             }
+        case .task(let answer):
+            send(.task(answer), in: number)
         case .soundFailed(let failure):
             player?.restSound()
             send(.note("No phone sound: \(failure.localizedDescription)"), in: number)

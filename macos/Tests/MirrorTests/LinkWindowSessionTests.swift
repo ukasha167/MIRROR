@@ -150,6 +150,37 @@ struct LinkWindowSessionTests {
         #expect(order == (minor == 0 ? [.scrcpyControl, .scrcpyControl] : [.scrcpyControl, .openHome, .scrcpyControl]))
     }
 
+    @Test("Questions about the apps go out in order with the input, and the answers come back")
+    func tasks() async throws {
+        let app = TaskInfo(request: 1, task: 11, app: "com.example.app", label: "App", visible: true, hasPicture: true)
+        await phone.change { $0.tasks = [app] }
+        try await start()
+        session.sendControl(Data([1]))
+        session.ask(.list(ListTasks(request: 1)))
+        session.sendControl(Data([2]))
+        session.ask(.picture(GetTaskPicture(request: 2, task: 11)))
+        session.ask(.command(TaskCommand(request: 3, task: 99, action: .end)))
+        let answers: [LinkSession.TaskAnswer] = [
+            .info(app), .list(TaskList(request: 1, outcome: .done, count: 1, detail: "")),
+            .picture(TaskPicture(request: 2, task: 11, width: 0, height: 0, jpeg: Data(), icon: Data())),
+            .result(TaskResult(request: 3, task: 99, outcome: .notOnDisplay, detail: "")),
+        ]
+        #expect(await linkEventually { events.value.compactMap { if case .task(let answer) = $0 { answer } else { nil } } == answers })
+        let order = await phone.received.map(\.payload.messageType).filter { [.scrcpyControl, .listTasks].contains($0) }
+        #expect(order == [.scrcpyControl, .listTasks, .scrcpyControl])
+    }
+
+    @Test("A helper of version 1.1 gets no question it would not answer")
+    func tasksOnOldHelper() async throws {
+        await phone.change { $0.minor = 1 }
+        try await start()
+        session.ask(.list(ListTasks(request: 1)))
+        #expect(await linkEventually { events.value.contains(.noTasks) })
+        session.sendControl(Data([1]))
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 1 })
+        #expect(await phone.count(.listTasks) == 0)
+    }
+
     @Test("A move between USB and Wi-Fi keeps the display and shows no gap in the events")
     func moves() async throws {
         try await start()

@@ -21,6 +21,12 @@ extension LinkSession {
         try sendInput(.openHome)
     }
 
+    /// Asks about the apps on the display, in order with the other input. The answers come as `task`
+    /// events. Throws `notSupported` when the helper is too old.
+    public func ask(_ request: TaskRequest) throws(LinkFailure) {
+        try sendInput(.tasks(request))
+    }
+
     private func sendInput(_ input: HeldInput.Input) throws(LinkFailure) {
         if held != nil {
             held?.add(input, now: clock.now)
@@ -35,6 +41,9 @@ extension LinkSession {
         switch input {
         case .control(let message): try control.send(ScrcpyControl(message: message))
         case .openHome: try control.send(OpenHome())
+        case .tasks(.list(let message)): try control.send(message)
+        case .tasks(.picture(let message)): try control.send(message)
+        case .tasks(.command(let message)): try control.send(message)
         }
     }
 

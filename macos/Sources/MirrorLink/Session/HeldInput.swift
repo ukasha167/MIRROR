@@ -9,6 +9,7 @@ struct HeldInput: Sendable {
     enum Input: Equatable {
         case control(Data)
         case openHome
+        case tasks(TaskRequest)
 
         var size: Int { if case .control(let data) = self { data.count } else { 0 } }
     }
