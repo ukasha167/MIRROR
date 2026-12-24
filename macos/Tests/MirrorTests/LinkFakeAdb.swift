@@ -25,6 +25,9 @@ actor LinkFakeAdb: AdbBridge {
         feed.yield(list)
     }
 
+    /// Somebody reads the list.
+    var isWatched: Bool { !feeds.isEmpty }
+
     /// The list as adb prints it.
     func show(_ text: String) {
         list = AttachedPhone.list(text)

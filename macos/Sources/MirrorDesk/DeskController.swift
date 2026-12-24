@@ -27,7 +27,8 @@ public final class DeskController: ObservableObject {
         case app(String)
     }
 
-    /// Seconds between `adb devices` checks. Each check is one short adb process.
+    /// Seconds between `adb devices` checks. Each check is one short adb process. A cable that comes
+    /// or goes does not wait for it: see `followCable`.
     static let refreshInterval: UInt64 = 5
     /// Checks between reads of the Wi-Fi address while the cable stays in: once a minute.
     static let checksPerAddressRead = 12
@@ -50,6 +51,9 @@ public final class DeskController: ObservableObject {
     private var clipboardSerial: String?
     private(set) var windows: [WindowKind: MirrorWindowController] = [:]
     private var refreshTask: Task<Void, Never>?
+    private var cableTask: Task<Void, Never>?
+    /// The newest look for the phone.
+    private var look: Task<Void, Never>?
     private let quickShareReceiver = QuickShareReceiver()
     private let target = TransferTarget()
     private let files: FileDropQueue
@@ -105,6 +109,7 @@ public final class DeskController: ObservableObject {
             // Before `adb` is set, so no session of this run has a forward yet.
             await client.removeOwnForwards()
             adb = client
+            cableTask = Task { [weak self] in await self?.followCable(AdbServer(adbPath: adbPath)) }
             server = ScrcpyServer.locate()
             if server == nil { status = "The phone server is missing. Run make scrcpy-server" }
             // On its own: the keychain may ask the user something first.
@@ -114,7 +119,18 @@ public final class DeskController: ObservableObject {
         }
     }
 
+    /// Looks for the phone. One look at a time: an old one that ended last would bring back a cable
+    /// that is gone.
     public func refresh() async {
+        let next = Task { [look] in
+            await look?.value
+            await findPhone()
+        }
+        look = next
+        await next.value
+    }
+
+    private func findPhone() async {
         guard let adb else { return }
         do {
             let found = try await locator(adb).locate(readAddress: cableChecks % Self.checksPerAddressRead == 0)
@@ -280,6 +296,7 @@ public final class DeskController: ObservableObject {
 
     public func shutdown() {
         refreshTask?.cancel()
+        cableTask?.cancel()
         windows.values.forEach { $0.close() }
         files.cancelAll()
         stopClipboard()
