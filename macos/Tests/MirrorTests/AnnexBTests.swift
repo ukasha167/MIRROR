@@ -43,6 +43,20 @@ struct AnnexBTests {
         #expect(out == expected)
     }
 
+    @Test("Every start code is found among bytes that look like one")
+    func lookalikes() throws {
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<500 {
+            // Mostly 00, 01 and 02, so that nearly every search meets a 01 that is no start code.
+            let noise = (0..<Int.random(in: 0...80, using: &random)).map { _ in UInt8.random(in: 0...2, using: &random) }
+            let data = [0, 0, 1, 0x40, 1] + noise + [9, 9]
+            let codes = (0..<data.count - 2).filter { Array(data[$0..<$0 + 3]) == [0, 0, 1] }
+            let units = try? AnnexB.units(in: buffer(Data(data)), codec: .h265)
+            // A code right behind another one leaves an empty unit, which is refused.
+            if let units { #expect(units.map { $0.offset - 3 } == codes, "\(data)") }
+        }
+    }
+
     @Test("Types come from the right bits for each codec")
     func types() throws {
         let h265 = try buffer(SyntheticVideo.annexB([vps, sps, slice]))

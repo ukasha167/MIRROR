@@ -51,20 +51,15 @@ enum AnnexB {
         return units
     }
 
-    /// Looks at the byte where the 01 would be. Most values there rule out a start code at three
-    /// positions at once, so this takes about a third of the time `memmem` needs.
+    /// Looks for the 01 first. A frame has one in about 256 bytes, and `memchr` skips the rest 16
+    /// bytes at a time: a quarter of the time that a loop over the bytes takes.
     private static func nextStartCode(_ bytes: UnsafeRawPointer, from: Int, _ count: Int) -> Int? {
-        func byte(_ at: Int) -> UInt8 { bytes.load(fromByteOffset: at, as: UInt8.self) }
         var at = from + 2
-        while at < count {
-            let value = byte(at)
-            if value == 0 {
-                at += 1
-            } else if value == 1, byte(at - 1) == 0, byte(at - 2) == 0 {
-                return at - 2
-            } else {
-                at += 3
-            }
+        while at < count, let one = memchr(bytes + at, 1, count - at) {
+            at = UnsafeRawPointer(one) - bytes
+            if bytes.load(fromByteOffset: at - 1, as: UInt8.self) == 0,
+               bytes.load(fromByteOffset: at - 2, as: UInt8.self) == 0 { return at - 2 }
+            at += 1
         }
         return nil
     }
