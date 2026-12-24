@@ -1,22 +1,19 @@
 import Foundation
-import Network
-import os
 
 /// One TLS connection to the helper, for one channel. It exists only after `Hello` and `Welcome`.
 ///
-/// One task reads with `next()`. Any code may call `send`: messages leave in the order of the calls.
-public actor LinkConnection {
+/// It reads on a queue of its own, whose thread sleeps in the kernel until the phone sends
+/// something. One caller at a time reads, with `next` or `readAll`. Any code may call `send`:
+/// messages leave in the order of the calls.
+public final class LinkConnection: Sendable {
     public static let answerLimit = Duration.seconds(5)
-    /// More than any burst of input. A connection that reaches it is dead.
-    static let sendLimit = 4 * 1024 * 1024
-    private static let chunkSize = 256 * 1024
 
-    public nonisolated let path: LinkPath
-    public nonisolated let channel: Channel
-    public nonisolated let welcome: Welcome
-    private nonisolated let socket: LinkSocket
-    private var reader: FrameReader
-    private var chunk: Data
+    public let path: LinkPath
+    public let channel: Channel
+    public let welcome: Welcome
+    private let socket: TLSSocket
+    private let queue: DispatchQueue
+    private let source: Source
 
     /// Connects, checks both certificates and exchanges `Hello` and `Welcome`. Cancelling the task
     /// closes the connection.
@@ -24,31 +21,39 @@ public actor LinkConnection {
         _ path: LinkPath, _ channel: Channel = .control, session: UUID? = nil,
         credentials: LinkCredentials, clock: any LinkClock, limit: Duration = answerLimit
     ) async throws(LinkFailure) -> LinkConnection {
-        let socket = LinkSocket(path, credentials: credentials)
+        let socket = TLSSocket(path.endpoint, credentials: credentials)
+        let queue = DispatchQueue(label: "dev.mirror.link", qos: .userInteractive)
+        let deadline = clock.now + limit
+        let hello = Hello(
+            major: LinkVersion.major, minor: LinkVersion.minor, channel: channel,
+            session: session ?? noSession, build: credentials.build
+        )
         do {
             return try await withDeadline(limit, clock, else: .silent(waitingFor: "an answer from \(path)", after: limit)) {
-                try await socket.connect()
-                let hello = Hello(
-                    major: LinkVersion.major, minor: LinkVersion.minor, channel: channel,
-                    session: session ?? noSession, build: credentials.build
-                )
-                try socket.send(hello.frame())
-                return try await LinkConnection(socket, path, channel)
+                try await wait(for: socket, on: queue) {
+                    try socket.connect()
+                    try socket.send(hello.frame())
+                    return try LinkConnection(socket, queue, path, channel)
+                }
             }
         } catch {
             socket.close()
-            throw LinkFailure(error)
+            let failure = LinkFailure(error)
+            // A search waits for this attempt, so the question gets only the time that is left.
+            let left = min(deadline - clock.now, .seconds(1))
+            if case .unreachable = failure, left > .zero, await LocalNetwork.isDenied(path.endpoint, within: left) {
+                throw .localNetworkDenied
+            }
+            throw failure
         }
     }
 
     private static let noSession = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
 
-    /// Reads `Welcome`.
-    private init(_ socket: LinkSocket, _ path: LinkPath, _ channel: Channel) async throws {
-        var reader = FrameReader(from: .phone)
-        var chunk = Data()
-        let first = try await Self.read(&reader, &chunk, socket, waitingFor: "Welcome")
-        switch first {
+    /// Waits for `Welcome`.
+    private init(_ socket: TLSSocket, _ queue: DispatchQueue, _ path: LinkPath, _ channel: Channel) throws {
+        let source = Source(socket)
+        switch try source.next(waitingFor: "Welcome") {
         case .welcome(let welcome) where welcome.major == LinkVersion.major:
             self.welcome = welcome
         case .welcome(let welcome):
@@ -60,10 +65,10 @@ public actor LinkConnection {
         case nil:
             throw LinkFailure.closed(waitingFor: "Welcome")
         }
-        reader.open(channel)
-        self.reader = reader
-        self.chunk = chunk
+        source.reader.open(channel)
+        self.source = source
         self.socket = socket
+        self.queue = queue
         self.path = path
         self.channel = channel
     }
@@ -71,31 +76,40 @@ public actor LinkConnection {
     /// The next message, or nil when the phone closed the connection after a whole frame. The
     /// connection is closed after nil, after an error and when the task is cancelled.
     ///
-    /// Only one task may read. Nothing is read from the network between two calls, so a slow
-    /// reader slows the phone down instead of filling the Mac's memory.
+    /// Nothing is read from the network between two calls, so a slow reader slows the phone down
+    /// instead of filling the Mac's memory.
     public func next() async throws(LinkFailure) -> LinkMessage? {
         do {
-            // Copies, because an actor's own state cannot be lent across a suspension.
-            var reader = reader, chunk = chunk
-            self.chunk = Data()
-            let message = try await Self.read(&reader, &chunk, socket, waitingFor: "messages on \(self.channel)")
-            self.reader = reader
-            self.chunk = chunk
-            switch message {
-            case .welcome?: throw LinkFailure.unexpected(.welcome, expected: "one Welcome on each connection")
-            case .failure(let failure)?: throw Self.failure(failure)
-            case nil: socket.close()
-            default: break
-            }
-            return message
+            return try await Self.wait(for: socket, on: queue) { try self.read() }
         } catch {
-            socket.close()
             throw LinkFailure(error)
         }
     }
 
+    /// Calls `each` for every message, on the thread where it arrived, and then `ended` with the
+    /// reason, or nil when the phone closed the connection. For the picture and the sound: a task
+    /// for each message costs more than its decryption. An error of `each` closes the connection.
+    func readAll(
+        _ each: @escaping @Sendable (LinkMessage) throws(LinkFailure) -> Void, ended: @escaping @Sendable (LinkFailure?) -> Void
+    ) {
+        queue.async { [self] in
+            do {
+                // The queue empties its pool only when this block ends.
+                while try autoreleasepool(invoking: {
+                    guard let message = try read() else { return false }
+                    try each(message)
+                    return true
+                }) {}
+                ended(nil)
+            } catch {
+                close()
+                ended(LinkFailure(error))
+            }
+        }
+    }
+
     /// Refuses a message that the phone would skip without a word, because its helper is older.
-    public nonisolated func send(_ message: some LinkPayload) throws(LinkFailure) {
+    public func send(_ message: some LinkPayload) throws(LinkFailure) {
         guard message.messageType.since <= welcome.minor else {
             throw .notSupported(message.messageType, phone: "\(welcome.major).\(welcome.minor)")
         }
@@ -107,35 +121,49 @@ public actor LinkConnection {
     }
 
     /// Closes at once. A second call does nothing.
-    public nonisolated func close() {
+    public func close() {
         socket.close()
     }
 
     /// Sends `last` and what waits before it, then closes.
-    nonisolated func close(after last: some LinkPayload) {
+    func close(after last: some LinkPayload) {
         try? send(last)
         socket.finish()
     }
 
-    /// Where a task that calls `next` in a loop should run.
-    nonisolated var executor: any TaskExecutor { socket.executor }
-
     /// The phone's address without a port, for the next time. Nil when there is none.
-    nonisolated var remoteHost: String? { socket.remoteHost }
+    var remoteHost: String? {
+        guard case .hostPort(let host, _) = path.endpoint else { return nil }
+        return "\(host)"
+    }
 
-    private static func read(
-        _ reader: inout FrameReader, _ chunk: inout Data, _ socket: LinkSocket,
-        waitingFor: @autoclosure @escaping @Sendable () -> String
-    ) async throws -> LinkMessage? {
-        while true {
-            if let message = try reader.next(from: &chunk) { return message }
-            // One wake-up for the rest of a frame, however many packets it takes.
-            let least = min(reader.missing, chunkSize)
-            guard let more = try await socket.receive(atLeast: least, atMost: chunkSize, waitingFor: waitingFor()) else {
-                try reader.finish()
-                return nil
+    /// Runs `work`, which waits for the network, on `queue`. Cancelling the task closes the socket,
+    /// and that ends the wait.
+    private static func wait<Value: Sendable>(
+        for socket: TLSSocket, on queue: DispatchQueue, _ work: @escaping @Sendable () throws -> Value
+    ) async throws -> Value {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { done in
+                queue.async { done.resume(with: Result { try work() }) }
             }
-            chunk = more
+        } onCancel: {
+            socket.close()
+        }
+    }
+
+    private func read() throws -> LinkMessage? {
+        do {
+            let message = try source.next(waitingFor: "messages on \(channel)")
+            switch message {
+            case .welcome?: throw LinkFailure.unexpected(.welcome, expected: "one Welcome on each connection")
+            case .failure(let failure)?: throw Self.failure(failure)
+            case nil: close()
+            default: break
+            }
+            return message
+        } catch {
+            close()
+            throw error
         }
     }
 
@@ -143,6 +171,29 @@ public actor LinkConnection {
         message.code == .unsupportedVersion
             ? .versionMismatch(phone: message.detail, mac: LinkVersion.major)
             : .phone(message.code, message.detail)
+    }
+}
+
+extension LinkConnection {
+    /// Makes messages of a socket's bytes. Only the connection's queue uses it, one block at a time.
+    private final class Source: @unchecked Sendable {
+        var reader = FrameReader(from: .phone)
+        private let socket: TLSSocket
+
+        init(_ socket: TLSSocket) { self.socket = socket }
+
+        /// Waits for a message. Nil when the phone closed the connection after a whole frame.
+        func next(waitingFor: @autoclosure () -> String) throws -> LinkMessage? {
+            while true {
+                // Exactly the rest of a header or a payload, so no byte is copied a second time.
+                var bytes = try socket.read(reader.missing, waitingFor: waitingFor())
+                if bytes.isEmpty {
+                    try reader.finish()
+                    return nil
+                }
+                if let message = try reader.next(from: &bytes) { return message }
+            }
+        }
     }
 }
 

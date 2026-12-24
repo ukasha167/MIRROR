@@ -19,6 +19,22 @@ struct LinkHeartbeatTests {
         return (pings, changes)
     }
 
+    @Test("A picture counts from the moment it arrived, also when the session hears of it later")
+    func media() {
+        let start = Duration.seconds(100)
+        var beat = Heartbeat(now: start)
+        _ = beat.step(now: start) // a ping without an answer
+        beat.heardMedia(at: start - .seconds(1))
+        _ = beat.step(now: start + .milliseconds(700))
+        #expect(beat.health == .late)
+        beat.heardMedia(at: start + .milliseconds(600))
+        #expect(beat.health == .good)
+        _ = beat.step(now: start + .milliseconds(2500))
+        #expect(beat.health == .good)
+        _ = beat.step(now: start + .milliseconds(2600))
+        #expect(beat.health == .lost)
+    }
+
     @Test("A ping every 500 ms, late 700 ms after the first unanswered one, lost after 2 s of silence")
     func silence() {
         var beat = Heartbeat(now: start)

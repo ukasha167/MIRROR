@@ -30,7 +30,7 @@ struct LinkIdentityTests {
     @Test("A saved key that is damaged gives an error that says what to do")
     func damaged() throws {
         let broken = try JSONDecoder().decode(MacIdentity.self, from: Data(#"{"privateKey":"AAAA","certificate":"AAAA"}"#.utf8))
-        #expect { _ = try broken.makeTLSIdentity() } throws: { error in
+        #expect { _ = try LinkCredentials(identity: broken, phoneCertificate: Data(), build: "") } throws: { error in
             guard case .badMacIdentity? = error as? LinkFailure else { return false }
             return (error as? LinkFailure)?.recoverySuggestion?.contains("pair it again") == true
         }

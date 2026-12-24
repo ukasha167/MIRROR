@@ -5,10 +5,10 @@ import Foundation
 public enum LinkFailure: Error, Equatable, Sendable {
     /// The program that answered is not the paired phone. The values are short fingerprints.
     case wrongPhoneCertificate(expected: String, actual: String)
-    /// The phone ended TLS after it saw the Mac's certificate.
-    case macCertificateRefused(alert: OSStatus)
+    /// The phone ended TLS after it saw the Mac's certificate. The alert is its number in RFC 8446.
+    case macCertificateRefused(alert: Int32)
     case badMacIdentity(String)
-    case tls(OSStatus)
+    case tls(String)
     /// Nothing listens there.
     case refused(String)
     case unreachable(String)
@@ -41,11 +41,11 @@ extension LinkFailure: LocalizedError {
         case .wrongPhoneCertificate(let expected, let actual):
             "Another device answered: its certificate is \(actual). Expected the paired phone's, \(expected)."
         case .macCertificateRefused(let alert):
-            "The phone refused this Mac's certificate (TLS error \(alert))."
+            "The phone refused this Mac's certificate (TLS alert \(alert))."
         case .badMacIdentity(let reason):
             "This Mac's key could not be used: \(reason)"
-        case .tls(let status):
-            "The encrypted connection failed (TLS error \(status)). Expected TLS 1.3 with the paired phone."
+        case .tls(let reason):
+            "The encrypted connection failed: \(reason). Expected TLS 1.3 with the paired phone."
         case .refused(let address):
             "\(address) refused the connection. Expected Mirror's helper to listen there."
         case .unreachable(let reason):

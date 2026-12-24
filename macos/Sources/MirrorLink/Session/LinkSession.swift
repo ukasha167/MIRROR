@@ -18,11 +18,10 @@ public actor LinkSession {
     private let request: OpenSession
     private let credentials: LinkCredentials
     let clock: any LinkClock
-    private let sink: any LinkMediaSink
     private let eventFeed: AsyncStream<Event>.Continuation
     private let signalFeed: AsyncStream<Signal>.Continuation
 
-    private var gate = MediaGate()
+    private let intake: MediaIntake
     var beat: Heartbeat
     private var bitRate: BitRateControl
     private var ticker: Task<Void, Never>?
@@ -53,7 +52,7 @@ public actor LinkSession {
         self.request = request
         self.credentials = credentials
         self.clock = clock
-        self.sink = sink
+        intake = MediaIntake(sink: sink, clock: clock)
         beat = Heartbeat(now: clock.now)
         bitRate = BitRateControl(target: request.bitRate)
         (events, eventFeed) = AsyncStream.makeStream()
@@ -69,6 +68,7 @@ public actor LinkSession {
     public var path: LinkPath? { current?.path }
 
     // For the app
+
     /// A covered window pauses the picture. The pause also holds after a move to another path.
     public func setVideoPaused(_ paused: Bool) throws(LinkFailure) {
         isPaused = paused
@@ -123,8 +123,7 @@ public actor LinkSession {
             if let failure = route.soundFailure { eventFeed.yield(.soundFailed(failure)) }
             route.early.forEach { receive($0, from: number) }
             read(route.control, number)
-            read(route.video, number)
-            if let audio = route.audio { read(audio, number) }
+            for media in [route.video, route.audio] { if let media { intake.read(media, number, for: self) } }
 
             let waiting = LinkFailure.silent(waitingFor: "a key frame from \(path)", after: Self.keyFrameLimit)
             do {
@@ -166,7 +165,8 @@ public actor LinkSession {
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
-    private func takeOver(_ number: Int) {
+    /// Does nothing for the current route, whose first picture may come long after it took over.
+    func takeOver(_ number: Int) {
         guard let route = next, route.number == number else { return }
         current?.close()
         current = route
@@ -213,7 +213,7 @@ public actor LinkSession {
     }
 
     private func read(_ connection: LinkConnection, _ number: Int) {
-        Task(executorPreference: connection.executor) { [weak self] in
+        Task { [weak self] in
             var failure: LinkFailure?
             do throws(LinkFailure) {
                 while let message = try await connection.next() { await self?.receive(message, from: number) }
@@ -224,7 +224,7 @@ public actor LinkSession {
         }
     }
 
-    private func closed(_ channel: Channel, _ number: Int, _ failure: LinkFailure?) {
+    func closed(_ channel: Channel, _ number: Int, _ failure: LinkFailure?) {
         guard !hasEnded else { return }
         if channel == .audio {
             // A plain close says nothing: the phone closes all connections of a path together.
@@ -249,8 +249,6 @@ public actor LinkSession {
             signalHealth()
         }
         switch message {
-        case .videoConfig, .videoFrame, .audioConfig, .audioPacket:
-            gate.pass(message, from: number).forEach { deliver($0) }
         case .pong(let pong):
             if isCurrent, let confirming, pong.sequence == confirming.sequence { confirming.feed.finish() }
             if current != nil, let time = beat.roundTrip(pong, now: clock.now) { roundTrip = time }
@@ -269,16 +267,6 @@ public actor LinkSession {
             end(.byPhone(ended.reason))
         default:
             closed(.control, number, .unexpected(message.payload.messageType, expected: "messages for this session"))
-        }
-    }
-
-    private func deliver(_ output: MediaGate.Output) {
-        switch output {
-        case .tookOver(let route): takeOver(route)
-        case .videoConfig(let config): sink.videoConfig(config)
-        case .videoFrame(let frame): sink.videoFrame(frame)
-        case .audioConfig(let config): sink.audioConfig(config)
-        case .audioPacket(let packet): sink.audioPacket(packet)
         }
     }
 
@@ -304,13 +292,15 @@ public actor LinkSession {
     /// Nil when there is nothing to wait for any more.
     private func tick() -> Duration? {
         guard !hasEnded, current != nil, !Task.isCancelled else { return nil }
+        beat.heardMedia(at: intake.lastHeard)
         // A dead connection reports its error to the reader.
         if let ping = beat.step(now: clock.now) { try? control?.send(ping) }
         signalHealth()
         return beat.nextStep
     }
 
-    private func signalHealth() {
+    func signalHealth() {
+        intake.reportsNext(beat.health != .good)
         reportQuality()
         guard beat.health != signalled else { return }
         signalled = beat.health
@@ -331,6 +321,7 @@ public actor LinkSession {
     private func end(_ reason: End) {
         guard !hasEnded else { return }
         hasEnded = true
+        intake.close()
         held = nil
         ticker?.cancel()
         opening?.cancel()

@@ -23,6 +23,7 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | `macos/Sources/MirrorDesk` | Phone finder, windows, clipboard, file push, Quick Share glue | Rewritten in pieces from M1. Keep the wire formats, the resumable push and the tests. |
 | `macos/Sources/MirrorRenderer` | Stream reader, decoder, picture layer, audio, input encoding | Reading, decoding and drawing are the M1 design. M3 replaces input. |
 | `macos/Sources/MirrorLink` | The link protocol on the Mac: codec, pairing, connections, states | New in M1. The app does not use it yet. |
+| `macos/MirrorTLS`, `macos/Sources/CMirrorTLS` | The link's TLS in Rust (`rustls`), and its C header for Swift | `scripts/build-tls.sh` builds it into `build/tls`. Only encryption goes here: sockets, messages and video stay in Swift. |
 | `protocol` | The link protocol: schema, generator, Java codec, golden frames | Change `link.json`, then run `generate.py` and `test.sh`. Never edit generated files. |
 | `helper` | The program on the phone that serves the link, as the adb shell user | New in M1. The app does not use it yet. |
 | `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | Replaced in M5 |
@@ -39,7 +40,7 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 
 | Command | What it proves | Phone |
 | --- | --- | --- |
-| `cd macos && swift test` | Mac code | No |
+| `scripts/build-tls.sh`, then `cd macos && swift test` | Mac code. The first command is needed once, and after each change in `macos/MirrorTLS`. | No |
 | `cd android && ./gradlew --offline :companion:assembleDebug :companion:testDebugUnitTest` | Android app | No |
 | `make check` | Scripts parse, the Mac package builds | No |
 | `scripts/perf.sh` | CPU and memory of the release app against the gates below. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
@@ -88,14 +89,14 @@ The main gates, for the Mirror process on an M1 MacBook Air, in percent of one c
 
 ## Rules for the code
 
-- Swift 6 on the Mac: AppKit for the phone window, drag and drop and input, SwiftUI for the rest. Kotlin and Compose on Android. Java in scrcpy-server.
+- Swift 6 on the Mac: AppKit for the phone window, drag and drop and input, SwiftUI for the rest. Rust only for the link's TLS. Kotlin and Compose on Android. Java in scrcpy-server.
 - Files stay under 350 lines. Generated and vendored files are exempt.
 - Wire formats, state machines, transports and errors live in separate files.
 - Above each binary parser, write the layout: byte offsets, sizes and byte order.
 - An error says what arrived and what was expected: packet type, expected length, actual length.
 - An error the user sees says what happened and what to do.
 
-**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). The app also carries Google's adb (Apache-2.0) with its notice. Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
+**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). The app also carries Google's adb (Apache-2.0) with its notice, and links `rustls` and AWS-LC, parts of which are ISC and BSD-3-Clause. `scripts/build-tls.sh` collects their notices. Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
 
 ## Working with several agents
 

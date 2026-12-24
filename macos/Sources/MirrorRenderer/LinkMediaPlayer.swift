@@ -5,7 +5,7 @@ import MirrorLink
 
 /// Decodes the picture and plays the sound of one session on the link.
 ///
-/// It decodes on the session's own task. A Mac that falls behind then slows the phone down, and
+/// It decodes on the thread where the picture arrived. A Mac that falls behind then slows the phone down, and
 /// no queue grows here.
 public final class LinkMediaPlayer: LinkMediaSink, @unchecked Sendable {
     public enum Event: Equatable, Sendable {
@@ -21,7 +21,7 @@ public final class LinkMediaPlayer: LinkMediaSink, @unchecked Sendable {
     private let keyFrames: KeyFrameRequester
     private let playback: AudioPlayback
 
-    // Only the session's task touches these two.
+    // Only the session touches these two, and it makes one call at a time.
     private var decoder: (codec: VideoCodec, decoder: VideoDecoder)?
     private var size = (width: 0, height: 0)
 

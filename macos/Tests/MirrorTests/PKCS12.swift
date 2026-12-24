@@ -1,6 +1,7 @@
 import CommonCrypto
 import CryptoKit
 import Foundation
+@testable import MirrorLink
 
 /// Packs a key and its certificate as PKCS #12 (RFC 7292), the only public way to a `SecIdentity`
 /// without a keychain. The result stays inside this process, so the old ciphers that Apple's reader

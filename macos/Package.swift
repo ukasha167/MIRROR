@@ -1,5 +1,12 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
+
+/// The link's TLS, built from MirrorTLS (Rust).
+let tls = Context.packageDirectory + "/../build/tls"
+if !FileManager.default.fileExists(atPath: tls + "/libmirror_tls.a") {
+    fatalError("build/tls/libmirror_tls.a is missing. Run scripts/build-tls.sh first.")
+}
 
 let package = Package(
     name: "MirrorMac",
@@ -24,7 +31,13 @@ let package = Package(
         // The wire protocol between the Mac and the phone. See protocol/README.md.
         .target(
             name: "MirrorLink",
+            dependencies: ["CMirrorTLS"],
             path: "Sources/MirrorLink"
+        ),
+        .target(
+            name: "CMirrorTLS",
+            path: "Sources/CMirrorTLS",
+            linkerSettings: [.unsafeFlags(["-L\(tls)"]), .linkedLibrary("mirror_tls")]
         ),
         .target(
             name: "MirrorRenderer",

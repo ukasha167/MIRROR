@@ -2,7 +2,7 @@
 # Build Mirror.app for one CPU and zip it.
 #   scripts/package-macos.sh arm64 0.1      Apple Silicon
 #   scripts/package-macos.sh x86_64 0.1     Intel
-# Needs both phone programs in build/ (make scrcpy-server helper) and Xcode 26 for macos/AppIcon.icon.
+# Needs both phone programs in build/ (make scrcpy-server helper), Rust, and Xcode 26 for macos/AppIcon.icon.
 # The icon follows the system theme on macOS 26; macOS 15 shows the light version.
 # The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
 set -e
@@ -27,6 +27,7 @@ APP=$OUT/Mirror.app
   exit 1
 }
 
+$ROOT/scripts/build-tls.sh $ARCH
 cd $ROOT/macos
 swift build -c release --arch $ARCH --product MirrorApp \
   --scratch-path $ROOT/build/swift-$ARCH -Xswiftc -enforce-exclusivity=unchecked
@@ -39,6 +40,7 @@ strip -x $APP/Contents/MacOS/Mirror
 cp $SERVER $HELPER $APP/Contents/Resources/
 lipo $ADB_DIR/adb -thin $ARCH -output $APP/Contents/Helpers/adb
 cp $ADB_DIR/NOTICE.txt $APP/Contents/Resources/adb-NOTICE.txt
+cp $ROOT/build/tls/NOTICE.txt $APP/Contents/Resources/tls-NOTICE.txt
 # Compile the Icon Composer file: Assets.car holds the light, dark and tinted icons,
 # AppIcon.icns is the fallback for macOS 15.
 xcrun actool $ROOT/macos/AppIcon.icon --compile $APP/Contents/Resources --platform macosx \

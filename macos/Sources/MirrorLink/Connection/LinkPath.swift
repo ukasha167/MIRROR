@@ -8,6 +8,7 @@ public struct LinkPath: Hashable, Sendable {
     }
 
     public let kind: Kind
+    /// An IP address and a port. The link looks up no names.
     public let endpoint: NWEndpoint
     /// The port the helper listens on, when the finder learned it. On USB the endpoint has the
     /// port on the Mac instead.

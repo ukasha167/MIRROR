@@ -21,11 +21,11 @@ actor AdbServerSocket {
     static let largestSyncChunk = 64 * 1024
     private static let longestOutput = 1024 * 1024
 
-    private nonisolated let socket: LinkSocket
+    private nonisolated let socket: PlainSocket
     private var buffer = Data()
 
     init(_ endpoint: NWEndpoint) async throws {
-        let socket = LinkSocket(plain: endpoint)
+        let socket = PlainSocket(endpoint)
         self.socket = socket
         try await socket.connect()
     }

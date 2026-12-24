@@ -62,6 +62,15 @@ struct Heartbeat: Sendable {
         health = .good
     }
 
+    /// Picture or sound arrived at `time`, which may be a moment ago.
+    mutating func heardMedia(at time: Duration) {
+        guard time > lastHeard else { return }
+        lastHeard = time
+        if let unanswered, time < unanswered { return }
+        unanswered = nil
+        health = .good
+    }
+
     /// The connection is gone, so waiting for silence is pointless.
     mutating func connectionLost() {
         health = .lost

@@ -2,7 +2,8 @@ import Foundation
 import Network
 
 /// The Bonjour service of Mirror's Android app. That app does not publish one yet, so this has no
-/// browser of its own: `browse` gives the services it finds, and ends after a few seconds.
+/// browser of its own: `browse` gives the addresses of the services it finds, and ends after a few
+/// seconds.
 public struct BonjourFinder: LinkFinder {
     public let kind = LinkPath.Kind.bonjour
     private let browse: @Sendable () -> AsyncStream<NWEndpoint>

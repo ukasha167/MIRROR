@@ -58,6 +58,11 @@ check_macos() {
         return 1
     fi
 
+    if ! "$REPO_ROOT/scripts/build-tls.sh"; then
+        log_fail "the link's TLS (macos/MirrorTLS) did not build"
+        return 1
+    fi
+
     mkdir -p /tmp/clang-module-cache /tmp/swiftpm-module-cache /tmp/swift-module-cache
     if CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache \
        SWIFTPM_MODULECACHE_OVERRIDE=/tmp/swiftpm-module-cache \
@@ -82,6 +87,16 @@ test_macos() {
 
     if ! command -v swift >/dev/null 2>&1; then
         log_fail "swift is not installed or not in PATH"
+        return 1
+    fi
+
+    if ! "$REPO_ROOT/scripts/build-tls.sh"; then
+        log_fail "the link's TLS (macos/MirrorTLS) did not build"
+        return 1
+    fi
+
+    if ! "$REPO_ROOT/scripts/build-tls.sh" test; then
+        log_fail "the tests of macos/MirrorTLS failed"
         return 1
     fi
 
