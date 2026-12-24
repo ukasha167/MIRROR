@@ -23,7 +23,8 @@ import MirrorRenderer
 //   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
 //                                             desktop width, back, smaller. Saves pictures in the folder.
 //   swift run mirror-desk frames-check [wifi] [60|120] [seconds]  missed frames while Settings scrolls
-//                                             over the new link, 20 s if not given
+//                                             over the new link, 20 s if not given.
+//                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app

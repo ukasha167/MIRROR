@@ -39,6 +39,20 @@ struct FramePacingTests {
         #expect(pacing.lateOnPhone == 0)
     }
 
+    @Test func aQueueShowsTwoThatArriveTogether() {
+        let pacing = FramePacing(pictures: stream(200, delays: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), beat: Self.beat)
+        let (count, wait) = pacing.countQueue(limit: 3, phases: 4)
+        #expect(count.bad == 0)
+        #expect(wait > Self.beat && wait < 2 * Self.beat)
+    }
+
+    @Test func aQueueThatIsTooShortDropsPictures() {
+        // Six pictures at once, every tenth of a second.
+        let pictures = stream(60, delays: [5, 4, 3, 2, 1, 0])
+        #expect(FramePacing(pictures: pictures, beat: Self.beat).countQueue(limit: 2).count.jumped > 0)
+        #expect(FramePacing(pictures: pictures, beat: Self.beat).countQueue(limit: 7).count.jumped == 0)
+    }
+
     @Test func aRestBetweenTwoMovesIsNotCounted() {
         let pictures = stream(60) + stream(60, from: 5)
         let pacing = FramePacing(pictures: pictures, beat: Self.beat)
@@ -52,6 +66,7 @@ struct FramePacingTests {
             let pacing = FramePacing(pictures: pictures, beat: Self.beat)
             #expect(pacing.count() == .init())
             #expect(pacing.rate == 0)
+            #expect(pacing.countQueue(limit: 3).count == .init())
             #expect(pacing.count().bad == 0)
         }
     }

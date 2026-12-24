@@ -38,6 +38,11 @@ struct FramesCheck {
         }
         await end(tasks, session, player)
         try await temporary.remove()
+        // For a closer look afterwards: one line per picture, arrival and drawing time in seconds.
+        if let file = ProcessInfo.processInfo.environment["MIRROR_FRAMES_FILE"] {
+            let lines = record.pictures.map { String(format: "%.6f\t%.6f\n", $0.arrived, $0.drawn) }
+            try lines.joined().write(toFile: file, atomically: true, encoding: .utf8)
+        }
         try report(record.pictures)
     }
 
@@ -86,9 +91,11 @@ struct FramesCheck {
         print(String(format: "%d pictures, %.1f per second while moving, %.2f%% drawn late by the phone, screen at %.0f",
                      pictures.count, pacing.rate, pacing.lateOnPhone, screen))
         line("shown as they arrive", pacing.count())
-        line("held for half a beat", pacing.count(hold: 0.5 / screen))
-        line("held for one beat", pacing.count(hold: 1 / screen))
         line("held for two beats", pacing.count(hold: 2 / screen))
+        for limit in [2, 3, 5] {
+            let (count, wait) = pacing.countQueue(limit: limit)
+            line("queue of \(limit), waits \(Int((wait * 1000).rounded())) ms", count)
+        }
         print("PASS: counted over \(wifi ? "Wi-Fi" : "USB") at \(rate) per second")
     }
 }

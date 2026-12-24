@@ -81,6 +81,40 @@ struct FramePacing {
         return count
     }
 
+    /// The same screen with a short queue: each beat shows the next picture instead of the newest one, so two
+    /// that arrive together both get their beat. It starts to show one beat after the first arrival. When more
+    /// than `limit` wait, the oldest is dropped. Here `jumped` counts the dropped pictures.
+    func countQueue(limit: Int, phases: Int = 8) -> (count: Count, wait: Double) {
+        var count = Count()
+        var (waited, shown) = (0.0, 0)
+        for move in moves {
+            for phase in 0..<phases {
+                var time = move[move.startIndex].arrived + beat * (1 + (Double(phase) + 0.5) / Double(phases))
+                var next = move.startIndex
+                var queue: [Double] = []
+                while next < move.endIndex || !queue.isEmpty {
+                    while next < move.endIndex, move[next].arrived <= time {
+                        queue.append(move[next].arrived)
+                        next += 1
+                    }
+                    while queue.count > limit {
+                        queue.removeFirst()
+                        count.jumped += 1
+                    }
+                    count.beats += 1
+                    if queue.isEmpty {
+                        count.repeated += 1
+                    } else {
+                        waited += time - queue.removeFirst()
+                        shown += 1
+                    }
+                    time += beat
+                }
+            }
+        }
+        return (count, shown == 0 ? 0 : waited / Double(shown))
+    }
+
     /// Percent of the pictures that the phone itself drew more than 1.5 beats after the one before. No Mac
     /// can repair those.
     var lateOnPhone: Double {
