@@ -1,5 +1,6 @@
 import AppKit
 import MirrorDesk
+import MirrorLink
 import Synchronization
 
 // Opens one native mirror window without the menu bar app, for hand checks.
@@ -7,6 +8,8 @@ import Synchronization
 //   swift run mirror-window         panel-off mirror
 //   swift run mirror-window desk    desk mode
 //   swift run mirror-window app <package>   one app on its own display
+//   swift run mirror-window link desk       desk mode or an app over the new link. Needs the cable.
+//   swift run mirror-window link app <package>   It replaces the phone's pairing and deletes it at the end.
 //
 // main is synchronous on purpose. NSApplication.run() inside async top-level code blocks the
 // main actor, and the window's session tasks never start.
@@ -34,6 +37,15 @@ let (adbPath, phone, serverPath) = blocking { () async throws -> (String, PhoneE
     return (adb.adbPath, try await PhoneLocator(adb: adb).locate(), server.path)
 }
 
+var args = Array(CommandLine.arguments.dropFirst())
+let usesLink = args.first == "link"
+if usesLink { args.removeFirst() }
+if usesLink, args.first != "desk", args.first != "app" { fail("usage: mirror-window link desk | link app <package>") }
+let temporary: TemporaryLink? = !usesLink ? nil : blocking {
+    guard let server = ScrcpyServer.locate() else { fail("no scrcpy-server; run make scrcpy-server") }
+    return try await TemporaryLink.open(adb: AdbClient(adbPath: try ToolLocator.find("adb")), server: server)
+}
+
 let frames = Atomic<Int>(0)
 
 /// Prints "frames <seconds> <count so far>" once a second, for scripts/perf.sh.
@@ -44,20 +56,47 @@ let frames = Atomic<Int>(0)
     }
 }
 
-let args = Array(CommandLine.arguments.dropFirst())
+/// Keeps the window running while the phone comes and goes, and takes the link off the phone after
+/// the window closed. Ctrl-C and `kill` close the window too.
+@MainActor func serve(_ window: MirrorWindowController, over temporary: TemporaryLink) -> [any DispatchSourceSignal] {
+    var linkIsReady = true
+    window.onLost = { if linkIsReady { window.restartIfLost() } }
+    Task {
+        for await state in temporary.link.states {
+            linkIsReady = state == .ready
+            if linkIsReady { window.restartIfLost() }
+        }
+    }
+    window.onClose = {
+        Task {
+            do { try await temporary.remove() } catch { fail("the link is still on the phone: \(error)") }
+            exit(0)
+        }
+    }
+    return [SIGTERM, SIGINT, SIGHUP].map { number in
+        signal(number) { _ in }
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+        source.setEventHandler { MainActor.assumeIsolated { window.close() } }
+        source.resume()
+        return source
+    }
+}
+
 let soloApp = args.first == "app" && args.count > 1 ? PhoneApp(name: args[1], package: args[1], isSystem: false) : nil
 let mode: MirrorMode = args.first == "desk" || soloApp != nil ? .defaultDesk : .panelOff
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let window = MainActor.assumeIsolated {
-    let window = MirrorWindowController(phone: phone, adbPath: adbPath, serverPath: serverPath, mode: mode, app: soloApp)
+    let window = MirrorWindowController(phone: phone, adbPath: adbPath, serverPath: serverPath, mode: mode, app: soloApp,
+                                        session: temporary.map { LinkWindowSession(link: $0.link) })
     window.onStatus = { fputs("\($0)\n", stderr) }
     window.onClose = { exit(0) }
     if ProcessInfo.processInfo.environment["MIRROR_COUNT_FRAMES"] != nil { countFrames(of: window) }
     // No menu bar app here, so a lost stream retries on the endpoint it started with.
     window.onLost = { window.use(phone) }
+    let signals = temporary.map { serve(window, over: $0) }
     window.show()
-    return window
+    return (window, signals)
 }
 app.run()
 withExtendedLifetime(window) {}

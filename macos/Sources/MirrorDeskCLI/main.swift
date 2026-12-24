@@ -12,16 +12,23 @@ import CoreVideo
 //   swift run mirror-desk session-check       parallel sessions, no leftovers, orphans exit
 //   swift run mirror-desk latency-check       touch to first changed frame, 40 presses in Calculator;
 //                                             MIRROR_SERIAL picks the connection
+//   swift run mirror-desk latency-check link [wifi]  the same over the new link; needs the cable
+//   swift run mirror-desk link-check          the new link: pair, touch, lose and resume, move
+//                                             between USB and Wi-Fi, leave nothing behind
+//                                             (both link checks replace the phone's pairing)
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
     exit(1)
 }
+
+/// The words for the user when the error has some.
+func describe(_ error: any Error) -> String { (error as? any LocalizedError)?.errorDescription ?? "\(error)" }
 
 func makeAdb() -> AdbClient {
     do { return AdbClient(adbPath: try ToolLocator.find("adb")) } catch { fail("\(error)") }
@@ -135,6 +142,25 @@ case "session-check":
         try await SessionCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate())()
     } catch { fail("\(error)") }
 
+case "link-check":
+    do { try await LinkCheck(adb: makeAdb(), server: makeServer())() } catch { fail(describe(error)) }
+
+case "latency-check" where args.dropFirst().first == "link":
+    let server = makeServer()
+    do {
+        let temporary = try await TemporaryLink.open(adb: makeAdb(), server: server)
+        let wifi = args.dropFirst(2).first == "wifi"
+        do {
+            let check = LatencyCheck(session: LinkWindowSession(link: temporary.link), serverPath: server.path,
+                                     phone: temporary.phone, route: "the link on \(wifi ? "Wi-Fi" : "USB")")
+            try await check { if wifi { try await temporary.link.moveSessions(to: .lastAddress) } }
+        } catch {
+            try? await temporary.remove()
+            throw error
+        }
+        try await temporary.remove()
+    } catch { fail(describe(error)) }
+
 case "latency-check":
     let adb = makeAdb()
     let server = makeServer()
@@ -148,7 +174,8 @@ case "latency-check":
         } else {
             phone = try await PhoneLocator(adb: adb).locate()
         }
-        try await LatencyCheck(adb: adb, server: server, phone: phone)()
+        try await LatencyCheck(session: ScrcpyWindowSession(adbPath: adb.adbPath), serverPath: server.path,
+                               phone: phone, route: "\(phone.transport)")()
     } catch { fail("\(error)") }
 
 case "locate":

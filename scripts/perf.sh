@@ -4,6 +4,8 @@
 # some work only once a minute, so a shorter idle run would miss it.
 #   scripts/perf.sh                 everything
 #   scripts/perf.sh idle            one part: idle, app (one phone app) or desk
+#   scripts/perf.sh --link app desk the windows over the new link instead of adb. This replaces the
+#                                   phone's pairing and deletes it at the end.
 # Build first: scripts/package-macos.sh arm64 <version>
 # CPU is in percent of one core, for the Mirror process alone. Leave the Mac idle meanwhile.
 set -e
@@ -11,6 +13,8 @@ zmodload zsh/datetime
 ROOT=${0:A:h:h}
 MIRROR=$ROOT/build/release/arm64/Mirror.app/Contents/MacOS/Mirror
 ADB=$ROOT/build/release/arm64/Mirror.app/Contents/Helpers/adb
+LINK=()
+[[ $1 == --link ]] && { LINK=(link); shift; }
 PARTS=(${@:-idle app desk})
 MISSED=0
 PID=
@@ -63,8 +67,10 @@ displays() { $ADB -s $SERIAL shell dumpsys display | grep -oE 'displayId [0-9]+'
 window() {
   local before=$(displays) name=$1 gate=$2 id
   shift 2
-  MIRROR_COUNT_FRAMES=1 $BIN/mirror-window $@ 2>$LOG &
+  MIRROR_COUNT_FRAMES=1 $BIN/mirror-window $LINK $@ 2>$LOG &
   PID=$!
+  # Over the link it pairs and installs the helper first.
+  [[ -n $LINK ]] && sleep 6
   sleep 6
   id=$(comm -13 <(echo $before) <(displays) | tail -1)
   [[ -n $id ]] || { echo "$name: no display on the phone"; exit 1; }
@@ -87,8 +93,9 @@ window() {
 for part in $PARTS; do
   case $part in
     idle)
+      # The link is off here, so this never asks for the keychain.
       # No PATH to Homebrew: the app has to live on the adb it carries.
-      env -i HOME=$HOME USER=$USER TMPDIR=$TMPDIR PATH=/usr/bin:/bin $MIRROR >/dev/null 2>&1 &
+      env -i HOME=$HOME USER=$USER TMPDIR=$TMPDIR PATH=/usr/bin:/bin $MIRROR -MirrorLink.enabled NO >/dev/null 2>&1 &
       PID=$!
       sleep 8
       cpu "menu bar only" 60 0.1
