@@ -6,6 +6,8 @@ public enum PairingFailure: Error, Equatable, Sendable {
     case adb(String)
     /// The helper answered with an error.
     case helper(String)
+    /// The phone holds no pairing: its own copy was deleted, or another Mac's tool took it off.
+    case unpaired
     /// The helper's answer is not what its README promises.
     case badAnswer(expected: String, actual: String)
     /// The phone made a new key after pairing.
@@ -17,6 +19,7 @@ extension PairingFailure: LocalizedError {
         switch self {
         case .adb(let reason): "adb failed: \(reason)"
         case .helper(let reason): "Mirror's helper did not start on the phone: \(reason)"
+        case .unpaired: "The phone is not paired with any Mac any more. Expected the pairing with this one."
         case .badAnswer(let expected, let actual): "The helper on the phone answered \"\(actual)\". Expected \(expected)."
         case .otherCertificate(let expected, let actual):
             "The phone has a new certificate, \(actual). Expected \(expected), from pairing."
@@ -27,7 +30,7 @@ extension PairingFailure: LocalizedError {
         switch self {
         case .adb: "Check the cable, unlock the phone and allow USB debugging."
         case .helper, .badAnswer: "Unplug the cable and connect it again. If this comes back, pair the phone again."
-        case .otherCertificate: "Pair the phone again."
+        case .otherCertificate, .unpaired: "Pair the phone again."
         }
     }
 }

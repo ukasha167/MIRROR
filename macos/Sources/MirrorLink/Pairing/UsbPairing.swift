@@ -14,6 +14,9 @@ public struct HelperFiles: Sendable {
     }
 }
 
+/// What pairing is doing, for ticks on the screen.
+public enum PairingStep: Equatable, Sendable { case installing, pairing }
+
 /// Pairs a phone on the cable, and starts the helper of a paired one.
 public struct UsbPairing: Sendable {
     private static let folder = "/data/local/tmp/mirror-helper/"
@@ -28,9 +31,13 @@ public struct UsbPairing: Sendable {
     }
 
     /// Exchanges certificates and saves the phone. Pairing again replaces the old pairing.
-    public func pair(_ phone: AttachedPhone, store: any PairingStore) async throws -> PairedPhone {
+    public func pair(
+        _ phone: AttachedPhone, store: any PairingStore, onStep: @Sendable (PairingStep) -> Void = { _ in }
+    ) async throws -> PairedPhone {
         let identity = try await store.identityOrNew()
+        onStep(.installing)
         try await install(serial: phone.serial)
+        onStep(.pairing)
         try await adb.push(identity.certificate, to: Self.folder + "mac.crt", serial: phone.serial)
         let answer = try await startHelper(serial: phone.serial)
         let paired = PairedPhone(
@@ -66,6 +73,11 @@ public struct UsbPairing: Sendable {
         let lines = output.split(whereSeparator: \.isNewline)
         if lines.last == "left" { throw PairingFailure.helper("its folder is still on the phone") }
         if let error = lines.last(where: { $0.hasPrefix("{\"error\"") }) { throw PairingFailure.helper(String(error.prefix(300))) }
+    }
+
+    /// What the phone looks like. Needs a helper on the phone, but none that runs.
+    public func look(serial: String) async throws -> PhoneLook {
+        try PhoneLook(output: try await adb.run("\(Self.program) look", serial: serial))
     }
 
     private func install(serial: String) async throws {

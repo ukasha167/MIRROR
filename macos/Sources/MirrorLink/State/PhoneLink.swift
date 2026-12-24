@@ -28,6 +28,9 @@ public actor PhoneLink {
 
     /// The present state, then each change. Comes again when `phone.screen` changes. For one reader.
     public nonisolated let states: AsyncStream<LinkState>
+    /// True when a search for the phone starts, false when it ended, with `lastFailure` set after a failed
+    /// one. Only the newest value waits. For one reader.
+    public nonisolated let searches: AsyncStream<Bool>
     public private(set) var phone: PairedPhone?
     /// Why the last search found nothing. Nil after a success.
     public private(set) var lastFailure: LinkFailure?
@@ -40,6 +43,7 @@ public actor PhoneLink {
     private let build: String
     let clock: any LinkClock
     private let stateFeed: AsyncStream<LinkState>.Continuation
+    private let searchFeed: AsyncStream<Bool>.Continuation
     /// How long each step of a reconnect takes, without addresses:
     /// `/usr/bin/log show --last 10m --predicate 'subsystem == "dev.mirror.link"'`
     private let log = Logger(subsystem: "dev.mirror.link", category: "state")
@@ -68,6 +72,7 @@ public actor PhoneLink {
         self.build = build
         self.clock = clock
         (states, stateFeed) = AsyncStream.makeStream()
+        (searches, searchFeed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         stateFeed.yield(.notSetUp)
     }
 
@@ -114,6 +119,7 @@ public actor PhoneLink {
         watchers.forEach { $0.cancel() }
         for watcher in watchers { await watcher.value }
         stateFeed.finish()
+        searchFeed.finish()
     }
 
     /// Opens a display on the phone. Returns when its first key frame was delivered to `sink`.
@@ -201,6 +207,7 @@ public actor PhoneLink {
         searchCount += 1
         let number = searchCount
         let finders = scope == .cable ? finders.filter { $0.kind == .usb } : finders
+        if scope == .everywhere { searchFeed.yield(true) }
         let limit = status.state == .reconnecting ? Self.reconnectLimit : Self.searchLimit
         search = (number, scope, Task { [weak self, clock, log] in
             if pause > .zero { try? await clock.sleep(for: pause) }
@@ -235,6 +242,7 @@ public actor PhoneLink {
         case .success(let connection):
             lastFailure = nil
             keepIdle(connection)
+            searchFeed.yield(false)
             handle(.helperFound)
             // The first answer wins, and Wi-Fi often answers before adb. The cable is still better.
             if scope == .everywhere, connection.path.kind != .usb { startSearch(.cable) }
@@ -242,6 +250,7 @@ public actor PhoneLink {
             await moveSessions(to: connection.path)
         case .failure(let failure) where scope == .everywhere:
             lastFailure = failure
+            searchFeed.yield(false)
             handle(.searchFailed)
         case .failure:
             break

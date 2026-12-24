@@ -30,7 +30,8 @@ public final class Main {
             case "status": return commands.status();
             case "stop": return commands.stop();
             case "forget": return commands.forget();
-            default: throw new IllegalArgumentException("Expected one of: start, status, stop, forget.");
+            case "look": return commands.look();
+            default: throw new IllegalArgumentException("Expected one of: start, status, stop, forget, look.");
         }
     }
 }

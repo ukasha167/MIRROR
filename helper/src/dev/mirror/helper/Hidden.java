@@ -41,6 +41,10 @@ final class Hidden {
         return invoke(type(type), null, method, NOTHING);
     }
 
+    static Object callStatic(String type, String method, Class<?>[] types, Object... values) {
+        return invoke(type(type), null, method, types, values);
+    }
+
     static Object field(Object target, String name) {
         try {
             return target.getClass().getField(name).get(target);

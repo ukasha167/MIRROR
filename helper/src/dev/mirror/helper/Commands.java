@@ -55,6 +55,11 @@ final class Commands {
         return "{\"running\":false,\"stopped\":" + stopped + "}";
     }
 
+    /** What the phone looks like. Starts and changes nothing. */
+    String look() {
+        return ScreenLook.read().json();
+    }
+
     /** What the new process prints when it cannot start. */
     static String errorLine(Exception e) {
         return ERROR + message(e).replace('\n', ' ');

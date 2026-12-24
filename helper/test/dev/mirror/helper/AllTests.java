@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class AllTests {
     private static final Class<?>[] CLASSES = {
         RuleTest.class, FilesTest.class, ScrcpyTest.class, QueueTest.class, SessionTest.class, PauseTest.class,
-        HomeTest.class, TasksTest.class, ConnectionTest.class, DisplayTest.class, CorkTest.class, PhoneChecksTest.class,
+        HomeTest.class, TasksTest.class, ConnectionTest.class, DisplayTest.class, CorkTest.class, PhoneChecksTest.class, LookTest.class,
     };
 
     public static void main(String[] args) throws Exception {

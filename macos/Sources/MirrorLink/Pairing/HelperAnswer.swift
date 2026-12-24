@@ -26,6 +26,8 @@ struct HelperAnswer: Equatable, Sendable {
         guard let line, let fields = try? JSONDecoder().decode(Fields.self, from: Data(line.utf8)) else {
             throw .badAnswer(expected: "one line of JSON", actual: Self.quote(output))
         }
+        // The words of `Identity.readMac` in the helper.
+        if fields.error?.hasPrefix("No Mac is paired.") == true { throw .unpaired }
         if let error = fields.error { throw .helper(Self.quote(error)) }
         guard fields.running == true else { throw .badAnswer(expected: "running: true", actual: Self.quote(String(line))) }
         guard let port = fields.port.flatMap(UInt16.init(exactly:)), port != 0 else {
