@@ -19,7 +19,9 @@ struct MirrorWindowStatusTests {
         private(set) var sent: [Data] = []
 
         init(followsPhone: Bool) { self.followsPhone = followsPhone }
+        var startTime = Duration.zero
         func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {
+            try? await Task.sleep(for: startTime)
             lock.withLock { started.append(app) }
         }
         func stop() { stops += 1 }
@@ -106,6 +108,19 @@ struct MirrorWindowStatusTests {
         window.restartIfLost()
         #expect(window.status == .connecting(.usb))
         #expect(await linkEventually { await session.starts.count == 2 })
+    }
+
+    @Test("A window that closes around the start of its session leaves none running")
+    func closesAtStart() async {
+        let (early, late) = (FakeSession(followsPhone: true), FakeSession(followsPhone: true))
+        window(early).windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        late.startTime = .milliseconds(50)
+        let window = window(late)
+        try? await Task.sleep(for: .milliseconds(10))
+        window.windowWillClose(Notification(name: NSWindow.willCloseNotification))
+        #expect(late.stops == 1 && late.starts.isEmpty)
+        #expect(await linkEventually { await late.starts.count == 1 && late.stops == 2 })
+        #expect(early.starts.isEmpty)
     }
 
     @Test("Over adb, another serial starts a new session, as before")

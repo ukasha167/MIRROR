@@ -165,6 +165,25 @@ struct LinkWindowSessionTests {
         #expect(!events.value.contains(.live))
     }
 
+    @Test("Stopping before the session is asked for opens none")
+    func stopAtOnce() async throws {
+        await use(first)
+        try await link.start()
+        let window = LinkBox<LinkWindowSession?>(nil)
+        let session = LinkWindowSession(link: link) { [set] onPicture, onEvent in
+            window.value?.stop()
+            return LinkMediaPlayer(playback: set.playback, onPicture: { picture, _ in onPicture(picture) }, onEvent: onEvent)
+        }
+        window.value = session
+        defer { window.value = nil }
+        let config = NativeMirrorConfig(mode: .desk(width: 640, height: 480, dpi: 240), serverPath: "")
+        await #expect(throws: CancellationError.self) {
+            try await session.start(config, on: PhoneEndpoint(serial: "", transport: .usb, model: ""), app: nil)
+        }
+        #expect(session.session == nil)
+        #expect(await phone.count(.openSession) == 0)
+    }
+
     @Test("The phone's own screen is refused with a reason")
     func panelOff() async throws {
         let config = NativeMirrorConfig(mode: .panelOff, serverPath: "")

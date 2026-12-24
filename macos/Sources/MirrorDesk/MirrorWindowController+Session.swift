@@ -33,8 +33,11 @@ extension MirrorWindowController {
                                         soloApp: soloApp != nil)
         let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
         Task {
+            guard !closing else { return }
             do {
                 try await session.start(config, on: phone, app: reopen)
+                // The window may close before the session hears of its start.
+                if closing { session.stop() }
             } catch {
                 lost("\(error)")
             }

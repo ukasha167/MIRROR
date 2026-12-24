@@ -25,6 +25,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
     private let makePlayer: MakePlayer
     private let lock = NSLock()
     private var run: Run?
+    /// Counts each `endRun`, also those without a run.
     private var runs = 0
 
     typealias MakePlayer = @Sendable (
@@ -48,16 +49,21 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {
         let request = try OpenSession(config, app: app)
-        stop()
-        let number = lock.withLock {
-            runs += 1
-            return runs
-        }
+        let number = endRun()
         let player = makePlayer(
             { [weak self] picture in if let self, isCurrent(number) { onPicture?(picture) } },
             { [weak self] in self?.received($0, in: number) })
-        let opening = Task { [link] in try await link.openSession(request, sink: player) }
-        lock.withLock { run = Run(number: number, player: player, opening: opening) }
+        // Under one lock, so that a `stop` finds either no task or all of it.
+        let opening: Task<LinkSession, any Error>? = lock.withLock {
+            guard runs == number else { return nil }
+            let opening = Task { [link] in try await link.openSession(request, sink: player) }
+            run = Run(number: number, player: player, opening: opening)
+            return opening
+        }
+        guard let opening else {
+            player.close()
+            throw CancellationError()
+        }
 
         let session: LinkSession
         do {
@@ -85,16 +91,21 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         }
     }
 
-    public func stop() {
-        let old = lock.withLock {
+    public func stop() { _ = endRun() }
+
+    /// Returns the number for the next run. Another `stop` makes that number useless.
+    private func endRun() -> Int {
+        let (old, number) = lock.withLock {
             defer { run = nil }
-            return run
+            runs += 1
+            return (run, runs)
         }
-        guard let old else { return }
+        guard let old else { return number }
         old.player.close()
         old.opening?.cancel()
         old.control?.finish()
         if let session = old.session { Task { await session.close() } }
+        return number
     }
 
     public func sendControl(_ message: Data) {
