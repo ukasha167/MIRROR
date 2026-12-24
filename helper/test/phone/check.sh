@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Checks the helper on a real phone: pairing, sessions, resume, silence, stop, and that nothing
-# is left. Takes about 4 minutes. Opens virtual displays only and leaves the phone locked.
+# is left. Takes about 7 minutes. Opens virtual displays only and leaves the phone locked.
 #
 # Usage:
 #   helper/test/phone/check.sh          everything, over USB
+#   helper/test/phone/check.sh media    only bit rate, key frames, pauses and CPU, in Settings
 #   helper/test/phone/check.sh time     only the start times: 10 runs over USB, 10 over Wi-Fi
 #
 # SERIAL picks the phone, otherwise the first one on USB. APP names another app than Calculator.
@@ -69,6 +70,9 @@ if [[ "$WHAT" == time ]]; then
     client time "$WORK" "$ADDRESS" "$PORT" "$CERTIFICATE"
     exit 0
 fi
+
+client media "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE"
+[[ "$WHAT" != media ]] || exit 0
 
 [[ "$(helper start | field started)" == false ]] || fail "a second start must find the first"
 [[ "$(helper status | field pid)" == "$(field pid <<<"$STARTED")" ]] || fail "status names another process"

@@ -30,7 +30,7 @@ public final class PhoneCheck {
         mac = new TestMac(key, own, SelfSigned.parse(Base64.getDecoder().decode(phoneCertificate)), host, port);
     }
 
-    /** Arguments: make-key DIR, or check|time|hold DIR HOST PORT CERTIFICATE. */
+    /** Arguments: make-key DIR, or check|media|time|hold DIR HOST PORT CERTIFICATE. */
     public static void main(String[] args) throws Exception {
         Path work = Paths.get(args[1]);
         if (args[0].equals("make-key")) {
@@ -42,6 +42,7 @@ public final class PhoneCheck {
         PhoneCheck check = new PhoneCheck(work, args[2], Integer.parseInt(args[3]), args[4]);
         switch (args[0]) {
             case "check": check.sessions(); break;
+            case "media": new PhoneMedia(check.mac, work).run(); break;
             case "time": check.time(10); break;
             case "hold": check.hold(); break;
             default: throw new IllegalArgumentException(args[0]);
@@ -49,7 +50,7 @@ public final class PhoneCheck {
         System.exit(0);
     }
 
-    private static String shell(String command) throws Exception {
+    static String shell(String command) throws Exception {
         Process adb = new ProcessBuilder("adb", "-s", System.getenv("SERIAL"), "shell", command).start();
         String out = new String(adb.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         adb.waitFor();
@@ -67,11 +68,11 @@ public final class PhoneCheck {
         return Arrays.asList(shell("dumpsys display | grep -oE 'mDisplayId=[0-9]+'").split("\\s+")).contains("mDisplayId=" + id);
     }
 
-    private static void ok(String what) {
+    static void ok(String what) {
         System.out.println("ok: " + what);
     }
 
-    private static void until(String what, long ms, java.util.concurrent.Callable<Boolean> done) throws Exception {
+    static void until(String what, long ms, java.util.concurrent.Callable<Boolean> done) throws Exception {
         long end = System.nanoTime() + ms * 1_000_000;
         while (!done.call()) {
             if (System.nanoTime() > end) throw new IOException("not within " + ms + " ms: " + what);
@@ -185,7 +186,7 @@ public final class PhoneCheck {
         print("OpenSession to first key frame", frames);
     }
 
-    private static void print(String what, List<Double> values) {
+    static void print(String what, List<Double> values) {
         values.sort(null);
         System.out.printf("%s, %d runs: fastest %.0f ms, median %.0f ms, slowest %.0f ms%n", what, values.size(),
             values.get(0), (values.get(values.size() / 2) + values.get((values.size() - 1) / 2)) / 2, values.get(values.size() - 1));
