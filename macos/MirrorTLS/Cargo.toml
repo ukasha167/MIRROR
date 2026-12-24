@@ -1,0 +1,23 @@
+[package]
+name = "mirror-tls"
+description = "TLS 1.3 for Mirror's link, for Swift"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "mirror_tls"
+crate-type = ["staticlib"]
+
+[dependencies]
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs"] }
+libc = "0.2"
+
+[dev-dependencies]
+aws-lc-rs = "1"
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+strip = "debuginfo"
