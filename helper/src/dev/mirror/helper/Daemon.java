@@ -42,7 +42,7 @@ final class Daemon {
         helper = new Helper(identity, timers, children, Helper.PORT, Commands.VERSION, Build.MODEL);
     }
 
-    /** Returns when a command stopped the helper. */
+    /** Runs until a command stops the helper. */
     void run() throws IOException, InterruptedException {
         helper.start();
         System.out.println(status().line());
@@ -50,25 +50,25 @@ final class Daemon {
         closeOutput();
         while (true) {
             try (LocalSocket client = name.accept()) {
-                if (answer(client)) return;
-            } catch (IOException e) {
+                answer(client);
+            } catch (IOException | RuntimeException e) {
                 Trace.log("A command failed", e);
             }
         }
     }
 
-    /** True when the helper has stopped. */
-    private boolean answer(LocalSocket client) throws IOException, InterruptedException {
-        if (client.getPeerCredentials().getUid() != android.os.Process.myUid()) return false;
+    private void answer(LocalSocket client) throws IOException, InterruptedException {
+        if (client.getPeerCredentials().getUid() != android.os.Process.myUid()) return;
         client.setSoTimeout(COMMAND_MS);
         while (true) {
             int command = client.getInputStream().read();
             if (command == ManagementClient.STOP) {
                 helper.stop();
                 children.awaitExit(CHILDREN_MS);
-                return true;
+                // The kernel closes the socket now, which tells the caller that this process is gone.
+                Runtime.getRuntime().halt(0);
             }
-            if (command != ManagementClient.STATUS) return false;
+            if (command != ManagementClient.STATUS) return;
             client.getOutputStream().write((status().line() + "\n").getBytes(StandardCharsets.US_ASCII));
         }
     }
