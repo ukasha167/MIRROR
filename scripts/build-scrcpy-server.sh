@@ -14,8 +14,8 @@
 set -euo pipefail
 
 SCRCPY_VERSION=5.2
-# Tag v5.2-mirror1. The tag keeps the commit when the branch is rebased.
-COMMIT=907f5eba64a4e454e1306a97c1de684108592d2f
+# Tag v5.2-mirror2. The tag keeps the commit when the branch is rebased.
+COMMIT=25a1d89a0e195f6cb407e70e40d477cdb94c75e6
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/build/scrcpy-server-v$SCRCPY_VERSION"
