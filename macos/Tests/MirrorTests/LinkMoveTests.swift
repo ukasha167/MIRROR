@@ -49,6 +49,17 @@ struct LinkMoveTests {
         #expect(await phone.input == sent)
     }
 
+    @Test("Input still on its way on a slow old path arrives before the session moves to a fast one")
+    func slowOldPath() async throws {
+        try await session.move(to: phone.addPath())
+        let usb = try await phone.addPath(.usb)
+        await phone.change { $0.inputDelay = .milliseconds(10) }
+        let sent = (0..<10).map { Data([UInt8($0)]) }
+        for message in sent { try await session.sendControl(message) }
+        try await session.move(to: usb)
+        #expect(await phone.input == sent)
+    }
+
     @Test("Input during a move that the phone refuses arrives on the old path")
     func inputDuringFailedMove() async throws {
         try await session.move(to: phone.addPath())

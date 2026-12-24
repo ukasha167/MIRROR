@@ -24,6 +24,8 @@ actor LinkFakePhone {
         var keyFrame = VideoFrame(timeUs: 0, keyFrame: true, data: Data(count: 8))
         var sound = AudioConfig(codec: .opus, sampleRate: 48000, channels: 2, setup: Data())
         var delay = Duration.zero
+        /// How late each input arrives on its connection, as on a slow network.
+        var inputDelay = Duration.zero
     }
 
     private final class Session {
@@ -156,7 +158,10 @@ actor LinkFakePhone {
             attach(socket, hello, path)
             while let message = try await socket.next() {
                 // Like the helper: input counts only on the session's newest control connection.
-                if case .scrcpyControl = message, !drivesSession(socket) { continue }
+                if case .scrcpyControl = message {
+                    if settings.inputDelay > .zero { try await Task.sleep(for: settings.inputDelay) }
+                    if !drivesSession(socket) { continue }
+                }
                 received.append(message)
                 if !silentPaths.contains(path) { answer(message, socket, path) }
             }
