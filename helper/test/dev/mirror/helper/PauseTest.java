@@ -10,7 +10,7 @@ public final class PauseTest {
 
     private final FakeTimers timers = new FakeTimers();
     private final FakeChild.Starter starter = new FakeChild.Starter();
-    private final SessionRegistry registry = new SessionRegistry(timers, starter);
+    private final SessionRegistry registry = new SessionRegistry(timers, starter, new FakeHome());
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);
     private final FakeChild child = starter.last();

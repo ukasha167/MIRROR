@@ -7,6 +7,7 @@ import dev.mirror.link.LinkMessages.AudioConfig;
 import dev.mirror.link.LinkMessages.AudioPacket;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
+import dev.mirror.link.LinkMessages.HomeResult;
 import dev.mirror.link.LinkMessages.ScrcpyDevice;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SessionOpened;
@@ -39,6 +40,7 @@ final class Session implements ChildListener {
     private final Timers timers;
     private final Consumer<Session> onEnded;
     private final SessionVideo video;
+    private final SessionHome home;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;
@@ -52,11 +54,12 @@ final class Session implements ChildListener {
     private Timers.Timer startLimit;
     private Timers.Timer beat;
 
-    Session(SessionRequest request, Timers timers, Consumer<Session> onEnded) {
+    Session(SessionRequest request, Timers timers, HomeScreen homeScreen, Consumer<Session> onEnded) {
         this.request = request;
         this.timers = timers;
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
+        home = new SessionHome(homeScreen, this::homeStarted);
     }
 
     synchronized void start(Child.Starter starter, ControlLink first) {
@@ -107,6 +110,16 @@ final class Session implements ChildListener {
     /** The sound goes on. */
     synchronized void pauseVideo(ControlLink link, boolean paused) {
         if (link == control && state != State.ENDED) video.pause(paused);
+    }
+
+    /** Brings Mirror Home to the front of the display, once there is one. */
+    synchronized void openHome(ControlLink link) {
+        if (link == control && state != State.ENDED) home.request();
+    }
+
+    private synchronized void homeStarted(HomeResult result) {
+        if (state == State.ENDED || !home.started()) return;
+        if (control != null) control.send(result);
     }
 
     /** The queue for a new video connection, or null when the session has ended. */
@@ -224,9 +237,11 @@ final class Session implements ChildListener {
         if (state != State.STARTING || displayId < 0 || !video.hasSize()) return;
         state = State.OPEN;
         startLimit.cancel();
-        if (control == null) return;
-        sendOpened();
-        video.reportTo(control);
+        if (control != null) {
+            sendOpened();
+            video.reportTo(control);
+        }
+        home.open(displayId);
     }
 
     private void sendOpened() {

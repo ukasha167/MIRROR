@@ -23,13 +23,13 @@ final class Helper {
     final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
-    Helper(Identity identity, Timers timers, Child.Starter starter, int port, String build, String model)
+    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, int port, String build, String model)
             throws IOException, GeneralSecurityException {
         this.timers = timers;
         this.build = build;
         this.model = model;
         tls = new PinnedTls(identity.key, identity.phone, identity.mac);
-        sessions = new SessionRegistry(timers, starter);
+        sessions = new SessionRegistry(timers, starter, home);
         server = bind(port);
     }
 

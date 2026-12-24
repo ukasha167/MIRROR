@@ -22,6 +22,7 @@ final class Daemon {
     private final LocalServerSocket name;
     private final Helper helper;
     private final ScrcpyStarter children;
+    private final HomeLauncher home;
     private final String macHash;
     private final String certificate;
 
@@ -39,7 +40,8 @@ final class Daemon {
         certificate = Base64.getEncoder().encodeToString(identity.phone.getEncoded());
         Timers timers = new SystemTimers();
         children = new ScrcpyStarter(files, timers);
-        helper = new Helper(identity, timers, children, Helper.PORT, Commands.VERSION, Build.MODEL);
+        home = new HomeLauncher(timers);
+        helper = new Helper(identity, timers, children, home, Helper.PORT, Commands.VERSION, Build.MODEL);
     }
 
     /** Runs until a command stops the helper. */
@@ -64,6 +66,7 @@ final class Daemon {
             int command = client.getInputStream().read();
             if (command == ManagementClient.STOP) {
                 helper.stop();
+                home.stop();
                 children.awaitExit(CHILDREN_MS);
                 // The kernel closes the socket now, which tells the caller that this process is gone.
                 Runtime.getRuntime().halt(0);

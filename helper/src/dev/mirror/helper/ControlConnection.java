@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * Serves one control connection after Welcome.
  *
- * SetBitRate, RequestKeyFrame, SetVideoPaused and ScrcpyControl name no session, so a control
+ * SetBitRate, RequestKeyFrame, SetVideoPaused, OpenHome and ScrcpyControl name no session, so a control
  * connection drives one session at a time: the one of its last OpenSession.
  */
 final class ControlConnection implements ControlLink {
@@ -79,6 +79,7 @@ final class ControlConnection implements ControlLink {
             case SET_BIT_RATE:
             case REQUEST_KEY_FRAME:
             case SET_VIDEO_PAUSED:
+            case OPEN_HOME:
             case SCRCPY_CONTROL:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
@@ -119,6 +120,9 @@ final class ControlConnection implements ControlLink {
                 return true;
             case SET_VIDEO_PAUSED:
                 current.pauseVideo(this, ((SetVideoPaused) message).paused);
+                return true;
+            case OPEN_HOME:
+                current.openHome(this);
                 return true;
             default: {
                 byte[] control = ((ScrcpyControl) message).message;

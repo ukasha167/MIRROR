@@ -8,6 +8,9 @@ import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
 import dev.mirror.link.LinkMessages.Hello;
+import dev.mirror.link.LinkMessages.HomeOutcome;
+import dev.mirror.link.LinkMessages.HomeResult;
+import dev.mirror.link.LinkMessages.OpenHome;
 import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
 import dev.mirror.link.LinkMessages.RequestKeyFrame;
@@ -33,6 +36,7 @@ import java.util.stream.Stream;
 /** The whole helper over real TLS connections on this computer, with fake children. */
 public final class ConnectionTest {
     private final FakeChild.Starter starter = new FakeChild.Starter();
+    private final FakeHome home = new FakeHome();
     private final KeyPair key = Samples.key();
     private final X509Certificate certificate = Samples.certificate(key);
     private Helper helper;
@@ -52,7 +56,7 @@ public final class ConnectionTest {
             HelperFiles files = new HelperFiles(root);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
-            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, 0, "1.0-test", "Test phone");
+            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, 0, "1.0-test", "Test phone");
             test.helper.start();
             test.mac = new TestMac(test.key, test.certificate, test.identity.phone, "127.0.0.1", test.helper.port());
             body.run(test);
@@ -115,6 +119,32 @@ public final class ConnectionTest {
             control.send(new ScrcpyControl(new byte[] {4, 0}));
             control.send(new Ping(8, 1));
             Check.equal(8L, control.next(Pong.class).sequence);
+        });
+    }
+
+    public static void homeOpensOnTheSessionsDisplayAndIsAnswered() throws Exception {
+        withHelper(test -> {
+            TestMac.Link control = test.mac.control();
+            control.send(Samples.open(Samples.ID));
+            until("a child starts", () -> !test.starter.children.isEmpty());
+            test.starter.last().open(57);
+            control.next(SessionOpened.class);
+            control.send(new OpenHome());
+            until("Home starts", () -> test.home.displays().equals(List.of(57)));
+            // The start takes its time. The connection goes on.
+            control.send(new Ping(9, 1));
+            Check.equal(9L, control.next(Pong.class).sequence);
+            test.home.answer(new HomeResult(HomeOutcome.NOT_INSTALLED, "none"));
+            Check.equal(HomeOutcome.NOT_INSTALLED, control.next(HomeResult.class).outcome);
+        });
+    }
+
+    public static void homeNeedsASession() throws Exception {
+        withHelper(test -> {
+            TestMac.Link control = test.mac.control();
+            control.send(new OpenHome());
+            Check.equal(ErrorCode.UNEXPECTED_MESSAGE, control.next(Failure.class).code);
+            Check.equal(0, test.home.displays().size());
         });
     }
 
@@ -304,7 +334,7 @@ public final class ConnectionTest {
     public static void aTakenPortIsReplaced() throws Exception {
         try (ServerSocket other = new ServerSocket(0)) {
             withHelper(test -> {
-                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, other.getLocalPort(), "b", "m");
+                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, other.getLocalPort(), "b", "m");
                 Check.isTrue(second.port() != other.getLocalPort() && second.port() > 0, "another port");
                 second.stop();
             });

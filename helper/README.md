@@ -45,7 +45,7 @@ Each command prints one line of JSON on standard output. It exits with 0, or wit
 | Field | Type | In | Meaning |
 | --- | --- | --- | --- |
 | `running` | bool | every answer without `error` | A helper runs now |
-| `version` | string | `running` is true | Protocol version and build, such as `1.0-3f9a0c1b2d4e` |
+| `version` | string | `running` is true | Protocol version and build, such as `1.1-3f9a0c1b2d4e` |
 | `port` | number | `running` is true | TCP port. 47113 unless another program holds it. |
 | `pid` | number | `running` is true | Process id |
 | `certificate` | string | `running` is true | The phone's certificate, DER in base64 |
@@ -55,7 +55,7 @@ Each command prints one line of JSON on standard output. It exits with 0, or wit
 | `error` | string | a command that failed | What happened |
 
 ```json
-{"running":true,"version":"1.0-3f9a0c1b2d4e","port":47113,"pid":4242,"certificate":"MIIB...","sessions":0,"started":true}
+{"running":true,"version":"1.1-3f9a0c1b2d4e","port":47113,"pid":4242,"certificate":"MIIB...","sessions":0,"started":true}
 ```
 
 An answer that is not JSON means that `helper.jar` is not on the phone.
@@ -66,6 +66,7 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 
 - A control connection drives one session: the one of its last `OpenSession`. A second session needs a second control connection. After `SessionEnded` the connection may open another.
 - When an `OpenSession` resumes a session, only its id counts. The size, codec, bit rate and app stay as they were.
+- `OpenHome` runs `cmd activity start-activity` for `dev.mirror.companion/.home.HomeActivity` on the session's display. The name is fixed in `HomeLauncher.java`. An `OpenHome` that comes before the display exists waits for it. One start runs at a time for each session, and one that takes over 5 s is ended and answered with `failed`.
 - `CloseSession` for an id the helper does not hold is answered with `SessionEnded`.
 - `parameterSets` and `data` are H.264 or H.265 in Annex B format. PCM is 48 kHz stereo, signed 16-bit, little-endian. `setup` for Opus is its `OpusHead`.
 - `VideoFrame.timeUs`, `AudioPacket.timeUs` and `Pong.phoneTimeUs` are the same clock.
