@@ -1,6 +1,14 @@
 import Foundation
 
 extension LinkSession {
+    /// Session ids of Mirror start with `4d52`, "MR", so that nobody takes them for another program's.
+    static func newID() -> UUID {
+        var bytes = UUID().uuid
+        bytes.0 = 0x4d
+        bytes.1 = 0x52
+        return UUID(uuid: bytes)
+    }
+
     public enum Event: Equatable, Sendable {
         /// `resumed` false after the first time means that the phone made a new, empty display.
         case opened(SessionOpened)

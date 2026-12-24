@@ -1,0 +1,47 @@
+import Foundation
+
+/// Input while the session changes its path.
+///
+/// The phone ignores the old control connection from the moment it reads `OpenSession` on the new
+/// one, and the new one is in use only when its picture and sound are open too. Input waits in
+/// between.
+extension LinkSession {
+    /// How long the old path may take to confirm the input it carried.
+    static let confirmLimit = Duration.milliseconds(250)
+
+    /// Sends one scrcpy control message. Throws while no connection is up. During a move the
+    /// message may wait a moment, see `HeldInput`.
+    public func sendControl(_ message: Data) throws(LinkFailure) {
+        if held == nil {
+            try send(ScrcpyControl(message: message))
+        } else {
+            held?.add(message, now: clock.now)
+        }
+    }
+
+    public func requestKeyFrame() throws(LinkFailure) {
+        try send(RequestKeyFrame())
+    }
+
+    /// Call this right before `OpenSession` leaves on route `number`. Input waits from now on. This
+    /// returns when the phone has read what the old path carried, because the new path may be faster.
+    func holdInput(for number: Int) async {
+        guard !hasEnded, moving == number, let old = current else { return }
+        if held == nil { held = HeldInput() }
+        guard !currentIsBroken, beat.health != .lost else { return }
+        // The phone reads a connection in order, so this answer comes after all earlier input.
+        let ping = beat.extraPing(now: clock.now)
+        guard (try? old.control.send(ping)) != nil else { return }
+        let (answers, feed) = AsyncStream<Void>.makeStream()
+        confirming = (ping.sequence, feed)
+        try? await withDeadline(Self.confirmLimit, clock, else: .notConnected) { for await _ in answers {} }
+        if confirming?.sequence == ping.sequence { confirming = nil }
+    }
+
+    /// Sends what waited. Without a connection it is dropped, like all input at that time.
+    func releaseInput(to control: LinkConnection?) {
+        let waiting = held?.take(now: clock.now) ?? []
+        held = nil
+        for message in waiting { try? control?.send(ScrcpyControl(message: message)) }
+    }
+}

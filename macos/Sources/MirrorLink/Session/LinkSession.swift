@@ -17,13 +17,13 @@ public actor LinkSession {
 
     private let request: OpenSession
     private let credentials: LinkCredentials
-    private let clock: any LinkClock
+    let clock: any LinkClock
     private let sink: any LinkMediaSink
     private let eventFeed: AsyncStream<Event>.Continuation
     private let signalFeed: AsyncStream<Signal>.Continuation
 
     private var gate = MediaGate()
-    private var beat: Heartbeat
+    var beat: Heartbeat
     private var bitRate: BitRateControl
     private var ticker: Task<Void, Never>?
     private var signalled = LinkHealth.good
@@ -31,19 +31,22 @@ public actor LinkSession {
     private var isPaused = false
     /// True after the first picture arrived. From then on a new path resumes the session.
     private var hasOpened = false
-    private var hasEnded = false
+    private(set) var hasEnded = false
 
     /// The route that delivers, and a newer one that has no key frame yet.
-    private var current: LinkRoute?
-    private var next: LinkRoute?
+    private(set) var current: LinkRoute?
+    private(set) var next: LinkRoute?
     private var lastRoute = 0
     /// The number of the route that `move` works on.
-    private var moving: Int?
+    private(set) var moving: Int?
     private var opening: Task<LinkRoute, any Error>?
     private var takeover: AsyncStream<Result<Void, LinkFailure>>.Continuation?
-    /// The phone closes the old control connection as soon as the new one asks for the session. The
-    /// old picture goes on until the new one starts.
-    private var currentIsBroken = false
+    /// The phone closed the old control connection for the new one. The old picture goes on till then.
+    private(set) var currentIsBroken = false
+    /// Not nil while input waits for the new route.
+    var held: HeldInput?
+    /// The ping that `holdInput` waits for. The stream ends with its answer.
+    var confirming: (sequence: UInt32, feed: AsyncStream<Void>.Continuation)?
 
     init(_ request: OpenSession, credentials: LinkCredentials, sink: any LinkMediaSink, clock: any LinkClock) {
         id = request.session
@@ -62,27 +65,10 @@ public actor LinkSession {
         next?.close()
     }
 
-    /// Session ids of Mirror start with `4d52`, "MR", so that nobody takes them for another program's.
-    static func newID() -> UUID {
-        var bytes = UUID().uuid
-        bytes.0 = 0x4d
-        bytes.1 = 0x52
-        return UUID(uuid: bytes)
-    }
-
     /// The path in use, or nil while there is none.
     public var path: LinkPath? { current?.path }
 
     // For the app
-    /// Sends one scrcpy control message. Throws while no connection is up.
-    public func sendControl(_ message: Data) throws(LinkFailure) {
-        try send(ScrcpyControl(message: message))
-    }
-
-    public func requestKeyFrame() throws(LinkFailure) {
-        try send(RequestKeyFrame())
-    }
-
     /// A covered window pauses the picture. The pause also holds after a move to another path.
     public func setVideoPaused(_ paused: Bool) throws(LinkFailure) {
         isPaused = paused
@@ -95,13 +81,17 @@ public actor LinkSession {
     }
 
     /// Closes the connections without a word to the phone, as a network that ends does. The link
-    /// then looks for the phone and resumes the session. Only checks on a real phone need this.
+    /// then resumes the session. For the Mac's sleep, and for checks on a real phone.
     public func dropConnections() {
         guard !hasEnded else { return }
+        opening?.cancel()
+        abandonNext(.cancelled)
+        moving = nil
         loseCurrent()
+        releaseInput(to: nil)
     }
 
-    private func send(_ message: some LinkPayload) throws(LinkFailure) {
+    func send(_ message: some LinkPayload) throws(LinkFailure) {
         guard let control else { throw .notConnected }
         try control.send(message)
     }
@@ -131,6 +121,8 @@ public actor LinkSession {
             takeover = feed
             next = route
             eventFeed.yield(.opened(route.opened))
+            // A new display is empty, and this input was for the old one.
+            releaseInput(to: route.opened.resumed ? route.control : nil)
             if let failure = route.soundFailure { eventFeed.yield(.soundFailed(failure)) }
             route.early.forEach { receive($0, from: number) }
             read(route.control, number)
@@ -152,6 +144,7 @@ public actor LinkSession {
             abandonNext(failure)
             moving = nil
             if currentIsBroken { loseCurrent() }
+            releaseInput(to: current?.control)
             throw failure
         }
     }
@@ -168,7 +161,9 @@ public actor LinkSession {
 
     private func openRoute(_ number: Int, _ path: LinkPath) async throws -> LinkRoute {
         let task = Task { [request, credentials, clock, hasOpened] in
-            try await LinkRoute.open(number, path, request, isResume: hasOpened, credentials: credentials, clock: clock) as LinkRoute
+            try await LinkRoute.open(
+                number, path, request, isResume: hasOpened, credentials: credentials, clock: clock
+            ) { [weak self] in await self?.holdInput(for: number) } as LinkRoute
         }
         opening = task
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
@@ -242,6 +237,7 @@ public actor LinkSession {
         } else if number == next?.number {
             takeover?.yield(.failure(failure ?? .closed(waitingFor: "messages on \(channel)")))
         } else if number == current?.number {
+            confirming?.feed.finish()
             if moving == nil { loseCurrent() } else { currentIsBroken = true }
         }
     }
@@ -259,6 +255,7 @@ public actor LinkSession {
         case .videoConfig, .videoFrame, .audioConfig, .audioPacket:
             gate.pass(message, from: number).forEach { deliver($0) }
         case .pong(let pong):
+            if isCurrent, let confirming, pong.sequence == confirming.sequence { confirming.feed.finish() }
             if current != nil, let time = beat.roundTrip(pong, now: clock.now) { roundTrip = time }
         case .linkReport(let report):
             if isCurrent { adjustBitRate(report) }
@@ -333,6 +330,7 @@ public actor LinkSession {
     private func end(_ reason: End) {
         guard !hasEnded else { return }
         hasEnded = true
+        held = nil
         ticker?.cancel()
         opening?.cancel()
         takeover?.yield(.failure(.cancelled))

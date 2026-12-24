@@ -78,22 +78,6 @@ struct LinkSessionTests {
         #expect(sink.pictures.first == "config")
     }
 
-    @Test("Input sent during a move takes the new path: the phone has closed the old one")
-    func inputDuringMove() async throws {
-        try await session.move(to: phone.addPath())
-        await phone.change { $0.sendsKeyFrames = false; $0.keyFrame.timeUs = 1 }
-        let path = try await phone.addPath(.usb)
-        let moving = Task { try await session.move(to: path) }
-        #expect(await linkEventually { await phone.isSwitching })
-        // The new path opens a moment after the phone closed the old one, so try more than once.
-        #expect(await linkEventually {
-            try? await session.sendControl(Data([7]))
-            return await phone.count(.scrcpyControl) > 0
-        })
-        await phone.sendFrame(key: true)
-        try await moving.value
-    }
-
     @Test("Pings every 500 ms and measures the round trip")
     func pinging() async throws {
         try await session.move(to: phone.addPath())

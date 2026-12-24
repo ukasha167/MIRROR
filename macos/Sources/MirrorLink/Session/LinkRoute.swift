@@ -18,12 +18,15 @@ struct LinkRoute: Sendable {
     let early: [LinkMessage]
 
     /// Opens or resumes the session of `request` on `path`. After an error nothing stays open.
+    /// `beforeOpenSession` runs when the phone answered there and still uses the old path.
     static func open(
         _ number: Int, _ path: LinkPath, _ request: OpenSession, isResume: Bool,
-        credentials: LinkCredentials, clock: any LinkClock
+        credentials: LinkCredentials, clock: any LinkClock, beforeOpenSession: @Sendable () async -> Void
     ) async throws(LinkFailure) -> LinkRoute {
         let control = try await LinkConnection.open(path, credentials: credentials, clock: clock)
         do {
+            await beforeOpenSession()
+            try Task.checkCancellation()
             try control.send(request)
             let waiting = LinkFailure.silent(waitingFor: "SessionOpened", after: displayLimit)
             let answered = Task {

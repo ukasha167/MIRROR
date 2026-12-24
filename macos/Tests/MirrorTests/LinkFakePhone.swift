@@ -102,6 +102,9 @@ actor LinkFakePhone {
         sessions.values.compactMap(\.audio).forEach { $0.socket.send(AudioPacket(timeUs: 0, data: data)) }
     }
 
+    /// The input that reached the session, in order.
+    var input: [Data] { received.compactMap { if case .scrcpyControl(let control) = $0 { control.message } else { nil } } }
+
     func count(_ type: LinkMessageType) -> Int { received.count { $0.payload.messageType == type } }
 
     func sendSound() {
@@ -152,6 +155,8 @@ actor LinkFakePhone {
             if !settings.afterWelcome.isEmpty { socket.send(settings.afterWelcome) }
             attach(socket, hello, path)
             while let message = try await socket.next() {
+                // Like the helper: input counts only on the session's newest control connection.
+                if case .scrcpyControl = message, !drivesSession(socket) { continue }
                 received.append(message)
                 if !silentPaths.contains(path) { answer(message, socket, path) }
             }
@@ -159,6 +164,8 @@ actor LinkFakePhone {
             // The Mac is gone, or a test cut the connection.
         }
     }
+
+    private func drivesSession(_ socket: LinkFakeSocket) -> Bool { sessions.values.contains { $0.control?.socket === socket } }
 
     private func wait(_ socket: LinkFakeSocket) async throws {
         while try await socket.next() != nil {}
@@ -197,7 +204,8 @@ actor LinkFakePhone {
         case .openSession(let request):
             if let failure = settings.openSessionFailure { return socket.send(failure) }
             let old = sessions[request.session]
-            if let control = old?.control, control.socket !== socket { control.socket.close() }
+            // The end of a connection does not get through a silent path either.
+            if let control = old?.control, control.socket !== socket, !silentPaths.contains(control.path) { control.socket.close() }
             let session = old ?? Session()
             session.control = (socket, path)
             sessions[request.session] = session

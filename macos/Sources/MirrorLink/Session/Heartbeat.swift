@@ -46,6 +46,11 @@ struct Heartbeat: Sendable {
         guard now >= nextPing else { return nil }
         nextPing = now + Self.interval
         unanswered = unanswered ?? now
+        return extraPing(now: now)
+    }
+
+    /// A ping between two others. Its silence says nothing about health.
+    mutating func extraPing(now: Duration) -> Ping {
         sequence &+= 1
         return Ping(sequence: sequence, macTimeUs: Self.microseconds(now))
     }
