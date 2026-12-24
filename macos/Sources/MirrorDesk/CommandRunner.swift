@@ -65,11 +65,17 @@ public struct ProcessCommandRunner: CommandRunning {
     }
 }
 
-/// Finds command-line tools. A menu bar app launched from Finder gets a minimal PATH
-/// without Homebrew, so look in the usual install locations too.
+/// Finds command-line tools. The packaged app carries its own adb, which talks to an adb server
+/// that already runs and starts one only when there is none. Builds without a bundle look in
+/// PATH and the usual install locations.
 public enum ToolLocator {
-    public static func find(_ name: String, environment: [String: String] = ProcessInfo.processInfo.environment) throws -> String {
-        var dirs = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
+    public static func find(
+        _ name: String,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        app: URL = Bundle.main.bundleURL
+    ) throws -> String {
+        var dirs = [app.appendingPathComponent("Contents/Helpers").path]
+        dirs += (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         dirs += ["/opt/homebrew/bin", "/usr/local/bin"]
         if name == "adb" {
             let home = environment["HOME"] ?? NSHomeDirectory()
