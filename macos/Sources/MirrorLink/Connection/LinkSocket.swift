@@ -1,0 +1,100 @@
+import Foundation
+import Network
+import os
+
+/// The TLS socket below a `LinkConnection`: bytes in, bytes out, and one error type.
+///
+/// A connection that has to wait counts as failed. Network framework would try again by itself,
+/// and only `PhoneLink` may decide that.
+final class LinkSocket: Sendable {
+    private let connection: NWConnection
+    private let queue = DispatchQueue(label: "dev.mirror.link", qos: .userInteractive)
+    private let refusal: OSAllocatedUnfairLock<LinkFailure?>
+    private let unsent = OSAllocatedUnfairLock(initialState: 0)
+
+    init(_ path: LinkPath, credentials: LinkCredentials) {
+        refusal = OSAllocatedUnfairLock(initialState: nil)
+        connection = NWConnection(to: path.endpoint, using: LinkTLS.parameters(
+            identity: credentials.identity, peer: credentials.phoneCertificate, queue: queue, refused: refusal
+        ))
+    }
+
+    deinit {
+        connection.cancel()
+    }
+
+    /// Returns after the TLS handshake. The phone checks our certificate after that, so its refusal
+    /// arrives with the first `receive`.
+    func connect() async throws(LinkFailure) {
+        let (states, feed) = AsyncStream<Result<Void, LinkFailure>>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        connection.stateUpdateHandler = { [connection, refusal] state in
+            switch state {
+            case .ready:
+                feed.yield(.success(()))
+            case .waiting(let error), .failed(let error):
+                let denied = connection.currentPath?.unsatisfiedReason == .localNetworkDenied
+                feed.yield(.failure(refusal.withLock { $0 } ?? (denied ? .localNetworkDenied
+                    : LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: "a TLS handshake"))))
+            case .cancelled:
+                feed.finish()
+            default:
+                break
+            }
+        }
+        connection.start(queue: queue)
+        for await state in states {
+            // The handler holds the connection, and the connection holds the handler.
+            connection.stateUpdateHandler = nil
+            return try state.get()
+        }
+        close()
+        throw .cancelled
+    }
+
+    /// Nil when the phone closed its side. Cancelling the task closes the connection.
+    func receive(atMost size: Int, waitingFor: String) async throws(LinkFailure) -> Data? {
+        let result: Result<Data?, LinkFailure> = await withTaskCancellationHandler {
+            await withCheckedContinuation { done in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: size) { [connection] data, _, complete, error in
+                    if let data, !data.isEmpty {
+                        done.resume(returning: .success(data))
+                    } else if let error {
+                        done.resume(returning: .failure(
+                            LinkTLS.failure(error, endpoint: connection.endpoint, waitingFor: waitingFor)
+                        ))
+                    } else {
+                        done.resume(returning: complete ? .success(nil) : .success(Data()))
+                    }
+                }
+            }
+        } onCancel: {
+            close()
+        }
+        return try result.get()
+    }
+
+    /// Queues `bytes` behind everything sent before.
+    func send(_ bytes: Data) throws(LinkFailure) {
+        let waiting = unsent.withLock { unsent in
+            unsent += bytes.count
+            return unsent
+        }
+        guard waiting <= LinkConnection.sendLimit else {
+            close()
+            throw .sendQueueFull(waiting)
+        }
+        // An error here also ends `receive`, which reports it.
+        connection.send(content: bytes, completion: .contentProcessed { [unsent] _ in
+            unsent.withLock { $0 -= bytes.count }
+        })
+    }
+
+    func close() {
+        connection.cancel()
+    }
+
+    var remoteHost: String? {
+        guard case .hostPort(let host, _)? = connection.currentPath?.remoteEndpoint else { return nil }
+        return "\(host)"
+    }
+}
