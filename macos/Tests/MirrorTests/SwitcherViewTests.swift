@@ -141,6 +141,20 @@ struct SwitcherViewTests {
         }
     }
 
+    @Test("Opened again while it fades out, it can be seen")
+    func reopened() async throws {
+        let phone = await opened(["Mail", "Maps"])
+        view.model.close()
+        #expect(!view.isHidden)
+        view.model.open()
+        phone.send(try #require(phone.asked.last))
+        #expect((view.layer?.animation(forKey: "fade") as? CABasicAnimation)?.toValue as? Float == 1)
+        // Longer than both fades: the end of the first must not hide the cards.
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(!view.isHidden && view.cards.count == 2 && view.model.state == .open)
+        #expect(view.layer?.animation(forKey: "fade") == nil && view.alphaValue == 1)
+    }
+
     /// Set `MIRROR_RENDER` to a folder to look at the pictures.
     @Test("Looks right in light and dark", arguments: [NSAppearance.Name.aqua, .darkAqua])
     func renders(_ name: NSAppearance.Name) async throws {

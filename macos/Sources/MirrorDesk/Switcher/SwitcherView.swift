@@ -25,6 +25,8 @@ final class SwitcherView: NSView {
     var trackingArea: NSTrackingArea?
     /// Counts openings, so that the end of a closing animation does not clear the next one.
     private var openings = 0
+    /// The view fades out, and stays clear until the fade is taken away.
+    private var isClosing = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -84,6 +86,11 @@ final class SwitcherView: NSView {
             isHidden = false
         }
         window?.makeFirstResponder(self)
+        if isClosing {
+            isClosing = false
+            // Opened again half way: the new fade takes the place of the old one.
+            layer?.add(Self.fade(from: layer?.presentation()?.opacity ?? 0, to: 1), forKey: "fade")
+        }
         guard isNew else { return }
         layer?.add(Self.fade(from: 0, to: 1), forKey: "fade")
         guard !reducesMotion() else { return }
@@ -95,11 +102,13 @@ final class SwitcherView: NSView {
         gesture = nil
         hovered = nil
         let opening = openings
+        isClosing = true
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, opening == self.openings else { return }
                 self.isHidden = true
+                self.isClosing = false
                 self.still { self.clear() }
                 self.layer?.removeAllAnimations()
             }
