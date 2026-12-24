@@ -18,6 +18,12 @@ public struct PhoneEndpoint: Equatable, Sendable {
     public var serial: String
     public var transport: AdbDevice.Transport
     public var model: String
+
+    public init(serial: String, transport: AdbDevice.Transport, model: String) {
+        self.serial = serial
+        self.transport = transport
+        self.model = model
+    }
 }
 
 public enum PhoneLocatorError: Error, Equatable, CustomStringConvertible {
