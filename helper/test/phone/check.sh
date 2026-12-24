@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Checks the helper on a real phone: pairing, sessions, resume, silence, stop, and that nothing
-# is left. Takes about 7 minutes. Opens virtual displays only and leaves the phone locked.
+# is left. Takes about 2 minutes: 70 s of that is the time the helper keeps the display of a silent Mac. Opens virtual displays only and leaves the phone locked.
 # Refuses while one of its apps, Calculator and Settings, is open on the phone: it would take it over.
 #
 # Usage:
 #   helper/test/phone/check.sh          everything, over USB
-#   helper/test/phone/check.sh media    only bit rate, key frames, pauses and CPU, in Settings
+#   helper/test/phone/check.sh media    only bit rate, key frames, pauses and CPU, in Settings (90 s)
 #   helper/test/phone/check.sh time     only the start times: 10 runs over USB, 10 over Wi-Fi
 #
 # SERIAL picks the phone, otherwise the first one on USB. APP names another app than Calculator.
@@ -82,8 +82,10 @@ if [[ "$WHAT" == time ]]; then
     exit 0
 fi
 
-client media "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE"
-[[ "$WHAT" != media ]] || exit 0
+if [[ "$WHAT" == media ]]; then
+    client media "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE"
+    exit 0
+fi
 
 [[ "$(helper start | field started)" == false ]] || fail "a second start must find the first"
 [[ "$(helper status | field pid)" == "$(field pid <<<"$STARTED")" ]] || fail "status names another process"
@@ -96,7 +98,9 @@ client end
 
 # A helper that is killed: its servers end by themselves, and the next start cleans up.
 PID="$(helper start | field pid)"
-client hold "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE" >/dev/null &
+# exec, so that $! is java itself. Killing only a shell around it left java running, and with it any pipe
+# that this script writes to.
+(exec java -cp "$WORK/classes" dev.mirror.helper.PhoneCheck hold "$WORK" 127.0.0.1 "$FORWARD" "$CERTIFICATE" >/dev/null) &
 HOLD=$!
 for _ in $(seq 40); do [[ "$(processes)" == 2 ]] && break; sleep 0.25; done
 [[ "$(processes)" == 2 ]] || fail "no session to kill"
@@ -106,7 +110,7 @@ client end
 phone "touch $DIR/server-4d52ffff.jar; kill -9 $PID"
 kill "$HOLD" 2>/dev/null || true
 wait "$HOLD" 2>/dev/null || true
-sleep 12
+for _ in $(seq 24); do [[ "$(processes)" == 0 ]] && break; sleep 0.5; done
 [[ "$(processes)" == 0 ]] || fail "$(processes) processes left 12 s after kill -9"
 helper start >/dev/null
 [[ -z "$(phone "ls $DIR | grep -e server- -e part" | grep -v scrcpy || true)" ]] || fail "the next start left old files"

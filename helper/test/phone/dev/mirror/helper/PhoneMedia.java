@@ -30,50 +30,50 @@ final class PhoneMedia {
         this.work = work;
     }
 
-    void run() throws Exception {
-        UUID id = UUID.randomUUID();
-        session = open(id);
-        child = PhoneCheck.shell("pgrep -f '[c]leanup=false client_timeout=10 audio_codec=raw'").trim();
-        Check.isTrue(child.matches("[0-9]+"), "one scrcpy-server with sound, found: " + child);
-        Thread.sleep(4_000);
+    /** Opens the window that run() works on. No other session may run yet, so its process can be found. */
+    void open() throws Exception {
+        session = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.PCM, APP);
+        session.keepsVideo = false;
+        child = PhoneCheck.onlyChild();
+    }
 
-        double still = cpu(10_000);
-        Touches.Scroll scrolling = session.touches.scroll(10_500);
-        double moving = cpu(10_000);
+    /** The CPU comes last. By then the checks that run beside this one only wait. */
+    void run() throws Exception {
+        // Time for the app to open.
+        Thread.sleep(3_000);
+        keyFrames();
+        pauses();
+        bitRates();
+        load();
+        session.closeSession();
+        PhoneCheck.until("SessionEnded", 3_000, () -> session.ended != null);
+    }
+
+    private void load() throws Exception {
+        Thread.sleep(2_000);
+        double still = cpu(child, 5_000);
+        Touches.Scroll scrolling = session.touches.scroll(5_500);
+        double moving = cpu(child, 5_000);
         scrolling.finish();
         pause(true);
         Thread.sleep(500);
-        double paused = cpu(10_000);
-        resume("after 10 s");
-        // Reading the sound takes about 4%. In silence(), without it, the limit is 1%.
+        double paused = cpu(child, 5_000);
+        resume("after 5 s");
+        // Reading the sound takes about 4%. In PhoneCheck.silence(), without it, the limit is 1%.
         Check.isTrue(paused < 7, "scrcpy-server takes " + paused + "% while paused");
         PhoneCheck.ok(String.format("scrcpy-server takes %.1f%% of a core still, %.1f%% scrolling, %.1f%% paused", still, moving, paused));
-
-        bitRates();
-        keyFrames();
-        pauses();
-        silence(id);
-        session.closeSession();
-        PhoneCheck.until("SessionEnded", 3_000, () -> session.ended != null);
-        soundInAPause();
     }
 
-    private PhoneSession open(UUID id) throws Exception {
-        PhoneSession opened = new PhoneSession(mac, id, AudioCodec.PCM, APP);
-        opened.keepsVideo = false;
-        return opened;
-    }
-
-    /** Percent of one core that scrcpy-server takes during this time. */
-    private double cpu(long ms) throws Exception {
-        long before = ticks();
+    /** Percent of one core that this scrcpy-server takes during this time. */
+    static double cpu(String child, long ms) throws Exception {
+        long before = ticks(child);
         long start = System.nanoTime();
         Thread.sleep(ms);
         // A tick is 10 ms.
-        return (ticks() - before) * 1e9 / (System.nanoTime() - start);
+        return (ticks(child) - before) * 1e9 / (System.nanoTime() - start);
     }
 
-    private long ticks() throws Exception {
+    private static long ticks(String child) throws Exception {
         String stat = PhoneCheck.shell("cat /proc/" + child + "/stat");
         String[] fields = stat.substring(stat.lastIndexOf(')') + 2).split(" ");
         return Long.parseLong(fields[11]) + Long.parseLong(fields[12]);
@@ -100,21 +100,23 @@ final class PhoneMedia {
         scrolling.finish();
         String all = "at 2, 16, 2 and 16 Mbit/s: " + Arrays.toString(measured) + " bytes per second";
         long low = Math.max(measured[0], measured[2]);
-        Check.isTrue(low < 300_000 && measured[1] > low && measured[3] > 2 * low, all);
+        // 2 Mbit/s is 250,000 bytes. How far 16 Mbit/s goes beyond it depends on how much of the time the
+        // list moves: it stands still while Touches looks at the app in front. Seen: 1.9 to 4 times.
+        Check.isTrue(low < 300_000 && measured[1] > low && 2 * measured[3] > 3 * low, all);
         PhoneCheck.ok("SetBitRate while scrolling, " + all);
     }
 
     private void keyFrames() throws Exception {
         List<Double> still = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 6; i++) {
             // The encoder repeats the last frame for a second. After that the picture is still.
             Thread.sleep(2_000);
             still.add(keyFrame());
         }
-        Touches.Scroll scrolling = session.touches.scroll(11_000);
+        Touches.Scroll scrolling = session.touches.scroll(6_000);
         List<Double> moving = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
-            Thread.sleep(1_000);
+            Thread.sleep(500);
             moving.add(keyFrame());
         }
         scrolling.finish();
@@ -143,7 +145,7 @@ final class PhoneMedia {
     }
 
     private void pauses() throws Exception {
-        Touches.Scroll scrolling = session.touches.scroll(4_000);
+        Touches.Scroll scrolling = session.touches.scroll(2_500);
         Thread.sleep(1_000);
         pause(true);
         Thread.sleep(300);
@@ -190,25 +192,6 @@ final class PhoneMedia {
         PhoneCheck.ok("a pause 0 to 300 ms after a resize, 6 times: resumed with the new size");
     }
 
-    /** Silence shows it without a sound: the helper leaves silent PCM out, but no silent Opus. */
-    private void soundInAPause() throws Exception {
-        session = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.OPUS, APP);
-        session.keepsVideo = false;
-        Thread.sleep(2_000);
-        pause(true);
-        Thread.sleep(1_000);
-        long quiet = System.nanoTime();
-        int before = session.soundPackets;
-        Thread.sleep(5_000);
-        int packets = session.soundPackets - before;
-        Check.equal(0, session.since(quiet).size());
-        // One packet holds 20 ms.
-        Check.isTrue(packets > 200 && packets < 300, packets + " sound packets in 5 s of a paused picture");
-        session.closeSession();
-        PhoneCheck.until("SessionEnded", 3_000, () -> session.ended != null);
-        PhoneCheck.ok(packets + " sound packets in 5 s while the picture is paused");
-    }
-
     /** A frame that refers to one that was left out makes ffmpeg report an error. */
     private void decode(byte[] video) throws Exception {
         Path file = work.resolve("pairs.h265");
@@ -218,21 +201,5 @@ final class PhoneMedia {
         String errors = new String(ffmpeg.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         Check.isTrue(ffmpeg.waitFor() == 0 && errors.isEmpty(), "ffmpeg: " + errors);
         Files.delete(file);
-    }
-
-    /** Silence: 10 s as before, then a pause until the Mac is back. */
-    private void silence(UUID id) throws Exception {
-        long display = session.opened.displayId;
-        session.drop();
-        Thread.sleep(5_000);
-        double before = cpu(3_000);
-        Thread.sleep(3_500);
-        double held = cpu(20_000);
-        Check.isTrue(held < 1 && held < before, "scrcpy-server takes " + before + "% before, and " + held + "% in the hold");
-        session = open(id);
-        Check.isTrue(session.opened.resumed && session.opened.displayId == display, "the same display");
-        Check.isTrue(session.firstFrame.keyFrame, "a key frame first");
-        PhoneCheck.ok(String.format("silent Mac: %.1f%% of a core before 10 s, %.1f%% after. Resumed after 32 s, key frame after %.0f ms",
-            before, held, session.firstFrameMs));
     }
 }

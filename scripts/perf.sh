@@ -122,10 +122,13 @@ window() {
   before=$(displays)
   MIRROR_COUNT_FRAMES=1 $BIN/mirror-window $LINK $@ 2>$LOG &
   PID=$!
-  # Over the link it pairs and installs the helper first.
-  [[ -n $LINK ]] && sleep 6
-  sleep 6
-  id=$(comm -13 <(echo $before) <(displays) | tail -1)
+  # Over the link it pairs and installs the helper first. Up to about 20 s.
+  for _ in {1..60}; do
+    id=$(comm -13 <(echo $before) <(displays) | tail -1)
+    [[ -n $id ]] && break
+    kill -0 $PID 2>/dev/null || break
+    sleep 0.25
+  done
   [[ -n $id ]] || { echo "$name: no display on the phone"; exit 1; }
   SHOWN=$id
   # A window of Settings has it there already. In the desk window, someone may have opened it meanwhile.

@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessages.AudioCodec;
 import dev.mirror.link.LinkMessages.EndReason;
+import dev.mirror.link.LinkMessages.SetVideoPaused;
 import java.io.IOException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -16,12 +17,18 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.stream.Collectors;
 
 /** Checks a real phone. helper/test/phone/check.sh runs it. */
 public final class PhoneCheck {
     private final TestMac mac;
     private final Path work;
+    /** The scrcpy-server that PhoneMedia works on. */
+    private String mediaChild = "";
 
     private PhoneCheck(Path work, String host, int port, String phoneCertificate) throws Exception {
         this.work = work;
@@ -55,8 +62,8 @@ public final class PhoneCheck {
         }
         PhoneCheck check = new PhoneCheck(work, args[2], Integer.parseInt(args[3]), args[4]);
         switch (args[0]) {
-            case "check": check.sessions(); break;
-            case "media": new PhoneMedia(check.mac, work).run(); break;
+            case "check": check.all(); break;
+            case "media": check.media(); break;
             case "time": check.time(10); break;
             case "hold": check.hold(); break;
             default: throw new IllegalArgumentException(args[0]);
@@ -71,11 +78,17 @@ public final class PhoneCheck {
         return out;
     }
 
-    /** scrcpy-server processes with the options that only the helper uses together. */
-    private static long children() throws Exception {
-        return shell("ps -A -o ARGS").lines()
-            .filter(line -> line.startsWith("app_process") && line.contains("cleanup=false") && line.matches(".*client_timeout=10( .*)?"))
-            .count();
+    /** Process ids of the scrcpy-servers with the options that only the helper uses together, without the media check's. */
+    private Set<String> children() throws Exception {
+        return shell("ps -A -o PID,ARGS").lines().map(String::trim)
+            .filter(line -> line.matches("[0-9]+ app_process.* cleanup=false .*client_timeout=10( .*)?"))
+            .map(line -> line.substring(0, line.indexOf(' '))).filter(pid -> !pid.equals(mediaChild)).collect(Collectors.toSet());
+    }
+
+    static String onlyChild() throws Exception {
+        String child = shell("pgrep -f '[c]leanup=false client_timeout=10 audio_codec=raw'").trim();
+        Check.isTrue(child.matches("[0-9]+"), "one scrcpy-server with sound, found: " + child);
+        return child;
     }
 
     private static boolean displayExists(long id) throws Exception {
@@ -132,6 +145,35 @@ public final class PhoneCheck {
         ok("the Mac gets in after " + ms + " ms while 40 connections say nothing");
     }
 
+    private PhoneMedia openMedia() throws Exception {
+        PhoneMedia media = new PhoneMedia(mac, work);
+        media.open();
+        mediaChild = onlyChild();
+        return media;
+    }
+
+    private void media() throws Exception {
+        openMedia().run();
+    }
+
+    /** The media check runs in its own window, beside the checks that mostly wait for a limit of the helper. */
+    private void all() throws Exception {
+        PhoneMedia media = openMedia();
+        FutureTask<Void> beside = new FutureTask<>(() -> {
+            media.run();
+            return null;
+        });
+        Threads.start("media", beside);
+        sessions();
+        try {
+            beside.get();
+        } catch (ExecutionException e) {
+            throw new IOException("the media check failed: " + e.getCause().getMessage(), e.getCause());
+        }
+        Check.equal(1L, (long) children().size());
+        ok("one session still runs, for the stop command");
+    }
+
     private void sessions() throws Exception {
         strangers();
         UUID id = UUID.randomUUID();
@@ -158,40 +200,75 @@ public final class PhoneCheck {
         Check.isTrue(first.report != null && first.report.bitRate == 8_000_000, "LinkReport arrives");
         ok("sound (" + first.soundPackets + " packets) and LinkReport arrive");
 
-        first.drop();
-        Thread.sleep(15_000);
-        PhoneSession back = new PhoneSession(mac, id, AudioCodec.NONE);
-        Check.isTrue(back.opened.resumed && back.opened.displayId == first.opened.displayId, "the same display");
-        ok(String.format("resumed after 15 s with the same display, key frame after %.0f ms", back.firstFrameMs));
-
-        List<PhoneSession> three = new ArrayList<>();
-        three.add(back);
-        three.add(new PhoneSession(mac, UUID.randomUUID(), AudioCodec.NONE));
-        three.add(new PhoneSession(mac, UUID.randomUUID(), AudioCodec.NONE));
-        for (PhoneSession session : three) {
-            session.refresh();
-        }
-        Check.equal(3L, children());
+        Set<String> before = children();
+        PhoneSession quiet = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.PCM);
+        quiet.keepsVideo = false;
+        Set<String> added = children();
+        added.removeAll(before);
+        Check.equal(1L, (long) added.size());
+        PhoneSession last = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.NONE);
+        last.keepsVideo = false;
+        for (PhoneSession session : List.of(first, quiet, last)) session.refresh();
+        Check.equal(3L, (long) children().size());
         ok("3 sessions at once, each sends a key frame when asked");
+        silence(first, quiet, added.iterator().next());
+        Check.isTrue(!last.controlClosed && children().size() == 1, "the other session runs on");
+    }
 
+    /** Two silent Macs at once. One comes back after 15 s and closes its session, the other never does. */
+    private void silence(PhoneSession first, PhoneSession quiet, String quietChild) throws Exception {
+        long start = System.nanoTime();
+        first.drop();
+        quiet.pinging = false;
+        sleepUntil(start, 5_000);
+        double before = PhoneMedia.cpu(quietChild, 3_000);
+        until("the helper closes the silent connection", 4_000, () -> quiet.controlClosed);
+        long closedMs = (System.nanoTime() - start) / 1_000_000;
+
+        sleepUntil(start, 15_000);
+        PhoneSession back = new PhoneSession(mac, first.id, AudioCodec.NONE);
+        Check.isTrue(back.opened.resumed && back.opened.displayId == first.opened.displayId, "the same display");
+        Check.isTrue(back.firstFrame.keyFrame, "a key frame first");
+        ok(String.format("resumed after 15 s with the same display, key frame after %.0f ms", back.firstFrameMs));
         long display = back.opened.displayId;
         back.closeSession();
         until("SessionEnded", 2_000, () -> back.ended != null && back.ended.reason == EndReason.CLOSED_BY_MAC);
-        until("the display and process are gone", 4_000, () -> children() == 2 && !displayExists(display));
+        until("the display and process are gone", 4_000, () -> children().size() == 2 && !displayExists(display));
         ok("CloseSession removed its display and process, the others run on");
 
-        PhoneSession quiet = three.get(1);
-        quiet.pinging = false;
-        long start = System.nanoTime();
-        until("the helper closes the silent connection", 12_000, () -> quiet.controlClosed);
-        long closedMs = (System.nanoTime() - start) / 1_000_000;
+        soundInAPause();
+        double held = PhoneMedia.cpu(quietChild, 20_000);
+        Check.isTrue(held < 1 && held < before, "scrcpy-server takes " + before + "% before, and " + held + "% in the hold");
+        ok(String.format("silent Mac: %.1f%% of a core before 10 s, %.1f%% after", before, held));
         Check.isTrue(displayExists(quiet.opened.displayId), "the display is held");
-        until("the helper ends the silent session", 65_000, () -> !displayExists(quiet.opened.displayId));
+        until("the helper ends the silent session", 77_000 - (System.nanoTime() - start) / 1_000_000,
+            () -> !displayExists(quiet.opened.displayId));
         long endedMs = (System.nanoTime() - start) / 1_000_000;
-        Check.isTrue(!three.get(2).controlClosed && children() == 1, "the other session runs on");
+        Check.isTrue(endedMs > 65_000, "the display went after " + endedMs + " ms");
         ok("silent session: connections closed after " + closedMs + " ms, display after " + endedMs + " ms");
-        ok("one session still runs, for the stop command");
-        System.exit(0);
+    }
+
+    private static void sleepUntil(long startNs, long ms) throws InterruptedException {
+        Thread.sleep(Math.max(0, ms - (System.nanoTime() - startNs) / 1_000_000));
+    }
+
+    /** Silence shows it without a sound: the helper leaves silent PCM out, but no silent Opus. */
+    private void soundInAPause() throws Exception {
+        PhoneSession session = new PhoneSession(mac, UUID.randomUUID(), AudioCodec.OPUS);
+        session.keepsVideo = false;
+        Thread.sleep(2_000);
+        session.control.send(new SetVideoPaused(true));
+        Thread.sleep(1_000);
+        long quiet = System.nanoTime();
+        int before = session.soundPackets;
+        Thread.sleep(5_000);
+        int packets = session.soundPackets - before;
+        Check.equal(0, session.since(quiet).size());
+        // One packet holds 20 ms.
+        Check.isTrue(packets > 200 && packets < 300, packets + " sound packets in 5 s of a paused picture");
+        session.closeSession();
+        until("SessionEnded", 3_000, () -> session.ended != null);
+        ok(packets + " sound packets in 5 s while the picture is paused");
     }
 
     /** Leaves one session running, for the test that kills the helper. */
