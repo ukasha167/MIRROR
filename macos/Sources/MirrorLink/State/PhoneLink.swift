@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Owns the link to the phone: its state, the search for the phone and every session. Nothing else
 /// in the app may start a connection.
@@ -39,6 +40,9 @@ public actor PhoneLink {
     private let build: String
     let clock: any LinkClock
     private let stateFeed: AsyncStream<LinkState>.Continuation
+    /// How long each step of a reconnect takes, without addresses:
+    /// `/usr/bin/log show --last 10m --predicate 'subsystem == "dev.mirror.link"'`
+    private let log = Logger(subsystem: "dev.mirror.link", category: "state")
 
     private var status = LinkStatus()
     var credentials: LinkCredentials?
@@ -153,7 +157,10 @@ public actor PhoneLink {
         let (next, effects) = status.after(event)
         let old = status.state
         status = next
-        if next.state != old { stateFeed.yield(next.state) }
+        if next.state != old {
+            log.notice("\(String(describing: old), privacy: .public) to \(String(describing: next.state), privacy: .public)")
+            stateFeed.yield(next.state)
+        }
         if next.state != .reconnecting {
             giveUp?.cancel()
             giveUp = nil
@@ -195,12 +202,22 @@ public actor PhoneLink {
         let number = searchCount
         let finders = scope == .cable ? finders.filter { $0.kind == .usb } : finders
         let limit = status.state == .reconnecting ? Self.reconnectLimit : Self.searchLimit
-        search = (number, scope, Task { [weak self, clock] in
+        search = (number, scope, Task { [weak self, clock, log] in
             if pause > .zero { try? await clock.sleep(for: pause) }
+            let start = clock.now
             let result = Task.isCancelled ? .failure(.cancelled)
                 : await LinkSearch.run(finders, for: phone, credentials: credentials, clock: clock, limit: limit)
+            log.notice("search \(number) took \(Int((clock.now - start) / .milliseconds(1))) ms: \(Self.outcome(result), privacy: .public)")
             await self?.searchEnded(number, scope, result)
         })
+    }
+
+    /// The way to the phone, or the name of the error. The rest of an error may hold an address.
+    private static func outcome(_ result: Result<LinkConnection, LinkFailure>) -> String {
+        switch result {
+        case .success(let connection): String(describing: connection.path.kind)
+        case .failure(let failure): String(String(describing: failure).prefix { $0 != "(" })
+        }
     }
 
     func stopSearch() {
@@ -309,7 +326,9 @@ public actor PhoneLink {
             if entry.health != .lost, present == path || (present?.kind == .usb && path.kind != .usb) { continue }
             Task { [weak self] in
                 do throws(LinkFailure) {
+                    let start = ContinuousClock.now
                     try await entry.session.move(to: path)
+                    self?.log.notice("session back after \(Int((ContinuousClock.now - start) / .milliseconds(1))) ms")
                 } catch {
                     await self?.moveFailed(entry.session.id, error)
                 }
