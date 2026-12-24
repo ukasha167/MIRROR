@@ -216,7 +216,10 @@ public actor LinkSession {
     private func closed(_ channel: Channel, _ number: Int, _ failure: LinkFailure?) {
         guard !hasEnded else { return }
         if channel == .audio {
-            if number == current?.number, let failure { eventFeed.yield(.soundFailed(failure)) }
+            // A plain close says nothing: the phone closes all connections of a path together.
+            guard number == current?.number, let failure else { return }
+            if case .closed = failure { return }
+            eventFeed.yield(.soundFailed(failure))
         } else if number == next?.number {
             takeover?.yield(.failure(failure ?? .closed(waitingFor: "messages on \(channel)")))
         } else if number == current?.number {

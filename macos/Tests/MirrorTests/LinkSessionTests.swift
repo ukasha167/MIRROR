@@ -130,7 +130,10 @@ struct LinkSessionTests {
         #expect(await phone.held == [session.id])
         await session.close()
         var opened: [Bool] = []
-        for await event in session.events { if case .opened(let answer) = event { opened.append(answer.resumed) } }
+        for await event in session.events {
+            if case .opened(let answer) = event { opened.append(answer.resumed) }
+            if case .soundFailed(let failure) = event { Issue.record(failure) }
+        }
         #expect(opened == [false, phoneHeldIt])
     }
 

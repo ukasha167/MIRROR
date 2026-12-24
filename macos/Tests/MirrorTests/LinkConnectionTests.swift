@@ -118,8 +118,15 @@ struct LinkConnectionTests {
         }
         let connection = try await open(path)
         let message = Task { try await connection.next() }
-        await phone.cut()
+        await phone.cut(politely: true)
         await #expect(throws: LinkFailure.malformed(.closedInsideFrame(expected: 20, actual: 12))) { try await message.value }
+    }
+
+    @Test("A connection that breaks off is closed, not a TLS error")
+    func breaksOff() async throws {
+        let connection = try await open(phone.addPath())
+        await phone.cut()
+        await #expect(throws: LinkFailure.closed(waitingFor: "messages on control")) { try await connection.next() }
     }
 
     @Test("Cancelling a reader closes the connection")

@@ -68,9 +68,10 @@ actor LinkFakePhone {
     func silence(_ path: LinkPath) { silentPaths.insert(path.port) }
     func unsilence(_ path: LinkPath) { silentPaths.remove(path.port) }
 
-    /// Closes every connection, like a cable that is pulled. The path takes new ones.
-    func cut() {
-        sockets.values.forEach { $0.close() }
+    /// Closes every connection, like a cable that is pulled. The path takes new ones. The helper
+    /// ends TCP without a word in TLS, and so does this unless `politely` is true.
+    func cut(politely: Bool = false) {
+        sockets.values.forEach { politely ? $0.close() : $0.connection.forceCancel() }
         sockets = [:]
     }
 
@@ -78,7 +79,7 @@ actor LinkFakePhone {
     func stop() async {
         for listener in listeners { await listener.stop() }
         listeners = []
-        cut()
+        cut(politely: true)
     }
 
     func forgetSessions() { sessions = [:] }
