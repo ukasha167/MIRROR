@@ -102,6 +102,19 @@ struct SwitcherModelTests {
         #expect(model.state == .open && phone.pictures.count == before + 2)
     }
 
+    @Test("A task that is in the list twice gets one card and one question")
+    func twice() async throws {
+        let phone = SwitcherFakePhone(model, [])
+        phone.answers = false
+        model.open()
+        for name in ["Mail", "Mail again"] { model.received(SwitcherSamples.info(10, name, visible: true, request: 1)) }
+        model.received(.list(TaskList(request: 1, outcome: .done, count: 2, detail: "")))
+        #expect(model.cards.map(\.name) == ["Mail"] && model.selected == 0)
+        phone.send(.picture(try #require(phone.pictures.last)))
+        #expect(await mainEventually { model.cards.allSatisfy { !$0.isWaiting } })
+        #expect(phone.pictures.count == 1)
+    }
+
     @Test("A phone without the calls says so once, and the switcher closes")
     func missing() {
         var missing = 0

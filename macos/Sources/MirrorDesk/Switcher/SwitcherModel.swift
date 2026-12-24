@@ -147,7 +147,9 @@ final class SwitcherModel {
         case .done, .failed, .notOnDisplay: return close()
         }
         let old = Dictionary(cards.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        cards = infos.map { info in
+        // One card for each task: a second one would wait for its picture for ever.
+        var seen: Set<UInt32> = []
+        cards = infos.filter { seen.insert($0.task).inserted }.map { info in
             Card(id: info.task, package: info.app, name: info.label.isEmpty ? info.app : info.label, isVisible: info.visible,
                  picture: old[info.task]?.picture ?? .waiting, icon: old[info.task]?.icon)
         }
