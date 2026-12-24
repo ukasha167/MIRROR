@@ -79,7 +79,7 @@ A session is a virtual display with its apps, an encoder and the sound capture. 
 | Helper hears nothing for 10 s | The helper stops the encoder and the sound, and closes the session's connections |
 | Helper hears nothing for 70 s | The helper releases the display and ends the session |
 
-**Resume and switching networks.** The Mac opens a new `control` connection on any path and sends `OpenSession` with the same id. The helper answers `SessionOpened` with `resumed` set. New `video` and `audio` connections replace the old ones: the helper starts the new one with `VideoConfig` and a key frame, then closes the old one. The Mac shows the old picture until that key frame is decoded.
+**Resume and switching networks.** The Mac opens a new `control` connection on any path and sends `OpenSession` with the same id. The helper answers `SessionOpened` with `resumed` set. New `video` and `audio` connections replace the old ones: the helper starts the new one with `VideoConfig` and a key frame, then closes the old one. The old `control` connection closes as soon as the new one resumes the session, before that key frame. The Mac shows the old picture until that key frame is decoded.
 
 If the helper no longer holds the id, it opens a new display, and `resumed` is false.
 
