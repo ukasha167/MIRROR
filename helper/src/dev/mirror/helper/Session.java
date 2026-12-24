@@ -1,0 +1,273 @@
+package dev.mirror.helper;
+
+import dev.mirror.link.LinkException;
+import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.AudioCodec;
+import dev.mirror.link.LinkMessages.AudioConfig;
+import dev.mirror.link.LinkMessages.AudioPacket;
+import dev.mirror.link.LinkMessages.EndReason;
+import dev.mirror.link.LinkMessages.ErrorCode;
+import dev.mirror.link.LinkMessages.ScrcpyDevice;
+import dev.mirror.link.LinkMessages.SessionEnded;
+import dev.mirror.link.LinkMessages.SessionOpened;
+import java.util.function.Consumer;
+
+/**
+ * One virtual display and the connections that show it. It outlives its connections.
+ *
+ * <pre>
+ * STARTING  the child starts
+ * OPEN      the display exists. With or without a Mac: a Mac that returns within 70 s gets it back.
+ * ENDED     the child is stopped
+ * </pre>
+ *
+ * Calls come from connection threads, the child's threads and the timer thread. Everything here
+ * runs under the session's lock and never waits for a connection or the child. The callback
+ * onEnded runs without the lock.
+ */
+final class Session implements ChildListener {
+    /** Silence after which the connections close. */
+    static final long SILENT_MS = 10_000;
+    /** Silence after which the display closes. */
+    static final long HOLD_MS = 70_000;
+    static final long START_MS = 10_000;
+    static final long BEAT_MS = 2_000;
+
+    private enum State { STARTING, OPEN, ENDED }
+
+    final SessionRequest request;
+    private final Timers timers;
+    private final Consumer<Session> onEnded;
+    private final SessionVideo video;
+    private State state = State.STARTING;
+    private Child child;
+    private ControlLink control;
+    private boolean resumed;
+    private AudioQueue audio;
+    private byte[] audioConfig;
+    private int displayId = -1;
+    private long lastHeardMs;
+    private Timers.Timer silence;
+    private Timers.Timer startLimit;
+    private Timers.Timer beat;
+
+    Session(SessionRequest request, Timers timers, Consumer<Session> onEnded) {
+        this.request = request;
+        this.timers = timers;
+        this.onEnded = onEnded;
+        video = new SessionVideo(this, request, timers);
+    }
+
+    synchronized void start(Child.Starter starter, ControlLink first) {
+        control = first;
+        hear();
+        startLimit = timers.after(START_MS, () -> ended("No display within " + START_MS / 1000 + " s."));
+        child = starter.start(request, this);
+        video.useChild(child);
+        beat();
+    }
+
+    /** A new control connection takes the session over. False when the session has ended. */
+    synchronized boolean resume(ControlLink link) {
+        if (state == State.ENDED) return false;
+        if (control != null && control != link) control.close();
+        control = link;
+        resumed = true;
+        hear();
+        if (state == State.OPEN) sendOpened();
+        video.reportTo(link);
+        return true;
+    }
+
+    /** Any message on the session's control connection proves that the Mac is there. */
+    synchronized void heard(ControlLink link) {
+        if (link == control) lastHeardMs = timers.nowMs();
+    }
+
+    /** The connection closed. The session stays. */
+    synchronized void lost(ControlLink link) {
+        if (link != control) return;
+        control = null;
+        video.reportTo(null);
+    }
+
+    synchronized void sendToChild(ControlLink link, byte[] scrcpyMessage) {
+        if (link == control && state != State.ENDED) child.send(scrcpyMessage);
+    }
+
+    synchronized void requestKeyFrame(ControlLink link) {
+        if (link == control && state != State.ENDED) video.requestKeyFrame();
+    }
+
+    synchronized void pauseVideo(ControlLink link, boolean paused) {
+        if (link == control && state != State.ENDED) video.pause(paused);
+    }
+
+    /** The queue for a new video connection, or null when the session has ended. */
+    synchronized VideoQueue attachVideo(Runnable onClose) {
+        if (state == State.ENDED) return null;
+        VideoQueue queue = new VideoQueue(timers, this::refreshVideo, onClose);
+        video.attach(queue);
+        return queue;
+    }
+
+    synchronized void detachVideo(VideoQueue queue) {
+        video.detach(queue);
+    }
+
+    /** The queue for a new sound connection, or null when the session has ended or has no sound. */
+    synchronized AudioQueue attachAudio(Runnable onClose) {
+        if (state == State.ENDED || request.audioCodec == AudioCodec.NONE) return null;
+        if (audio != null) audio.close();
+        audio = new AudioQueue(timers, onClose);
+        if (audioConfig != null) audio.config(audioConfig);
+        return audio;
+    }
+
+    synchronized void detachAudio(AudioQueue queue) {
+        if (audio == queue) audio = null;
+    }
+
+    void end(EndReason reason) {
+        synchronized (this) {
+            if (state == State.ENDED) return;
+            if (control != null) control.send(new SessionEnded(request.id, reason));
+            release();
+        }
+        onEnded.accept(this);
+    }
+
+    // The child's side
+
+    @Override
+    public synchronized void displayOpened(int id) {
+        displayId = id;
+        openIfReady();
+    }
+
+    @Override
+    public synchronized void videoSize(int width, int height) {
+        video.size(width, height);
+        openIfReady();
+    }
+
+    @Override
+    public synchronized void videoConfig(byte[] parameterSets) {
+        if (state != State.ENDED) video.config(parameterSets);
+    }
+
+    @Override
+    public void videoFrame(long timeUs, boolean keyFrame, byte[] data) {
+        byte[] message = SessionVideo.encode(timeUs, keyFrame, data);
+        synchronized (this) {
+            if (state != State.ENDED) video.frame(message, keyFrame);
+        }
+    }
+
+    @Override
+    public synchronized void audioConfig(AudioCodec codec, byte[] setup) {
+        boolean none = codec == AudioCodec.NONE;
+        audioConfig = frame(new AudioConfig(codec, none ? 0 : ScrcpyAudioReader.SAMPLE_RATE,
+            none ? 0 : ScrcpyAudioReader.CHANNELS, setup));
+        if (audio != null) audio.config(audioConfig);
+    }
+
+    @Override
+    public synchronized void audioPacket(long timeUs, byte[] data) {
+        if (audio != null) audio.packet(frame(new AudioPacket(timeUs, data)));
+    }
+
+    @Override
+    public synchronized void deviceMessage(byte[] message) {
+        if (control != null) control.send(new ScrcpyDevice(message));
+    }
+
+    @Override
+    public void ended(String why) {
+        synchronized (this) {
+            if (state == State.ENDED) return;
+            Trace.log("A session lost its display: " + why);
+            if (state == State.STARTING) {
+                if (control != null) control.fail(ErrorCode.DISPLAY_FAILED, why);
+            } else if (control != null) {
+                control.send(new SessionEnded(request.id, EndReason.DISPLAY_LOST));
+            }
+            release();
+        }
+        onEnded.accept(this);
+    }
+
+    static byte[] frame(LinkMessage message) {
+        try {
+            return message.frame();
+        } catch (LinkException e) {
+            // The readers of the child's sockets checked every size and range.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A video queue dropped frames and needs a key frame. */
+    private synchronized void refreshVideo() {
+        if (state != State.ENDED) video.requestKeyFrame();
+    }
+
+    private void openIfReady() {
+        if (state != State.STARTING || displayId < 0 || !video.hasSize()) return;
+        state = State.OPEN;
+        startLimit.cancel();
+        if (control == null) return;
+        sendOpened();
+        video.reportTo(control);
+    }
+
+    private void sendOpened() {
+        control.send(new SessionOpened(request.id, resumed, displayId, video.width(), video.height()));
+    }
+
+    /** Starts the count of silence again. */
+    private void hear() {
+        lastHeardMs = timers.nowMs();
+        if (silence != null) silence.cancel();
+        silence = timers.after(SILENT_MS, this::checkSilence);
+    }
+
+    private void checkSilence() {
+        synchronized (this) {
+            if (state == State.ENDED) return;
+            long quietMs = timers.nowMs() - lastHeardMs;
+            if (quietMs < HOLD_MS) {
+                if (quietMs >= SILENT_MS) closeConnections();
+                long next = quietMs < SILENT_MS ? SILENT_MS : HOLD_MS;
+                silence = timers.after(next - quietMs, this::checkSilence);
+                return;
+            }
+        }
+        end(EndReason.MAC_SILENT);
+    }
+
+    /** Without beats the child ends itself, for the case that this process is killed. */
+    private synchronized void beat() {
+        if (state == State.ENDED) return;
+        child.send(ControlMessages.heartbeat());
+        beat = timers.after(BEAT_MS, this::beat);
+    }
+
+    private void closeConnections() {
+        if (control != null) control.close();
+        control = null;
+        video.closeConnections();
+        if (audio != null) audio.close();
+        audio = null;
+    }
+
+    private void release() {
+        state = State.ENDED;
+        silence.cancel();
+        startLimit.cancel();
+        if (beat != null) beat.cancel();
+        // The control connection stays: the Mac may open another session on it.
+        control = null;
+        closeConnections();
+        child.stop();
+    }
+}
