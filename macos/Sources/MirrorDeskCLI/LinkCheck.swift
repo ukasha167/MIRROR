@@ -138,7 +138,7 @@ private final class EventLog: @unchecked Sendable {
 }
 
 /// What the link could leave on the phone and in adb.
-private struct PhoneTraces {
+struct PhoneTraces {
     let adb: AdbClient
     let serial: String
 
