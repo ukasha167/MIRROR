@@ -32,7 +32,10 @@ check_syntax() {
     local script_fail=0
     for s in "$REPO_ROOT"/scripts/*.sh; do
         if [[ -f "$s" ]]; then
-            if bash -n "$s"; then
+            # package-macos.sh is a zsh script, and bash rejects its syntax.
+            local shell=bash
+            if head -1 "$s" | grep -q zsh; then shell=zsh; fi
+            if "$shell" -n "$s"; then
                 log_ok "Syntax valid: $(basename "$s")"
             else
                 log_fail "Syntax error: $(basename "$s")"
