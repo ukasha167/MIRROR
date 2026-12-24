@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MirrorLink
 
-@Suite("Link connection over real TLS")
+@Suite("Link connection over real TLS", .timeLimit(.minutes(1)))
 struct LinkConnectionTests {
     private let clock = LinkTestClock()
     private let mac: MacIdentity

@@ -102,9 +102,15 @@ public actor LinkConnection {
         }
     }
 
-    /// Sends what waits, then closes. A second call does nothing.
+    /// Closes at once. A second call does nothing.
     public nonisolated func close() {
         socket.close()
+    }
+
+    /// Sends `last` and what waits before it, then closes.
+    nonisolated func close(after last: some LinkPayload) {
+        try? send(last)
+        socket.finish()
     }
 
     /// The phone's address without a port, for the next time. Nil when there is none.

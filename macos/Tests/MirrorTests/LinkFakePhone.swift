@@ -104,6 +104,8 @@ actor LinkFakePhone {
 
     func closeVideo() { sessions.values.compactMap(\.video).forEach { $0.socket.close() } }
 
+    /// True when a session has a new video connection that waits for a key frame.
+    var isSwitching: Bool { sessions.values.contains { $0.nextVideo != nil } }
     var openConnections: Int { sockets.count }
     var held: Set<UUID> { Set(sessions.keys) }
 

@@ -47,6 +47,7 @@ final class LinkSocket: Sendable {
             connection.stateUpdateHandler = nil
             return try state.get()
         }
+        connection.stateUpdateHandler = nil
         close()
         throw .cancelled
     }
@@ -89,8 +90,17 @@ final class LinkSocket: Sendable {
         })
     }
 
+    /// Drops what was not sent yet.
     func close() {
         connection.cancel()
+    }
+
+    /// Closes after everything queued has left, or after a second when the network takes nothing.
+    func finish() {
+        connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [connection] _ in
+            connection.cancel()
+        })
+        queue.asyncAfter(deadline: .now() + 1) { [connection] in connection.cancel() }
     }
 
     var remoteHost: String? {
