@@ -4,6 +4,11 @@ import Foundation
 public protocol SavedPhoneStore: Sendable {
     func loadAddress() -> String?
     func saveAddress(_ address: String)
+    func forgetAddress()
+}
+
+extension SavedPhoneStore {
+    public func forgetAddress() {}
 }
 
 public struct UserDefaultsPhoneStore: SavedPhoneStore {
@@ -11,6 +16,7 @@ public struct UserDefaultsPhoneStore: SavedPhoneStore {
     public init() {}
     public func loadAddress() -> String? { UserDefaults.standard.string(forKey: key) }
     public func saveAddress(_ address: String) { UserDefaults.standard.set(address, forKey: key) }
+    public func forgetAddress() { UserDefaults.standard.removeObject(forKey: key) }
 }
 
 public struct PhoneEndpoint: Equatable, Sendable {

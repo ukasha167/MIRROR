@@ -4,10 +4,12 @@ import MirrorLink
 /// The link with everything it needs from this Mac: adb, the helper's files, a pairing store and
 /// the finders. The app and the command line tools both use it.
 public struct LinkService: Sendable {
-    /// Off unless the user turns it on: `defaults write dev.mirror.mac MirrorLink.enabled -bool true`.
+    /// On unless the user turns it off: `defaults write dev.mirror.mac MirrorLink.enabled -bool false`.
     public static let enabledKey = "MirrorLink.enabled"
 
-    public static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: enabledKey) }
+    public static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: enabledKey) == nil || defaults.bool(forKey: enabledKey)
+    }
 
     public let link: PhoneLink
     private let pairing: UsbPairing
@@ -28,9 +30,19 @@ public struct LinkService: Sendable {
     }
 
     /// Pairs the phone on the cable and starts to use it. Replaces an older pairing on both sides.
-    public func pair(serial: String, model: String?) async throws {
-        _ = try await pairing.pair(AttachedPhone(serial: serial, model: model), store: store)
+    public func pair(serial: String, model: String?, onStep: @Sendable (PairingStep) -> Void = { _ in }) async throws {
+        _ = try await pairing.pair(AttachedPhone(serial: serial, model: model), store: store, onStep: onStep)
         try await link.loadPairing()
+    }
+
+    /// What the phone on the cable looks like.
+    func look(serial: String) async throws -> PhoneLook { try await pairing.look(serial: serial) }
+
+    /// Forgets the phone on this Mac. With a `serial`, also takes Mirror's helper and the pairing off the
+    /// phone. The link stays ready for another phone.
+    func forget(serial: String?) async throws {
+        try await link.forget()
+        if let serial { try await pairing.remove(serial: serial) }
     }
 
     /// Ends the link for good and deletes the helper, its files and the pairing from the phone.

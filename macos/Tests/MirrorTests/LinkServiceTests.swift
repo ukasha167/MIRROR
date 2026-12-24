@@ -17,14 +17,14 @@ struct LinkServiceTests {
         func run(_ executable: String, _ arguments: [String]) async throws -> CommandResult { result }
     }
 
-    @Test("The link is off by default, and then the app shows and starts nothing of it")
+    @Test("The link is on by default. Turned off, the app shows and starts nothing of it")
     @MainActor func off() async throws {
         let name = "mirror-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        #expect(!LinkService.isEnabled(defaults))
-        defaults.set(true, forKey: "MirrorLink.enabled")
         #expect(LinkService.isEnabled(defaults))
+        defaults.set(false, forKey: "MirrorLink.enabled")
+        #expect(!LinkService.isEnabled(defaults))
 
         let runner = Runner(result: CommandResult(exitCode: 0, stdout: "SER1 device usb:1X model:Fake\n"))
         let desk = DeskController(adb: AdbClient(adbPath: "adb", runner: runner), server: ScrcpyServer(path: "/dev/null", version: "5.2"),

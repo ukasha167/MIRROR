@@ -1,0 +1,184 @@
+import Foundation
+import Testing
+@testable import MirrorDesk
+@testable import MirrorLink
+
+/// The connector with a phone and an adb in memory, from the first cable to "Forget This Phone".
+@MainActor
+@Suite("Phone connector", .timeLimit(.minutes(1)))
+struct PhoneConnectorTests {
+    private final class Addresses: SavedPhoneStore, @unchecked Sendable {
+        private let box = LinkBox<String?>(nil)
+        func loadAddress() -> String? { box.value }
+        func saveAddress(_ address: String) { box.value = address }
+        func forgetAddress() { box.value = nil }
+    }
+
+    private static let cable = "SER1 device usb:1X model:Pixel_7_Pro"
+    private static let look = "{\"dpi\":420,\"corner\":50}"
+
+    /// Everything around one connector.
+    @MainActor private final class Bench {
+        let store = MemoryPairingStore()
+        let adb: LinkFakeAdb
+        let clock = LinkTestClock()
+        let looks = SavedLook(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let addresses = Addresses()
+        let connector: PhoneConnector
+        let service: LinkService
+        let phone: LinkFakePhone
+        private var follower: Task<Void, Never>?
+
+        init() async throws {
+            phone = try LinkFakePhone(mac: await store.identityOrNew())
+            let path = try await phone.addPath()
+            adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate)], localPort: path.port)
+            await adb.set(look: PhoneConnectorTests.look)
+            let home = MacNetworks(ranges: [.init(address: MacNetworks.number("192.168.1.20")!, mask: 0xffff_ff00)])
+            connector = PhoneConnector(adb: adb, looks: looks, addresses: addresses, clock: clock, networks: { home })
+            service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [])
+        }
+
+        /// What `DeskController` does in the app.
+        func start() async throws {
+            connector.start(service)
+            follower = Task { [service, connector] in
+                for await state in service.link.states { connector.linkChanged(to: state, await service.link.phone) }
+            }
+            try await service.link.start()
+        }
+
+        func end() async {
+            follower?.cancel()
+            connector.stop()
+            await service.link.stop()
+            looks.forget()
+        }
+
+        func shows(_ title: String) async -> Bool {
+            await linkEventually { await MainActor.run { self.connector.screen?.title == title } }
+        }
+    }
+
+    private func bench(_ body: (Bench) async throws -> Void) async throws {
+        let bench = try await Bench()
+        try await bench.start()
+        do { try await body(bench) } catch {
+            await bench.end()
+            throw error
+        }
+        await bench.end()
+    }
+
+    @Test("The first phone is paired by itself, and the ticks follow what is really done")
+    func setUp() async throws {
+        try await bench { bench in
+            #expect(await bench.shows("Connect your phone"))
+            await bench.adb.show("SER1 unauthorized usb:1X")
+            #expect(await bench.shows("Tap Allow on your phone"))
+            #expect(await bench.adb.log.isEmpty, "nothing goes to a phone that did not allow it")
+            await bench.adb.show(Self.cable)
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures && bench.connector.facts.isReachable } })
+            #expect(bench.connector.screen?.ticks.map(\.state) == [.done, .done, .working])
+            bench.connector.sessionChanged(.starting)
+            bench.connector.sessionChanged(.live)
+            #expect(bench.connector.screen?.text == "You can unplug the cable.")
+            bench.clock.advance(PhoneConnector.doneTime)
+            #expect(await linkEventually { await MainActor.run { bench.connector.screen == nil } })
+            // Its looks are read once and kept.
+            #expect(await linkEventually { await MainActor.run { bench.looks.load()?.corner != nil } })
+            #expect(await bench.adb.log.filter { $0 == "look" }.count == 1)
+        }
+    }
+
+    @Test("A phone that was restarted waits for its first unlock, and two phones for the user")
+    func waits() async throws {
+        try await bench { bench in
+            await bench.adb.set(unlocked: false)
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("Unlock your phone once"))
+            #expect(await bench.adb.log.isEmpty)
+            await bench.adb.show(Self.cable + "\nSER2 device usb:2X model:Other")
+            #expect(await bench.shows("Two phones are connected"))
+            await bench.adb.set(unlocked: true)
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("Setting up your phone"))
+        }
+    }
+
+    @Test("A forgotten phone stays forgotten while it is on the cable. Unplugged and plugged in, it pairs again")
+    func forget() async throws {
+        try await bench { bench in
+            await bench.adb.show(Self.cable)
+            #expect(await linkEventually { await MainActor.run { bench.looks.load() != nil && bench.connector.facts.isReachable } })
+            bench.addresses.saveAddress("192.168.1.230")
+            try await bench.connector.forget()
+            #expect(await bench.shows("Pair this phone?"))
+            #expect(bench.looks.load() == nil && bench.addresses.loadAddress() == nil && bench.connector.look == nil)
+            #expect(await bench.store.phone() == nil)
+            #expect(await bench.adb.log.contains("left"), "the phone's side goes too")
+            let pushes = await bench.adb.log.count
+            await bench.adb.show(Self.cable)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(await bench.adb.log.count == pushes)
+            await bench.adb.show("")
+            #expect(await bench.shows("Connect your phone"))
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("Setting up your phone"))
+        }
+    }
+
+    @Test("A failed set-up says why, and the cable or the button starts it again")
+    func failure() async throws {
+        try await bench { bench in
+            await bench.adb.set(answers: ["{\"error\":\"No space left.\"}"])
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("The set-up did not finish"))
+            #expect(bench.connector.screen?.text.contains("No space left.") == true)
+            await bench.adb.set(answers: [LinkFakeAdb.answer(bench.phone.identity.certificate)])
+            bench.connector.tryAgain()
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures } })
+        }
+    }
+
+    @Test("Three sessions without a picture end the hope, a picture brings it back")
+    func failures() async throws {
+        let bench = try await Bench()
+        let connector = bench.connector
+        connector.change { $0.phone = "Pixel"; $0.isReachable = true }
+        for _ in 0..<3 {
+            #expect(connector.screen?.title == "Connecting to")
+            connector.sessionChanged(.starting)
+            connector.sessionChanged(.none)
+        }
+        #expect(connector.screen?.title == "Something went wrong")
+        connector.sessionChanged(.starting)
+        connector.sessionChanged(.live)
+        #expect(connector.screen == nil && connector.facts.failures == 0)
+        // A break counts from its own start.
+        bench.clock.advance(.seconds(60))
+        connector.sessionChanged(.broken)
+        #expect(connector.screen == nil)
+        bench.clock.advance(ConnectScreen.quiet)
+        #expect(await bench.shows("Reconnecting to"))
+        await bench.end()
+    }
+
+    @Test("While the user looks, it searches again with longer and longer pauses. Behind other windows it does not")
+    func retries() async throws {
+        let bench = try await Bench()
+        await bench.store.save(PairedPhone(serial: "SER1", model: "Pixel", certificate: bench.phone.identity.certificate, port: 1))
+        try await bench.start()
+        #expect(await bench.shows("Pixel is not nearby"))
+        // Only the times at which the connector's own texts change.
+        #expect(!bench.clock.waits.contains(bench.clock.now + PhoneConnector.retryPauses[0]))
+        bench.connector.isWatched = true
+        for pause in PhoneConnector.retryPauses.prefix(3) {
+            #expect(await linkEventually { bench.clock.waits.contains(bench.clock.now + pause) }, "\(pause)")
+            bench.clock.advance(pause)
+        }
+        bench.connector.isWatched = false
+        #expect(await linkEventually { !bench.clock.waits.contains(bench.clock.now + PhoneConnector.retryPauses[3]) })
+        await bench.end()
+    }
+}

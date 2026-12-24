@@ -43,7 +43,21 @@ actor LinkFakeAdb: AdbBridge {
         log.append("push \(content.count) \(path.split(separator: "/").last ?? "")")
     }
 
+    /// What the phone says about its storage, and about its looks.
+    private var unlocked = "true"
+    private var look = ""
+    func set(unlocked: Bool? = nil, look: String? = nil, answers: [String]? = nil) {
+        if let unlocked { self.unlocked = "\(unlocked)" }
+        if let look { self.look = look }
+        if let answers { self.answers = answers }
+    }
+
     func run(_ command: String, serial: String) -> String {
+        if command.hasPrefix("getprop") { return unlocked }
+        if command.hasSuffix(" look") {
+            log.append("look")
+            return look
+        }
         log.append(String(command.split(separator: " ").last ?? ""))
         return answers.count > 1 ? answers.removeFirst() : answers.first ?? ""
     }
