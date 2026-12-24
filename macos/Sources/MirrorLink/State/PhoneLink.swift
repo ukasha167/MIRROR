@@ -118,6 +118,8 @@ public actor PhoneLink {
             try await session.move(to: path)
         } catch {
             sessions[session.id] = nil
+            // The others may have ended in the meantime.
+            if sessions.isEmpty { handle(.sessionsEnded) }
             await session.close()
             throw error
         }
