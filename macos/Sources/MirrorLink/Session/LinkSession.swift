@@ -131,7 +131,8 @@ public actor LinkSession {
                     for await result in results { return try result.get() }
                     throw LinkFailure.cancelled
                 }
-            } catch let failure as LinkFailure where failure == waiting && moving == number {
+            } catch let failure as LinkFailure where failure == waiting && (moving == number || current?.number == number) {
+                // The key frame may have come at the last moment. Then this does nothing.
                 takeOver(number)
             }
         } catch {
