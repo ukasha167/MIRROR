@@ -1,0 +1,91 @@
+import AppKit
+import CoreVideo
+import Metal
+import QuartzCore
+import Testing
+@testable import MirrorRenderer
+
+/// What the picture layer shows. No window goes on screen.
+@MainActor
+struct MirrorFrameSinkTests {
+    /// Red above blue, in BT.709 video range.
+    private func picture() throws -> CVPixelBuffer {
+        var made: CVPixelBuffer?
+        let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
+        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
+        let buffer = try #require(made)
+        CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+        CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        for (plane, top, bottom) in [(0, [63, 63], [32, 32]), (1, [102, 240], [240, 118])] as [(Int, [UInt8], [UInt8])] {
+            let base = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, plane))
+            let (rows, stride) = (CVPixelBufferGetHeightOfPlane(buffer, plane), CVPixelBufferGetBytesPerRowOfPlane(buffer, plane))
+            for row in 0..<rows {
+                for x in 0..<64 { base.storeBytes(of: (row < rows / 2 ? top : bottom)[x % 2], toByteOffset: row * stride + x, as: UInt8.self) }
+            }
+        }
+        return buffer
+    }
+
+    private func shows(_ layer: CALayer?, _ picture: CVPixelBuffer) -> Bool {
+        guard let contents = layer?.contents, let surface = CVPixelBufferGetIOSurface(picture)?.takeUnretainedValue() else { return false }
+        return (contents as AnyObject) === surface
+    }
+
+    @Test("Layout and redraw leave the picture and its placement alone")
+    func resize() throws {
+        let view = MirrorSurfaceView(frame: NSRect(x: 0, y: 0, width: 100, height: 100))
+        let window = NSWindow(contentRect: view.frame, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        let picture = try picture()
+        view.frames.submit(pixelBuffer: picture)
+        window.setContentSize(NSSize(width: 300, height: 200))
+        view.needsDisplay = true
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
+        #expect(shows(view.layer, picture))
+        #expect(view.layer?.contentsGravity == .resizeAspect)
+    }
+
+    @Test("Pictures are upright, centred with black bars, and in the colours they name",
+          .enabled(if: MTLCreateSystemDefaultDevice() != nil))
+    func rendering() throws {
+        let view = MirrorSurfaceView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.frames.submit(pixelBuffer: try picture())
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 200, height: 100, mipmapped: false)
+        description.usage = [.renderTarget, .shaderRead]
+        description.storageMode = .shared
+        let texture = try #require(device.makeTexture(descriptor: description))
+        let space = try #require(CGColorSpace(name: CGColorSpace.itur_709))
+        let queue = try #require(device.makeCommandQueue())
+        // Core Animation's own renderer, drawing into a texture instead of the screen.
+        let renderer = CARenderer(mtlTexture: texture, options: [kCARendererColorSpace: space, kCARendererMetalCommandQueue: queue])
+        CATransaction.begin()
+        renderer.layer = view.layer
+        renderer.bounds = CGRect(x: 0, y: 0, width: 200, height: 100)
+        CATransaction.commit()
+        CATransaction.flush()
+        renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+        renderer.addUpdate(renderer.bounds)
+        renderer.render()
+        renderer.endFrame()
+        // Runs after the renderer's own commands on the same queue.
+        let fence = try #require(queue.makeCommandBuffer())
+        fence.commit()
+        fence.waitUntilCompleted()
+        /// Red, green, blue. The renderer puts the bottom row first.
+        func pixel(_ x: Int, fromTop y: Int) -> [Int] {
+            var bytes = [UInt8](repeating: 0, count: 4)
+            texture.getBytes(&bytes, bytesPerRow: 800, from: MTLRegionMake2D(x, 99 - y, 1, 1), mipmapLevel: 0)
+            return [Int(bytes[2]), Int(bytes[1]), Int(bytes[0])]
+        }
+        func close(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 6 } }
+        #expect(close(pixel(100, fromTop: 25), [255, 0, 0]))
+        #expect(close(pixel(100, fromTop: 75), [0, 0, 255]))
+        #expect(close(pixel(20, fromTop: 50), [0, 0, 0]) && close(pixel(180, fromTop: 50), [0, 0, 0]))
+    }
+}

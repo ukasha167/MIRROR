@@ -108,14 +108,22 @@ enum ScrcpyAdbTransport {
         return conn
     }
 
-    static func receiveFirstBytes(on conn: NWConnection) async -> Data? {
-        await withCheckedContinuation { cont in
-            conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
-                if let data, !data.isEmpty {
-                    cont.resume(returning: data)
-                } else if isComplete || error != nil {
-                    cont.resume(returning: nil)
-                } else {
+    /// Connects and reads the dummy byte that the server sends on its first socket. Returns nil
+    /// when nothing is behind the port yet. Throws when the server took the connection and then
+    /// said nothing: a second connection would count as its audio socket.
+    static func connectVideo(port: UInt16, timeout: Int = 10) async throws -> LoopbackSocket? {
+        try await withCheckedThrowingContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    let socket = try LoopbackSocket(port: port)
+                    socket.setTimeout(seconds: timeout)
+                    var dummy: UInt8 = 0
+                    try socket.read(1, into: &dummy)
+                    socket.setTimeout(seconds: 0)
+                    cont.resume(returning: socket)
+                } catch VideoStreamError.socketFailed(errno: EAGAIN) {
+                    cont.resume(throwing: ScrcpyStreamError.handshakeTimeout(reason: "no dummy byte in \(timeout) s"))
+                } catch {
                     cont.resume(returning: nil)
                 }
             }

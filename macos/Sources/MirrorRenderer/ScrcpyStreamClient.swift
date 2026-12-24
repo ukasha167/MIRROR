@@ -3,7 +3,7 @@ import Network
 import CoreMedia
 import CoreVideo
 
-/// Manages `scrcpy-server` lifecycle, ADB forwarding, H.265/H.264 stream demuxing, VideoToolbox decoding, and control injection.
+/// Runs `scrcpy-server` on the phone through adb, and its video, audio and control sockets.
 public final class ScrcpyStreamClient: @unchecked Sendable {
     public enum StreamState: Equatable, Sendable {
         case idle
@@ -16,6 +16,7 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
     /// `scripts/build-scrcpy-server.sh` and `scripts/package-macos.sh` name the same one.
     public static let serverProtocolVersion = "5.2"
 
+    /// Called on the decoder's thread for each picture, in order.
     public var onPixelBuffer: (@Sendable (CVPixelBuffer, CMTime) -> Void)?
     public var onVideoDimensionsChanged: (@Sendable (CGSize) -> Void)?
     public var onStateChanged: (@Sendable (StreamState) -> Void)?
@@ -29,12 +30,10 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
     private var activeSessionID: UUID?
     private var serverProcess: Process?
     private var serverStderrBuffer = Data()
-    private var videoConnection: NWConnection?
+    private var video: VideoStream?
     private var controlConnection: NWConnection?
     private var audioStream: ScrcpyAudioStream?
     private var heartbeat: Heartbeat?
-    private var demuxer: ScrcpyV4StreamDemuxer?
-    private var decoder: VideoToolboxDecoder?
     private var negotiatedCodec: VideoCodec = .h265
     private var forwardedPort: UInt16?
     private var activeSerial: String?
@@ -104,23 +103,20 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         removeForward()
         let (proc, video, control, audio) = stateLock.withLock {
             activeSessionID = nil
-            let s = (serverProcess, videoConnection, controlConnection, audioStream)
+            let s = (serverProcess, self.video, controlConnection, audioStream)
             heartbeat?.stop()
             heartbeat = nil
             audioStream = nil
             serverProcess = nil
-            videoConnection = nil
+            self.video = nil
             controlConnection = nil
             activeSerial = nil
             activeAdbPath = nil
-            demuxer = nil
-            decoder?.invalidate()
-            decoder = nil
             pendingStartApp = nil
             return s
         }
 
-        video?.cancel()
+        video?.stop()
         control?.cancel()
         audio?.stop()
         if let proc, proc.isRunning { proc.terminate() }
@@ -171,14 +167,13 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
             forwardedPort = localPort
             serverProcess = proc
             serverStderrBuffer.removeAll(keepingCapacity: false)
-            demuxer = ScrcpyV4StreamDemuxer(expectDummyByte: true)
             negotiatedCodec = codec
             pendingStartApp = initialPackage
         }
 
         do {
             try proc.run()
-            let (videoConn, firstData) = try await connectVideoWithDummyRetry(port: localPort, sessionID: sessionID, proc: proc)
+            let socket = try await connectVideo(port: localPort, sessionID: sessionID, proc: proc)
             // The server accepts its sockets in order: video, audio, control.
             var audio: ScrcpyAudioStream?
             if options.audio {
@@ -188,14 +183,15 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
             }
             let controlConn = try await ScrcpyAdbTransport.connectLoopback(port: localPort, queue: ioQueue)
 
+            let videoStream = makeVideoStream(socket, sessionID: sessionID)
             stateLock.withLock {
                 guard activeSessionID == sessionID else {
-                    videoConn.cancel()
+                    videoStream.stop()
                     controlConn.cancel()
                     audio?.stop()
                     return
                 }
-                videoConnection = videoConn
+                video = videoStream
                 controlConnection = controlConn
                 audioStream = audio
                 heartbeat = options.heartbeat.map { pace in
@@ -204,18 +200,13 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
             }
             audio?.start(firstData: nil)
 
-            ioQueue.async { [weak self] in
-                guard let self else { return }
-                self.processVideoChunk(firstData, sessionID: sessionID)
-                self.scheduleNextVideoRead(on: videoConn, sessionID: sessionID)
-                if let pkg = self.stateLock.withLock({
-                    let p = self.pendingStartApp
-                    self.pendingStartApp = nil
-                    return p
-                }), !pkg.isEmpty {
-                    self.sendControl(ScrcpyControlEncoder.startApp(packageName: pkg))
-                }
+            videoStream.start()
+
+            let package = stateLock.withLock {
+                defer { pendingStartApp = nil }
+                return pendingStartApp
             }
+            if let package, !package.isEmpty { sendControl(ScrcpyControlEncoder.startApp(packageName: package)) }
         } catch {
             stop()
             throw error
@@ -279,7 +270,9 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
         return proc
     }
 
-    private func connectVideoWithDummyRetry(port: UInt16, sessionID: UUID, proc: Process) async throws -> (NWConnection, Data) {
+    /// adb accepts a connection before the server listens and then closes it, so this tries
+    /// until the server's dummy byte arrives.
+    private func connectVideo(port: UInt16, sessionID: UUID, proc: Process) async throws -> LoopbackSocket {
         for _ in 0..<40 {
             guard stateLock.withLock({ activeSessionID == sessionID }) else {
                 throw ScrcpyStreamError.handshakeTimeout(reason: "Cancelled")
@@ -289,60 +282,37 @@ public final class ScrcpyStreamClient: @unchecked Sendable {
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 throw ScrcpyStreamError.processExitedPrematurely(exitCode: proc.terminationStatus, output: msg)
             }
-            if let conn = try? await ScrcpyAdbTransport.connectLoopback(port: port, queue: ioQueue) {
-                if let firstData = await ScrcpyAdbTransport.receiveFirstBytes(on: conn) {
-                    return (conn, firstData)
-                }
-                conn.cancel()
-            }
+            if let socket = try await ScrcpyAdbTransport.connectVideo(port: port) { return socket }
             try await Task.sleep(nanoseconds: 60_000_000)
         }
         throw ScrcpyStreamError.handshakeTimeout(reason: "scrcpy video socket did not emit dummy byte")
     }
 
-    private func scheduleNextVideoRead(on connection: NWConnection, sessionID: UUID) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 131_072) { [weak self] data, _, isComplete, error in
-            guard let self, self.stateLock.withLock({ self.activeSessionID == sessionID }) else { return }
-            if let data, !data.isEmpty {
-                self.processVideoChunk(data, sessionID: sessionID)
-            }
-            if isComplete || error != nil {
-                // A clean close counts too: the server exited, and no more frames will come.
-                self.onStateChanged?(.failed(error?.localizedDescription ?? "the phone ended the session"))
-                return
-            }
-            self.scheduleNextVideoRead(on: connection, sessionID: sessionID)
+    private func makeVideoStream(_ socket: LoopbackSocket, sessionID: UUID) -> VideoStream {
+        let keyFrames = KeyFrameRequester(queue: ioQueue) { [weak self] in
+            self?.sendControl(ScrcpyControlEncoder.resetVideo())
         }
-    }
-
-    private func processVideoChunk(_ data: Data, sessionID: UUID) {
-        guard stateLock.withLock({ activeSessionID == sessionID }), let demuxer else { return }
-        do {
-            for event in try demuxer.feed(data: data) {
-                switch event {
-                case .deviceHandshake(let deviceName, let codec):
-                    // The server sends this after it has accepted every socket.
-                    removeForward()
-                    negotiatedCodec = codec
-                    decoder = try VideoToolboxDecoder(codec: codec)
-                    onDeviceName?(deviceName, codec)
-                case .sessionResize(let width, let height, _):
-                    onVideoDimensionsChanged?(CGSize(width: width, height: height))
-                    onStateChanged?(.streaming(width: width, height: height, codec: negotiatedCodec))
-                case .frame(let packet):
-                    guard let decoder else { continue }
-                    if packet.isConfig {
-                        try decoder.configureFromAnnexBConfig(packet.payload)
-                    } else {
-                        let pts = CMTime(value: CMTimeValue(packet.ptsMicroseconds), timescale: 1_000_000)
-                        if let pixelBuffer = try decoder.decode(nalData: packet.payload, pts: pts) {
-                            onPixelBuffer?(pixelBuffer, pts)
-                        }
-                    }
-                }
+        return VideoStream(source: socket) { [weak self] event in
+            guard let self, stateLock.withLock({ activeSessionID == sessionID }) else { return }
+            switch event {
+            case .opened(let deviceName, let codec):
+                // The server sends this after it has accepted every socket.
+                removeForward()
+                stateLock.withLock { negotiatedCodec = codec }
+                onDeviceName?(deviceName, codec)
+            case .size(let width, let height):
+                onVideoDimensionsChanged?(CGSize(width: width, height: height))
+                onStateChanged?(.streaming(width: width, height: height, codec: stateLock.withLock { negotiatedCodec }))
+            case .picture(let picture, let pts):
+                onPixelBuffer?(picture, pts)
+            case .needsKeyFrame(let reason):
+                if keyFrames.request() { onServerLog?("[mirror] video: \(reason). Asked for a key frame.\n") }
+            case .keyFrame:
+                keyFrames.keyFrameArrived()
+            case .ended(let error):
+                // A clean close counts too: the server exited, and no more frames will come.
+                onStateChanged?(.failed(error.localizedDescription))
             }
-        } catch {
-            onStateChanged?(.failed(error.localizedDescription))
         }
     }
 }

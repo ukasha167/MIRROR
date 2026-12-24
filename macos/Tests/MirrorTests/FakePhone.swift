@@ -11,6 +11,8 @@ import Foundation
 final class FakePhone: @unchecked Sendable {
     let dir: URL
     let video: Bool
+    /// Sent on the video socket after the device name and codec.
+    let stream: Data
     var adbPath: String { dir.appendingPathComponent("adb").path }
     var adb: AdbClient { AdbClient(adbPath: adbPath) }
     let server = ScrcpyServer(path: "/dev/null", version: "5.2")
@@ -20,8 +22,9 @@ final class FakePhone: @unchecked Sendable {
     private var clients: [[Int32]] = []
     private var bytes: [Int32: [UInt8]] = [:]
 
-    init(video: Bool = false) throws {
+    init(video: Bool = false, stream: Data = Data()) throws {
         self.video = video
+        self.stream = stream
         dir = FileManager.default.temporaryDirectory.appendingPathComponent("mirror-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("forwards"), withIntermediateDirectories: true)
         try """
@@ -123,7 +126,7 @@ final class FakePhone: @unchecked Sendable {
             }
             if video, let first = lock.withLock({ clients[index].first }) {
                 // Sent once every socket is open, like the real server: name (64 bytes), codec.
-                write(first, Array("Fake".utf8) + [UInt8](repeating: 0, count: 60) + Array("h265".utf8))
+                write(first, Array("Fake".utf8) + [UInt8](repeating: 0, count: 60) + Array("h265".utf8) + stream)
             }
             Darwin.close(fd)
         }.start()

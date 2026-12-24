@@ -1,37 +1,15 @@
-import Foundation
-import SwiftUI
 import AppKit
 import QuartzCore
-import CoreVideo
 
-/// Thread-safe zero-copy frame sink forwarding decoded `CVPixelBuffer`s directly to `MetalRenderPipeline` without SwiftUI invalidation.
-public final class MirrorFrameSink: @unchecked Sendable {
-    private let lock = NSLock()
-    private var pipeline: MetalRenderPipeline?
-
-    public init() {}
-
-    public func attach(pipeline: MetalRenderPipeline?) {
-        lock.lock()
-        self.pipeline = pipeline
-        lock.unlock()
-    }
-
-    public func submit(pixelBuffer: CVPixelBuffer) {
-        lock.lock()
-        let activePipeline = pipeline
-        lock.unlock()
-        _ = activePipeline?.render(pixelBuffer: pixelBuffer)
-    }
-}
-
-/// Interactive `CAMetalLayer`-backed `NSView` with flipped (top-left) coordinates for accurate phone touch/key/scroll injection.
-public final class MirrorMetalNSView: NSView {
+/// Shows the phone's picture and turns mouse, trackpad and keyboard events into control messages.
+/// Coordinates start at the top left, as on the phone.
+public final class MirrorSurfaceView: NSView {
     public override var isFlipped: Bool { true }
     public override var acceptsFirstResponder: Bool { true }
 
-    private let metalLayer = CAMetalLayer()
-    public private(set) var renderPipeline: MetalRenderPipeline?
+    private let pictureLayer = CALayer()
+    /// Takes the decoded pictures, from any thread.
+    public let frames: MirrorFrameSink
     public var videoSize: CGSize = .zero {
         didSet {
             scroll.screen = videoSize
@@ -45,23 +23,26 @@ public final class MirrorMetalNSView: NSView {
     private var pinch = PinchTranslator(screen: .zero)
 
     public override init(frame frameRect: NSRect) {
+        frames = MirrorFrameSink(layer: pictureLayer)
         super.init(frame: frameRect)
         setupLayer()
     }
 
     required init?(coder: NSCoder) {
+        frames = MirrorFrameSink(layer: pictureLayer)
         super.init(coder: coder)
         setupLayer()
     }
 
     private func setupLayer() {
         wantsLayer = true
-        metalLayer.contentsGravity = .resizeAspect
-        metalLayer.isOpaque = true
-        metalLayer.backgroundColor = NSColor.black.cgColor
-        metalLayer.presentsWithTransaction = false
-        layer = metalLayer
-        renderPipeline = MetalRenderPipeline(metalLayer: metalLayer)
+        pictureLayer.isOpaque = true
+        pictureLayer.backgroundColor = NSColor.black.cgColor
+        layer = pictureLayer
+        // AppKit must not draw into this layer: that would replace the picture. The placement
+        // sets the layer's contentsGravity to resizeAspect.
+        layerContentsRedrawPolicy = .never
+        layerContentsPlacement = .scaleProportionallyToFit
         registerForDraggedTypes([.fileURL])
     }
 
@@ -81,14 +62,6 @@ public final class MirrorMetalNSView: NSView {
     private func droppedFiles(_ sender: any NSDraggingInfo) -> [URL] {
         let objects = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
         return objects as? [URL] ?? []
-    }
-
-    public override func layout() {
-        super.layout()
-        // metalLayer is this view's backing layer, so AppKit owns its frame. Setting it to
-        // `bounds` moved it to the superview's origin: in desk mode the video then drew one
-        // dock height lower than the view, and taps landed above what the user saw.
-        metalLayer.contentsScale = window?.backingScaleFactor ?? 2.0
     }
 
     public override func mouseDown(with event: NSEvent) {
@@ -229,32 +202,5 @@ public final class MirrorMetalNSView: NSView {
         let px = Int32(clamping: Int((nx * CGFloat(w)).rounded()))
         let py = Int32(clamping: Int((ny * CGFloat(h)).rounded()))
         return (min(px, Int32(w) - 1), min(py, Int32(h) - 1), w, h)
-    }
-}
-
-/// SwiftUI view embedding the zero-copy Metal mirroring surface inside the Mac window.
-public struct MirrorSurfaceView: NSViewRepresentable {
-    public let frameSink: MirrorFrameSink
-    public let videoSize: CGSize
-    public let onControl: @Sendable (Data) -> Void
-
-    public init(frameSink: MirrorFrameSink, videoSize: CGSize, onControl: @escaping @Sendable (Data) -> Void) {
-        self.frameSink = frameSink
-        self.videoSize = videoSize
-        self.onControl = onControl
-    }
-
-    public func makeNSView(context: Context) -> MirrorMetalNSView {
-        let view = MirrorMetalNSView()
-        view.videoSize = videoSize
-        view.onControl = onControl
-        frameSink.attach(pipeline: view.renderPipeline)
-        return view
-    }
-
-    public func updateNSView(_ nsView: MirrorMetalNSView, context: Context) {
-        nsView.videoSize = videoSize
-        nsView.onControl = onControl
-        frameSink.attach(pipeline: nsView.renderPipeline)
     }
 }

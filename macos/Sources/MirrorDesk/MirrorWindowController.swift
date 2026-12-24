@@ -25,8 +25,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     private let adbPath: String
     let serverPath: String
     let client = ScrcpyStreamClient()
-    private let sink = MirrorFrameSink()
-    let surface = MirrorMetalNSView()
+    let surface = MirrorSurfaceView()
     private let statusLabel = NSTextField(labelWithString: "")
     let window: NSWindow
     private var powerWatcher: PowerKeyWatcher?
@@ -126,15 +125,14 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     }
 
     private func connectFrames() {
-        let sink = self.sink
+        let frames = surface.frames
         client.onPixelBuffer = { [onFrame] buffer, _ in
-            sink.submit(pixelBuffer: buffer)
+            frames.submit(pixelBuffer: buffer)
             onFrame?()
         }
     }
 
     private func connectInput() {
-        sink.attach(pipeline: surface.renderPipeline)
         let client = self.client
         surface.onControl = { client.sendControl($0) }
         surface.onDropFiles = { [weak self] urls in self?.onDropFiles?(urls) }
@@ -299,7 +297,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         powerWatcher = nil
         resizeWork?.cancel()
         client.stop()
-        sink.attach(pipeline: nil)
+        surface.frames.close()
         onClose?()
     }
 
