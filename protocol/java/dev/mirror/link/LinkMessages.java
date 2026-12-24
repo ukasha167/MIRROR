@@ -1,0 +1,962 @@
+// Generated from protocol/link.json by protocol/generate.py. Do not edit.
+package dev.mirror.link;
+
+import java.util.Arrays;
+import java.util.Objects;
+import java.util.UUID;
+
+public final class LinkMessages {
+    public static final int MAJOR = 1;
+    public static final int MINOR = 0;
+    /** The largest payload before Welcome, in bytes. */
+    public static final int LIMIT_BEFORE_WELCOME = 4096;
+
+    private LinkMessages() {}
+
+    /** The side that sends a message. */
+    public enum Side { MAC, PHONE }
+
+    public enum Channel {
+        CONTROL(1, 1048576),
+        VIDEO(2, 8388608),
+        AUDIO(3, 65536);
+
+        public final int value;
+        /** The largest payload after Welcome, in bytes. */
+        public final int limit;
+
+        Channel(int value, int limit) {
+            this.value = value;
+            this.limit = limit;
+        }
+
+        static Channel read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (Channel known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("Channel", field, value);
+        }
+    }
+
+    public enum VideoCodec {
+        H264(1),
+        H265(2);
+
+        public final int value;
+
+        VideoCodec(int value) {
+            this.value = value;
+        }
+
+        static VideoCodec read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (VideoCodec known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("VideoCodec", field, value);
+        }
+    }
+
+    public enum AudioCodec {
+        NONE(0),
+        PCM(1),
+        OPUS(2);
+
+        public final int value;
+
+        AudioCodec(int value) {
+            this.value = value;
+        }
+
+        static AudioCodec read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (AudioCodec known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("AudioCodec", field, value);
+        }
+    }
+
+    public enum ErrorCode {
+        UNSUPPORTED_VERSION(1),
+        MALFORMED_MESSAGE(2),
+        MESSAGE_TOO_LARGE(3),
+        UNEXPECTED_MESSAGE(4),
+        UNKNOWN_SESSION(5),
+        TOO_MANY_SESSIONS(6),
+        DISPLAY_FAILED(7),
+        ENCODER_FAILED(8),
+        HELPER_STOPPING(9);
+
+        public final int value;
+
+        ErrorCode(int value) {
+            this.value = value;
+        }
+
+        static ErrorCode read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (ErrorCode known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("ErrorCode", field, value);
+        }
+    }
+
+    public enum EndReason {
+        CLOSED_BY_MAC(1),
+        MAC_SILENT(2),
+        STOPPED_ON_PHONE(3),
+        DISPLAY_LOST(4),
+        HELPER_STOPPING(5);
+
+        public final int value;
+
+        EndReason(int value) {
+            this.value = value;
+        }
+
+        static EndReason read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (EndReason known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("EndReason", field, value);
+        }
+    }
+
+    public enum Type {
+        HELLO(1, Side.MAC, null),
+        WELCOME(2, Side.PHONE, null),
+        FAILURE(3, Side.PHONE, null),
+        PING(4, Side.MAC, Channel.CONTROL),
+        PONG(5, Side.PHONE, Channel.CONTROL),
+        OPEN_SESSION(16, Side.MAC, Channel.CONTROL),
+        SESSION_OPENED(17, Side.PHONE, Channel.CONTROL),
+        CLOSE_SESSION(18, Side.MAC, Channel.CONTROL),
+        SESSION_ENDED(19, Side.PHONE, Channel.CONTROL),
+        SET_BIT_RATE(20, Side.MAC, Channel.CONTROL),
+        REQUEST_KEY_FRAME(21, Side.MAC, Channel.CONTROL),
+        SET_VIDEO_PAUSED(22, Side.MAC, Channel.CONTROL),
+        SCRCPY_CONTROL(23, Side.MAC, Channel.CONTROL),
+        SCRCPY_DEVICE(24, Side.PHONE, Channel.CONTROL),
+        LINK_REPORT(25, Side.PHONE, Channel.CONTROL),
+        VIDEO_CONFIG(32, Side.PHONE, Channel.VIDEO),
+        VIDEO_FRAME(33, Side.PHONE, Channel.VIDEO),
+        AUDIO_CONFIG(48, Side.PHONE, Channel.AUDIO),
+        AUDIO_PACKET(49, Side.PHONE, Channel.AUDIO);
+
+        public final int value;
+        public final Side sender;
+        /** Null for a message that travels on every channel. */
+        public final Channel channel;
+
+        Type(int value, Side sender, Channel channel) {
+            this.value = value;
+            this.sender = sender;
+            this.channel = channel;
+        }
+
+        /** Null when no message has this number. */
+        static Type of(int value) {
+            switch (value) {
+                case 1: return HELLO;
+                case 2: return WELCOME;
+                case 3: return FAILURE;
+                case 4: return PING;
+                case 5: return PONG;
+                case 16: return OPEN_SESSION;
+                case 17: return SESSION_OPENED;
+                case 18: return CLOSE_SESSION;
+                case 19: return SESSION_ENDED;
+                case 20: return SET_BIT_RATE;
+                case 21: return REQUEST_KEY_FRAME;
+                case 22: return SET_VIDEO_PAUSED;
+                case 23: return SCRCPY_CONTROL;
+                case 24: return SCRCPY_DEVICE;
+                case 25: return LINK_REPORT;
+                case 32: return VIDEO_CONFIG;
+                case 33: return VIDEO_FRAME;
+                case 48: return AUDIO_CONFIG;
+                case 49: return AUDIO_PACKET;
+                default: return null;
+            }
+        }
+    }
+
+    static LinkMessage read(Type type, PayloadReader reader) throws LinkException {
+        switch (type) {
+            case HELLO: return new Hello(reader);
+            case WELCOME: return new Welcome(reader);
+            case FAILURE: return new Failure(reader);
+            case PING: return new Ping(reader);
+            case PONG: return new Pong(reader);
+            case OPEN_SESSION: return new OpenSession(reader);
+            case SESSION_OPENED: return new SessionOpened(reader);
+            case CLOSE_SESSION: return new CloseSession(reader);
+            case SESSION_ENDED: return new SessionEnded(reader);
+            case SET_BIT_RATE: return new SetBitRate(reader);
+            case REQUEST_KEY_FRAME: return new RequestKeyFrame();
+            case SET_VIDEO_PAUSED: return new SetVideoPaused(reader);
+            case SCRCPY_CONTROL: return new ScrcpyControl(reader);
+            case SCRCPY_DEVICE: return new ScrcpyDevice(reader);
+            case LINK_REPORT: return new LinkReport(reader);
+            case VIDEO_CONFIG: return new VideoConfig(reader);
+            case VIDEO_FRAME: return new VideoFrame(reader);
+            case AUDIO_CONFIG: return new AudioConfig(reader);
+            case AUDIO_PACKET: return new AudioPacket(reader);
+            default: throw new AssertionError("no reader for " + type);
+        }
+    }
+
+    public static final class Hello implements LinkMessage {
+        public final int major;
+        public final int minor;
+        public final Channel channel;
+        public final UUID session;
+        public final String build;
+
+        public Hello(int major, int minor, Channel channel, UUID session, String build) {
+            this.major = major;
+            this.minor = minor;
+            this.channel = channel;
+            this.session = session;
+            this.build = build;
+        }
+
+        Hello(PayloadReader reader) throws LinkException {
+            major = reader.u8("major");
+            minor = reader.u8("minor");
+            channel = Channel.read(reader, "channel");
+            session = reader.id("session");
+            build = reader.string("build");
+        }
+
+        @Override public Type type() {
+            return Type.HELLO;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(major, "major");
+            writer.u8(minor, "minor");
+            writer.u8(channel.value, "channel");
+            writer.id(session, "session");
+            writer.string(build, "build");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Hello)) return false;
+            Hello other = (Hello) object;
+            return major == other.major
+                && minor == other.minor
+                && Objects.equals(channel, other.channel)
+                && Objects.equals(session, other.session)
+                && Objects.equals(build, other.build);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HELLO, major, minor, channel, session, build);
+        }
+    }
+
+    public static final class Welcome implements LinkMessage {
+        public final int major;
+        public final int minor;
+        public final String build;
+        public final String model;
+        public final int heldSessions;
+
+        public Welcome(int major, int minor, String build, String model, int heldSessions) {
+            this.major = major;
+            this.minor = minor;
+            this.build = build;
+            this.model = model;
+            this.heldSessions = heldSessions;
+        }
+
+        Welcome(PayloadReader reader) throws LinkException {
+            major = reader.u8("major");
+            minor = reader.u8("minor");
+            build = reader.string("build");
+            model = reader.string("model");
+            heldSessions = reader.u8("heldSessions");
+        }
+
+        @Override public Type type() {
+            return Type.WELCOME;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(major, "major");
+            writer.u8(minor, "minor");
+            writer.string(build, "build");
+            writer.string(model, "model");
+            writer.u8(heldSessions, "heldSessions");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Welcome)) return false;
+            Welcome other = (Welcome) object;
+            return major == other.major
+                && minor == other.minor
+                && Objects.equals(build, other.build)
+                && Objects.equals(model, other.model)
+                && heldSessions == other.heldSessions;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.WELCOME, major, minor, build, model, heldSessions);
+        }
+    }
+
+    public static final class Failure implements LinkMessage {
+        public final ErrorCode code;
+        public final String detail;
+
+        public Failure(ErrorCode code, String detail) {
+            this.code = code;
+            this.detail = detail;
+        }
+
+        Failure(PayloadReader reader) throws LinkException {
+            code = ErrorCode.read(reader, "code");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.FAILURE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(code.value, "code");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Failure)) return false;
+            Failure other = (Failure) object;
+            return Objects.equals(code, other.code)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FAILURE, code, detail);
+        }
+    }
+
+    public static final class Ping implements LinkMessage {
+        public final long sequence;
+        public final long macTimeUs;
+
+        public Ping(long sequence, long macTimeUs) {
+            this.sequence = sequence;
+            this.macTimeUs = macTimeUs;
+        }
+
+        Ping(PayloadReader reader) throws LinkException {
+            sequence = reader.u32("sequence");
+            macTimeUs = reader.u64("macTimeUs");
+        }
+
+        @Override public Type type() {
+            return Type.PING;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(sequence, "sequence");
+            writer.u64(macTimeUs, "macTimeUs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Ping)) return false;
+            Ping other = (Ping) object;
+            return sequence == other.sequence
+                && macTimeUs == other.macTimeUs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PING, sequence, macTimeUs);
+        }
+    }
+
+    public static final class Pong implements LinkMessage {
+        public final long sequence;
+        public final long macTimeUs;
+        public final long phoneTimeUs;
+
+        public Pong(long sequence, long macTimeUs, long phoneTimeUs) {
+            this.sequence = sequence;
+            this.macTimeUs = macTimeUs;
+            this.phoneTimeUs = phoneTimeUs;
+        }
+
+        Pong(PayloadReader reader) throws LinkException {
+            sequence = reader.u32("sequence");
+            macTimeUs = reader.u64("macTimeUs");
+            phoneTimeUs = reader.u64("phoneTimeUs");
+        }
+
+        @Override public Type type() {
+            return Type.PONG;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(sequence, "sequence");
+            writer.u64(macTimeUs, "macTimeUs");
+            writer.u64(phoneTimeUs, "phoneTimeUs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Pong)) return false;
+            Pong other = (Pong) object;
+            return sequence == other.sequence
+                && macTimeUs == other.macTimeUs
+                && phoneTimeUs == other.phoneTimeUs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PONG, sequence, macTimeUs, phoneTimeUs);
+        }
+    }
+
+    public static final class OpenSession implements LinkMessage {
+        public final UUID session;
+        public final int width;
+        public final int height;
+        public final int dpi;
+        public final int maxFps;
+        public final boolean systemBars;
+        public final VideoCodec videoCodec;
+        public final long bitRate;
+        public final AudioCodec audioCodec;
+        public final String startApp;
+
+        public OpenSession(UUID session, int width, int height, int dpi, int maxFps, boolean systemBars, VideoCodec videoCodec, long bitRate, AudioCodec audioCodec, String startApp) {
+            this.session = session;
+            this.width = width;
+            this.height = height;
+            this.dpi = dpi;
+            this.maxFps = maxFps;
+            this.systemBars = systemBars;
+            this.videoCodec = videoCodec;
+            this.bitRate = bitRate;
+            this.audioCodec = audioCodec;
+            this.startApp = startApp;
+        }
+
+        OpenSession(PayloadReader reader) throws LinkException {
+            session = reader.id("session");
+            width = reader.u16("width");
+            height = reader.u16("height");
+            dpi = reader.u16("dpi");
+            maxFps = reader.u8("maxFps");
+            systemBars = reader.bool("systemBars");
+            videoCodec = VideoCodec.read(reader, "videoCodec");
+            bitRate = reader.u32("bitRate");
+            audioCodec = AudioCodec.read(reader, "audioCodec");
+            startApp = reader.string("startApp");
+        }
+
+        @Override public Type type() {
+            return Type.OPEN_SESSION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(session, "session");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.u16(dpi, "dpi");
+            writer.u8(maxFps, "maxFps");
+            writer.bool(systemBars, "systemBars");
+            writer.u8(videoCodec.value, "videoCodec");
+            writer.u32(bitRate, "bitRate");
+            writer.u8(audioCodec.value, "audioCodec");
+            writer.string(startApp, "startApp");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof OpenSession)) return false;
+            OpenSession other = (OpenSession) object;
+            return Objects.equals(session, other.session)
+                && width == other.width
+                && height == other.height
+                && dpi == other.dpi
+                && maxFps == other.maxFps
+                && systemBars == other.systemBars
+                && Objects.equals(videoCodec, other.videoCodec)
+                && bitRate == other.bitRate
+                && Objects.equals(audioCodec, other.audioCodec)
+                && Objects.equals(startApp, other.startApp);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPEN_SESSION, session, width, height, dpi, maxFps, systemBars, videoCodec, bitRate, audioCodec, startApp);
+        }
+    }
+
+    public static final class SessionOpened implements LinkMessage {
+        public final UUID session;
+        public final boolean resumed;
+        public final long displayId;
+        public final int width;
+        public final int height;
+
+        public SessionOpened(UUID session, boolean resumed, long displayId, int width, int height) {
+            this.session = session;
+            this.resumed = resumed;
+            this.displayId = displayId;
+            this.width = width;
+            this.height = height;
+        }
+
+        SessionOpened(PayloadReader reader) throws LinkException {
+            session = reader.id("session");
+            resumed = reader.bool("resumed");
+            displayId = reader.u32("displayId");
+            width = reader.u16("width");
+            height = reader.u16("height");
+        }
+
+        @Override public Type type() {
+            return Type.SESSION_OPENED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(session, "session");
+            writer.bool(resumed, "resumed");
+            writer.u32(displayId, "displayId");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SessionOpened)) return false;
+            SessionOpened other = (SessionOpened) object;
+            return Objects.equals(session, other.session)
+                && resumed == other.resumed
+                && displayId == other.displayId
+                && width == other.width
+                && height == other.height;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SESSION_OPENED, session, resumed, displayId, width, height);
+        }
+    }
+
+    public static final class CloseSession implements LinkMessage {
+        public final UUID session;
+
+        public CloseSession(UUID session) {
+            this.session = session;
+        }
+
+        CloseSession(PayloadReader reader) throws LinkException {
+            session = reader.id("session");
+        }
+
+        @Override public Type type() {
+            return Type.CLOSE_SESSION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(session, "session");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof CloseSession)) return false;
+            CloseSession other = (CloseSession) object;
+            return Objects.equals(session, other.session);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CLOSE_SESSION, session);
+        }
+    }
+
+    public static final class SessionEnded implements LinkMessage {
+        public final UUID session;
+        public final EndReason reason;
+
+        public SessionEnded(UUID session, EndReason reason) {
+            this.session = session;
+            this.reason = reason;
+        }
+
+        SessionEnded(PayloadReader reader) throws LinkException {
+            session = reader.id("session");
+            reason = EndReason.read(reader, "reason");
+        }
+
+        @Override public Type type() {
+            return Type.SESSION_ENDED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(session, "session");
+            writer.u8(reason.value, "reason");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SessionEnded)) return false;
+            SessionEnded other = (SessionEnded) object;
+            return Objects.equals(session, other.session)
+                && Objects.equals(reason, other.reason);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SESSION_ENDED, session, reason);
+        }
+    }
+
+    public static final class SetBitRate implements LinkMessage {
+        public final long bitsPerSecond;
+
+        public SetBitRate(long bitsPerSecond) {
+            this.bitsPerSecond = bitsPerSecond;
+        }
+
+        SetBitRate(PayloadReader reader) throws LinkException {
+            bitsPerSecond = reader.u32("bitsPerSecond");
+        }
+
+        @Override public Type type() {
+            return Type.SET_BIT_RATE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(bitsPerSecond, "bitsPerSecond");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SetBitRate)) return false;
+            SetBitRate other = (SetBitRate) object;
+            return bitsPerSecond == other.bitsPerSecond;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SET_BIT_RATE, bitsPerSecond);
+        }
+    }
+
+    public static final class RequestKeyFrame implements LinkMessage {
+        public RequestKeyFrame() {
+        }
+
+        @Override public Type type() {
+            return Type.REQUEST_KEY_FRAME;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof RequestKeyFrame;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.REQUEST_KEY_FRAME);
+        }
+    }
+
+    public static final class SetVideoPaused implements LinkMessage {
+        public final boolean paused;
+
+        public SetVideoPaused(boolean paused) {
+            this.paused = paused;
+        }
+
+        SetVideoPaused(PayloadReader reader) throws LinkException {
+            paused = reader.bool("paused");
+        }
+
+        @Override public Type type() {
+            return Type.SET_VIDEO_PAUSED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(paused, "paused");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SetVideoPaused)) return false;
+            SetVideoPaused other = (SetVideoPaused) object;
+            return paused == other.paused;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SET_VIDEO_PAUSED, paused);
+        }
+    }
+
+    public static final class ScrcpyControl implements LinkMessage {
+        public final byte[] message;
+
+        public ScrcpyControl(byte[] message) {
+            this.message = message;
+        }
+
+        ScrcpyControl(PayloadReader reader) throws LinkException {
+            message = reader.bytes("message");
+        }
+
+        @Override public Type type() {
+            return Type.SCRCPY_CONTROL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(message, "message");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ScrcpyControl)) return false;
+            ScrcpyControl other = (ScrcpyControl) object;
+            return Arrays.equals(message, other.message);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SCRCPY_CONTROL, Arrays.hashCode(message));
+        }
+    }
+
+    public static final class ScrcpyDevice implements LinkMessage {
+        public final byte[] message;
+
+        public ScrcpyDevice(byte[] message) {
+            this.message = message;
+        }
+
+        ScrcpyDevice(PayloadReader reader) throws LinkException {
+            message = reader.bytes("message");
+        }
+
+        @Override public Type type() {
+            return Type.SCRCPY_DEVICE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(message, "message");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ScrcpyDevice)) return false;
+            ScrcpyDevice other = (ScrcpyDevice) object;
+            return Arrays.equals(message, other.message);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SCRCPY_DEVICE, Arrays.hashCode(message));
+        }
+    }
+
+    public static final class LinkReport implements LinkMessage {
+        public final long queuedBytes;
+        public final int oldestQueuedMs;
+        public final long droppedFrames;
+        public final long bitRate;
+
+        public LinkReport(long queuedBytes, int oldestQueuedMs, long droppedFrames, long bitRate) {
+            this.queuedBytes = queuedBytes;
+            this.oldestQueuedMs = oldestQueuedMs;
+            this.droppedFrames = droppedFrames;
+            this.bitRate = bitRate;
+        }
+
+        LinkReport(PayloadReader reader) throws LinkException {
+            queuedBytes = reader.u32("queuedBytes");
+            oldestQueuedMs = reader.u16("oldestQueuedMs");
+            droppedFrames = reader.u32("droppedFrames");
+            bitRate = reader.u32("bitRate");
+        }
+
+        @Override public Type type() {
+            return Type.LINK_REPORT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(queuedBytes, "queuedBytes");
+            writer.u16(oldestQueuedMs, "oldestQueuedMs");
+            writer.u32(droppedFrames, "droppedFrames");
+            writer.u32(bitRate, "bitRate");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof LinkReport)) return false;
+            LinkReport other = (LinkReport) object;
+            return queuedBytes == other.queuedBytes
+                && oldestQueuedMs == other.oldestQueuedMs
+                && droppedFrames == other.droppedFrames
+                && bitRate == other.bitRate;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LINK_REPORT, queuedBytes, oldestQueuedMs, droppedFrames, bitRate);
+        }
+    }
+
+    public static final class VideoConfig implements LinkMessage {
+        public final VideoCodec codec;
+        public final int width;
+        public final int height;
+        public final byte[] parameterSets;
+
+        public VideoConfig(VideoCodec codec, int width, int height, byte[] parameterSets) {
+            this.codec = codec;
+            this.width = width;
+            this.height = height;
+            this.parameterSets = parameterSets;
+        }
+
+        VideoConfig(PayloadReader reader) throws LinkException {
+            codec = VideoCodec.read(reader, "codec");
+            width = reader.u16("width");
+            height = reader.u16("height");
+            parameterSets = reader.bytes("parameterSets");
+        }
+
+        @Override public Type type() {
+            return Type.VIDEO_CONFIG;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(codec.value, "codec");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.bytes(parameterSets, "parameterSets");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof VideoConfig)) return false;
+            VideoConfig other = (VideoConfig) object;
+            return Objects.equals(codec, other.codec)
+                && width == other.width
+                && height == other.height
+                && Arrays.equals(parameterSets, other.parameterSets);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.VIDEO_CONFIG, codec, width, height, Arrays.hashCode(parameterSets));
+        }
+    }
+
+    public static final class VideoFrame implements LinkMessage {
+        public final long timeUs;
+        public final boolean keyFrame;
+        public final byte[] data;
+
+        public VideoFrame(long timeUs, boolean keyFrame, byte[] data) {
+            this.timeUs = timeUs;
+            this.keyFrame = keyFrame;
+            this.data = data;
+        }
+
+        VideoFrame(PayloadReader reader) throws LinkException {
+            timeUs = reader.u64("timeUs");
+            keyFrame = reader.bool("keyFrame");
+            data = reader.bytes("data");
+        }
+
+        @Override public Type type() {
+            return Type.VIDEO_FRAME;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u64(timeUs, "timeUs");
+            writer.bool(keyFrame, "keyFrame");
+            writer.bytes(data, "data");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof VideoFrame)) return false;
+            VideoFrame other = (VideoFrame) object;
+            return timeUs == other.timeUs
+                && keyFrame == other.keyFrame
+                && Arrays.equals(data, other.data);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.VIDEO_FRAME, timeUs, keyFrame, Arrays.hashCode(data));
+        }
+    }
+
+    public static final class AudioConfig implements LinkMessage {
+        public final AudioCodec codec;
+        public final long sampleRate;
+        public final int channels;
+        public final byte[] setup;
+
+        public AudioConfig(AudioCodec codec, long sampleRate, int channels, byte[] setup) {
+            this.codec = codec;
+            this.sampleRate = sampleRate;
+            this.channels = channels;
+            this.setup = setup;
+        }
+
+        AudioConfig(PayloadReader reader) throws LinkException {
+            codec = AudioCodec.read(reader, "codec");
+            sampleRate = reader.u32("sampleRate");
+            channels = reader.u8("channels");
+            setup = reader.bytes("setup");
+        }
+
+        @Override public Type type() {
+            return Type.AUDIO_CONFIG;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(codec.value, "codec");
+            writer.u32(sampleRate, "sampleRate");
+            writer.u8(channels, "channels");
+            writer.bytes(setup, "setup");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AudioConfig)) return false;
+            AudioConfig other = (AudioConfig) object;
+            return Objects.equals(codec, other.codec)
+                && sampleRate == other.sampleRate
+                && channels == other.channels
+                && Arrays.equals(setup, other.setup);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.AUDIO_CONFIG, codec, sampleRate, channels, Arrays.hashCode(setup));
+        }
+    }
+
+    public static final class AudioPacket implements LinkMessage {
+        public final long timeUs;
+        public final byte[] data;
+
+        public AudioPacket(long timeUs, byte[] data) {
+            this.timeUs = timeUs;
+            this.data = data;
+        }
+
+        AudioPacket(PayloadReader reader) throws LinkException {
+            timeUs = reader.u64("timeUs");
+            data = reader.bytes("data");
+        }
+
+        @Override public Type type() {
+            return Type.AUDIO_PACKET;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u64(timeUs, "timeUs");
+            writer.bytes(data, "data");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AudioPacket)) return false;
+            AudioPacket other = (AudioPacket) object;
+            return timeUs == other.timeUs
+                && Arrays.equals(data, other.data);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.AUDIO_PACKET, timeUs, Arrays.hashCode(data));
+        }
+    }
+}
