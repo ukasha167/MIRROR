@@ -43,7 +43,7 @@ struct DeskMenu: View {
         Button(desk.openWindows.contains(.desk) ? "Close Desk Mode" : "Open Desk Mode") {
             desk.toggle(.desk)
         }
-        .disabled(desk.phone == nil)
+        .disabled(!desk.canOpen(.desk))
         Button(desk.openWindows.contains(.panelOff) ? "Close Phone Screen" : "Mirror Phone Screen (Panel Off)") {
             desk.toggle(.panelOff)
         }
@@ -63,6 +63,13 @@ struct DeskMenu: View {
             .disabled(!desk.canApproveNetwork)
         if let setup = desk.wifiSetup {
             Text(setup).font(.caption)
+        }
+
+        if desk.showsLink {
+            Divider()
+            Text(desk.linkLabel)
+            Button("Pair This Phone") { desk.pairPhone() }
+                .disabled(!desk.canPair)
         }
 
         Divider()

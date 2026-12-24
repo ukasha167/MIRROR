@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import Combine
+import MirrorLink
 
 /// Drives the menu bar: finds the phone, keeps clipboard sync running, opens mirror windows.
 @MainActor
@@ -29,12 +30,21 @@ public final class DeskController: ObservableObject {
     /// Checks between reads of the Wi-Fi address while the cable stays in: once a minute.
     static let checksPerAddressRead = 12
 
+    // The new link (see DeskController+Link.swift). All nil and false while it is turned off.
+    var link: LinkService?
+    var linkWatcher: Task<Void, Never>?
+    var linkModel: String?
+    @Published var linkState: LinkState?
+    /// What went wrong, or what is going on. Takes the place of the state in the menu.
+    @Published var linkNote: String?
+    @Published var isPairing = false
+
     private var adb: AdbClient?
-    private var server: ScrcpyServer?
+    private(set) var server: ScrcpyServer?
     private let locator: (AdbClient) -> PhoneLocator
     private var clipboard: ClipboardBridge?
     private var clipboardSerial: String?
-    private var windows: [WindowKind: MirrorWindowController] = [:]
+    private(set) var windows: [WindowKind: MirrorWindowController] = [:]
     private var refreshTask: Task<Void, Never>?
     private let quickShareReceiver = QuickShareReceiver()
     private let target = TransferTarget()
@@ -110,6 +120,8 @@ public final class DeskController: ObservableObject {
             adb = client
             server = ScrcpyServer.locate()
             if server == nil { status = "The phone server is missing. Run make scrcpy-server" }
+            // On its own: the keychain may ask the user something first.
+            if LinkService.isEnabled() { Task { await setUpLink(adbPath: adbPath) } }
         } catch {
             status = "\(error)"
         }
@@ -296,9 +308,13 @@ public final class DeskController: ObservableObject {
     }
 
     private func open(_ kind: WindowKind, app: PhoneApp?) {
-        guard let phone, let server, let adb else { return }
+        let session = linkSession(for: kind)
+        // The link can reach a phone that adb does not see.
+        let away = session.map { _ in PhoneEndpoint(serial: "", transport: .wifi, model: linkModel ?? "Phone") }
+        guard let phone = phone ?? away, let server, let adb else { return }
         let mode: MirrorMode = kind == .panelOff ? .panelOff : .defaultDesk
-        let window = MirrorWindowController(phone: phone, adbPath: adb.adbPath, serverPath: server.path, mode: mode, app: app)
+        let window = MirrorWindowController(phone: phone, adbPath: adb.adbPath, serverPath: server.path, mode: mode, app: app,
+                                            session: session)
         window.onOpenAppWindow = { [weak self] in self?.openAppWindow($0) }
         window.onClose = { [weak self] in
             self?.windows[kind] = nil
@@ -309,7 +325,10 @@ public final class DeskController: ObservableObject {
         window.onDropFiles = { [weak self] in self?.send($0) }
         // The stream broke (cable pulled, Wi-Fi dropped): look for the phone now rather than
         // at the next 5 s check. `refresh` hands the endpoint to the window.
-        window.onLost = { [weak self] in Task { await self?.refresh() } }
+        window.onLost = { [weak self] in
+            self?.restartLostWindows()
+            Task { await self?.refresh() }
+        }
         windows[kind] = window
         openWindows.insert(kind)
         updateTarget()
@@ -321,6 +340,8 @@ public final class DeskController: ObservableObject {
         windows.values.forEach { $0.close() }
         files.cancelAll()
         stopClipboard()
+        linkWatcher?.cancel()
+        link?.stopNow()
         adb?.removeOwnForwardsNow()
     }
 }

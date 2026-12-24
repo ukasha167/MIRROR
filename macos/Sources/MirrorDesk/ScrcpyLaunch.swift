@@ -46,16 +46,22 @@ public struct ScrcpyServer: Equatable, Sendable {
         bundleResources: String? = Bundle.main.resourcePath,
         repoRoot: String = ScrcpyServer.repoRoot
     ) -> ScrcpyServer? {
-        let name = "scrcpy-server-v\(version)"
+        findPhoneFile("scrcpy-server-v\(version)", override: environment["MIRROR_SCRCPY_SERVER"],
+                      bundleResources: bundleResources, repoRoot: repoRoot)
+            .map { ScrcpyServer(path: $0, version: version) }
+    }
+
+    /// Looks for a file that Mirror puts on the phone: the override, then the app bundle, then
+    /// Application Support, then `build/`.
+    static func findPhoneFile(
+        _ name: String, override: String?, bundleResources: String?, repoRoot: String
+    ) -> String? {
         var candidates: [String] = []
-        if let override = environment["MIRROR_SCRCPY_SERVER"] { candidates.append(override) }
+        if let override { candidates.append(override) }
         if let res = bundleResources { candidates.append("\(res)/\(name)") }
         candidates.append("\(NSHomeDirectory())/Library/Application Support/Mirror/\(name)")
         candidates.append("\(repoRoot)/build/\(name)")
-        for path in candidates where FileManager.default.fileExists(atPath: path) {
-            return ScrcpyServer(path: path, version: version)
-        }
-        return nil
+        return candidates.first { FileManager.default.fileExists(atPath: $0) }
     }
 
     /// Repository root, found from this source file's location. Lets `swift run` use
