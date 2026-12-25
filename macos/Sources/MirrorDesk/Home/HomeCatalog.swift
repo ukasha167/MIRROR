@@ -35,6 +35,7 @@ final class HomeCatalog {
     private var phoneHashes: [HomeAppId: UInt32] = [:]
     private var saving: Task<Void, Never>?
     private var launchCallbacks: [UInt32: (LaunchResult) -> Void] = [:]
+    private var uninstallCallbacks: [UInt32: (UninstallResult) -> Void] = [:]
 
     init(store: HomeStore) {
         self.store = store
@@ -104,6 +105,20 @@ final class HomeCatalog {
         ask(.launch(LaunchApp(request: number, component: id.component, profile: id.profile)))
     }
 
+    /// Whether the phone lets the user uninstall it. Without an answer nothing happens.
+    func checkUninstall(_ id: HomeAppId, then done: @escaping (Bool) -> Void) {
+        let number = nextRequest()
+        uninstallCallbacks[number] = { done($0.outcome == .done) }
+        ask(.checkUninstall(CheckUninstall(request: number, component: id.component, profile: id.profile)))
+    }
+
+    /// Only after the user confirmed it.
+    func uninstall(_ id: HomeAppId, then done: @escaping (UninstallResult) -> Void) {
+        let number = nextRequest()
+        uninstallCallbacks[number] = done
+        ask(.uninstall(UninstallApp(request: number, component: id.component, profile: id.profile)))
+    }
+
     func unsupported() {
         guard isSupported else { return }
         isSupported = false
@@ -128,6 +143,7 @@ final class HomeCatalog {
         iconQueue = []
         iconInFlight = nil
         launchCallbacks = [:]
+        uninstallCallbacks = [:]
         onChange(.apps)
     }
 
@@ -139,6 +155,7 @@ final class HomeCatalog {
         iconQueue = []
         iconInFlight = nil
         launchCallbacks = [:]
+        uninstallCallbacks = [:]
     }
 
     // MARK: - Incoming link 1.5 answers
@@ -157,6 +174,8 @@ final class HomeCatalog {
             receivedIcon(message)
         case .launched(let result):
             if let callback = launchCallbacks.removeValue(forKey: result.request) { callback(result) }
+        case .uninstalled(let result):
+            if let callback = uninstallCallbacks.removeValue(forKey: result.request) { callback(result) }
         }
     }
 

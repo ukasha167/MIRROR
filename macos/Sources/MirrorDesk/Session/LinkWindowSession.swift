@@ -167,7 +167,11 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         do throws(LinkFailure) {
             try await session.ask(request)
         } catch .notSupported {
-            send(.noApps, in: number)
+            switch request {
+            // An older helper. Home works without it.
+            case .checkUninstall, .uninstall: break
+            case .list, .icon, .launch: send(.noApps, in: number)
+            }
         } catch {
             // Without a connection nobody answers. The catalog retries when the phone is back.
         }

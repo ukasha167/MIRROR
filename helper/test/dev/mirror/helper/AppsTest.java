@@ -4,10 +4,13 @@ import dev.mirror.link.LinkMessages.AppEntry;
 import dev.mirror.link.LinkMessages.AppIcon;
 import dev.mirror.link.LinkMessages.AppList;
 import dev.mirror.link.LinkMessages.AppsChanged;
+import dev.mirror.link.LinkMessages.CheckUninstall;
 import dev.mirror.link.LinkMessages.GetAppIcon;
 import dev.mirror.link.LinkMessages.LaunchApp;
 import dev.mirror.link.LinkMessages.LaunchResult;
 import dev.mirror.link.LinkMessages.TaskOutcome;
+import dev.mirror.link.LinkMessages.UninstallApp;
+import dev.mirror.link.LinkMessages.UninstallResult;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -88,6 +91,28 @@ public final class AppsTest {
 
         session.launch(new LaunchApp(10, "invalid", 0));
         Check.equal(TaskOutcome.FAILED, link.last(LaunchResult.class).outcome);
+    }
+
+    public static void uninstallsOnlyWhatTheUserInstalledAndACheckChangesNothing() {
+        FakeApps fake = new FakeApps();
+        FakeLink link = new FakeLink();
+        SessionApps session = make(fake, link, new int[1]);
+        session.checkUninstall(new CheckUninstall(1, "com.example.a/.Main", 10));
+        Check.equal(TaskOutcome.DONE, link.last(UninstallResult.class).outcome);
+        session.checkUninstall(new CheckUninstall(2, "com.android.settings/.Main", 0));
+        Check.equal(TaskOutcome.FAILED, link.last(UninstallResult.class).outcome);
+        Check.equal(List.of(), fake.uninstalled);
+
+        session.uninstall(new UninstallApp(3, "com.example.a/.Main", 10));
+        Check.equal(3L, link.last(UninstallResult.class).request);
+        Check.equal(TaskOutcome.DONE, link.last(UninstallResult.class).outcome);
+        Check.equal(List.of("10:com.example.a/.Main"), fake.uninstalled);
+
+        session.uninstall(new UninstallApp(4, "com.android.settings/.Main", 0));
+        Check.equal(TaskOutcome.FAILED, link.last(UninstallResult.class).outcome);
+        session.uninstall(new UninstallApp(5, "bad;cmd", 0));
+        Check.equal(TaskOutcome.FAILED, link.last(UninstallResult.class).outcome);
+        Check.equal(1, fake.uninstalled.size());
     }
 
     public static void changeWatcherNotifiesAndStopsOnEnd() {

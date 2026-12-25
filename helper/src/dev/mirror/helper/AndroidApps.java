@@ -36,6 +36,8 @@ final class AndroidApps implements AppCatalog {
      * FLAG_ACTIVITY_NO_ANIMATION, because the Mac animates the app itself.
      */
     private static final String LAUNCH_FLAGS = "0x10210000";
+    /** A large app takes some seconds. */
+    private static final long UNINSTALL_MS = 30_000;
     /** Goes into each hash, so that the Mac asks again for icons and start colours that an older helper read. */
     private static final String DRAWN_AS = "square-3";
 
@@ -124,6 +126,28 @@ final class AndroidApps implements AppCatalog {
             }
         } catch (IOException e) {
             throw new IllegalStateException("The start command failed: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public boolean canUninstall(String component, int profile) {
+        ComponentName name = AppCatalog.isValidComponent(component) ? ComponentName.unflattenFromString(component) : null;
+        PackageManager pm = packages();
+        if (name == null || pm == null || !AppCatalog.isValidProfile(profile)) return false;
+        ActivityInfo activity = resolveActivity(pm, name, profile);
+        return activity != null && activity.applicationInfo != null
+            && (activity.applicationInfo.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0;
+    }
+
+    @Override
+    public void uninstall(String component, int profile) {
+        if (!canUninstall(component, profile)) throw new IllegalStateException("This app cannot be uninstalled.");
+        try {
+            String output = command.run(UNINSTALL_MS, "/system/bin/cmd", "package", "uninstall",
+                "--user", Integer.toString(profile), component.substring(0, component.indexOf('/')));
+            if (!output.trim().startsWith("Success")) throw new IllegalStateException(ControlConnection.shorten(output.trim()));
+        } catch (IOException e) {
+            throw new IllegalStateException("The uninstall command failed: " + e.getMessage());
         }
     }
 

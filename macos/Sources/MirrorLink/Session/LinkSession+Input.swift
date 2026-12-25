@@ -69,6 +69,8 @@ extension LinkSession {
         case .apps(.list(let message)): try control.send(message)
         case .apps(.icon(let message)): try control.send(message)
         case .apps(.launch(let message)): try control.send(message)
+        case .apps(.checkUninstall(let message)): try control.send(message)
+        case .apps(.uninstall(let message)): try control.send(message)
         case .resize(let size, let old):
             do throws(LinkFailure) {
                 try control.send(size)

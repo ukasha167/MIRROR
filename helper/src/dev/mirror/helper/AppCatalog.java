@@ -30,6 +30,12 @@ interface AppCatalog {
     /** Launches (component, profile) onto displayId. Throws RuntimeException when Android refuses. */
     void launch(int displayId, String component, int profile);
 
+    /** False for an app that is part of the phone's system, and for one that is not there. */
+    boolean canUninstall(String component, int profile);
+
+    /** Uninstalls the app and its data for one profile. Throws RuntimeException when Android refuses. */
+    void uninstall(String component, int profile);
+
     /** Calls changed when packages are installed, updated, removed, or suspended. Returns how to stop. */
     Runnable watch(Runnable changed);
 

@@ -17,6 +17,10 @@ final class PhoneParts {
             @Override public void launch(int displayId, String component, int profile) {
                 throw new UnsupportedOperationException("No app catalog.");
             }
+            @Override public boolean canUninstall(String component, int profile) { return false; }
+            @Override public void uninstall(String component, int profile) {
+                throw new UnsupportedOperationException("No app catalog.");
+            }
             @Override public Runnable watch(Runnable changed) { return () -> {}; }
         });
     }

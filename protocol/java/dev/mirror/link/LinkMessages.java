@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 6;
+    public static final int MINOR = 7;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -238,7 +238,10 @@ public final class LinkMessages {
         LAUNCH_APP(89, 5, Side.MAC, Channel.CONTROL),
         LAUNCH_RESULT(90, 5, Side.PHONE, Channel.CONTROL),
         GET_WALLPAPER(91, 6, Side.MAC, Channel.CONTROL),
-        PHONE_WALLPAPER(92, 6, Side.PHONE, Channel.CONTROL);
+        PHONE_WALLPAPER(92, 6, Side.PHONE, Channel.CONTROL),
+        CHECK_UNINSTALL(93, 7, Side.MAC, Channel.CONTROL),
+        UNINSTALL_APP(94, 7, Side.MAC, Channel.CONTROL),
+        UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -309,6 +312,9 @@ public final class LinkMessages {
                 case 90: return LAUNCH_RESULT;
                 case 91: return GET_WALLPAPER;
                 case 92: return PHONE_WALLPAPER;
+                case 93: return CHECK_UNINSTALL;
+                case 94: return UNINSTALL_APP;
+                case 95: return UNINSTALL_RESULT;
                 default: return null;
             }
         }
@@ -368,6 +374,9 @@ public final class LinkMessages {
             case LAUNCH_RESULT: return new LaunchResult(reader);
             case GET_WALLPAPER: return new GetWallpaper(reader);
             case PHONE_WALLPAPER: return new PhoneWallpaper(reader);
+            case CHECK_UNINSTALL: return new CheckUninstall(reader);
+            case UNINSTALL_APP: return new UninstallApp(reader);
+            case UNINSTALL_RESULT: return new UninstallResult(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2399,6 +2408,126 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.PHONE_WALLPAPER, number, changed, Arrays.hashCode(jpeg));
+        }
+    }
+
+    public static final class CheckUninstall implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+
+        public CheckUninstall(long request, String component, long profile) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+        }
+
+        CheckUninstall(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+        }
+
+        @Override public Type type() {
+            return Type.CHECK_UNINSTALL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof CheckUninstall)) return false;
+            CheckUninstall other = (CheckUninstall) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CHECK_UNINSTALL, request, component, profile);
+        }
+    }
+
+    public static final class UninstallApp implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+
+        public UninstallApp(long request, String component, long profile) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+        }
+
+        UninstallApp(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+        }
+
+        @Override public Type type() {
+            return Type.UNINSTALL_APP;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof UninstallApp)) return false;
+            UninstallApp other = (UninstallApp) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.UNINSTALL_APP, request, component, profile);
+        }
+    }
+
+    public static final class UninstallResult implements LinkMessage {
+        public final long request;
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public UninstallResult(long request, TaskOutcome outcome, String detail) {
+            this.request = request;
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        UninstallResult(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.UNINSTALL_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof UninstallResult)) return false;
+            UninstallResult other = (UninstallResult) object;
+            return request == other.request
+                && Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.UNINSTALL_RESULT, request, outcome, detail);
         }
     }
 }

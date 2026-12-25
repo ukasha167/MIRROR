@@ -10,6 +10,7 @@ final class FakeApps implements AppCatalog {
     List<Entry> entries = new ArrayList<>();
     Map<String, Icon> icons = new HashMap<>();
     List<String> launched = new ArrayList<>();
+    List<String> uninstalled = new ArrayList<>();
     RuntimeException listError;
     RuntimeException launchError;
     Runnable onChange;
@@ -35,6 +36,17 @@ final class FakeApps implements AppCatalog {
     public void launch(int displayId, String component, int profile) {
         if (launchError != null) throw launchError;
         launched.add(displayId + ":" + profile + ":" + component);
+    }
+
+    @Override
+    public boolean canUninstall(String component, int profile) {
+        return !component.startsWith("com.android.");
+    }
+
+    @Override
+    public void uninstall(String component, int profile) {
+        if (!canUninstall(component, profile)) throw new IllegalStateException("part of the system");
+        uninstalled.add(profile + ":" + component);
     }
 
     @Override

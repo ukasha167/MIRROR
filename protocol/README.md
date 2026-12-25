@@ -172,6 +172,17 @@ New in 1.5. Gives the Mac the phone's launchable apps, their icons, and a way to
 - `iconHash` changes when the app updates and when the phone turns dark or light, so the Mac downloads only icons it does not already have cached.
 - `AppsChanged` tells the Mac that apps were installed, removed, updated, or suspended so it can send `ListApps` again.
 
+### Uninstalling
+
+New in 1.7. A helper of version 1.6 would skip these messages, so the Mac does not send them there.
+
+| The Mac sends | The phone answers |
+| --- | --- |
+| `CheckUninstall` | `UninstallResult`: `done` when the user may uninstall the app, `failed` for an app that is part of the phone's system. Nothing changes. |
+| `UninstallApp` | `UninstallResult` after Android uninstalled the app for `profile`, with its data. `detail` holds Android's words when it refused. |
+
+The Mac sends `UninstallApp` only after the user has confirmed it for this app. `AppsChanged` follows by itself.
+
 ## Wallpaper
 
 New in 1.6. The Mac draws Home on the phone's wallpaper. `GetWallpaper` asks for it, with the `known` number of the one that the Mac has, or 0. The answer is `PhoneWallpaper`:

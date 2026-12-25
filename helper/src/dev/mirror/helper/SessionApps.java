@@ -5,14 +5,18 @@ import dev.mirror.link.LinkMessages.AppEntry;
 import dev.mirror.link.LinkMessages.AppIcon;
 import dev.mirror.link.LinkMessages.AppList;
 import dev.mirror.link.LinkMessages.AppsChanged;
+import dev.mirror.link.LinkMessages.CheckUninstall;
 import dev.mirror.link.LinkMessages.GetAppIcon;
 import dev.mirror.link.LinkMessages.LaunchApp;
 import dev.mirror.link.LinkMessages.LaunchResult;
 import dev.mirror.link.LinkMessages.TaskOutcome;
+import dev.mirror.link.LinkMessages.UninstallApp;
+import dev.mirror.link.LinkMessages.UninstallResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Serves installed apps, icons, and app launches for Mac Home on one session.
@@ -102,6 +106,29 @@ final class SessionApps {
             apps.launch(id, message.component, (int) message.profile);
             return List.of(new LaunchResult(message.request, TaskOutcome.DONE, ""));
         }, (outcome, detail) -> new LaunchResult(message.request, outcome, detail)));
+    }
+
+    void checkUninstall(CheckUninstall message) {
+        uninstall(message.request, message.component, message.profile, () ->
+            apps.canUninstall(message.component, (int) message.profile)
+                ? new UninstallResult(message.request, TaskOutcome.DONE, "")
+                : new UninstallResult(message.request, TaskOutcome.FAILED, "This app cannot be uninstalled."));
+    }
+
+    /** The user has confirmed it on the Mac. */
+    void uninstall(UninstallApp message) {
+        uninstall(message.request, message.component, message.profile, () -> {
+            apps.uninstall(message.component, (int) message.profile);
+            return new UninstallResult(message.request, TaskOutcome.DONE, "");
+        });
+    }
+
+    private void uninstall(long request, String component, long profile, Supplier<LinkMessage> work) {
+        if (!AppCatalog.isValidComponent(component) || !AppCatalog.isValidProfile(profile)) {
+            answer.accept(List.of(new UninstallResult(request, TaskOutcome.FAILED, "The message does not hold a valid component and profile.")));
+            return;
+        }
+        run(false, () -> List.of(work.get()), (outcome, detail) -> new UninstallResult(request, outcome, detail));
     }
 
     private List<LinkMessage> listed(long request) {

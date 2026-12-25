@@ -18,8 +18,12 @@ final class SystemCommand {
 
     /** A list, not a shell line. The output may name the user's network, so it is never logged. */
     String run(String... command) throws IOException {
+        return run(LIMIT_MS, command);
+    }
+
+    String run(long limitMs, String... command) throws IOException {
         Process process = new ProcessBuilder(command).directory(new File("/")).redirectErrorStream(true).start();
-        Timers.Timer limit = timers.after(LIMIT_MS, process::destroyForcibly);
+        Timers.Timer limit = timers.after(limitMs, process::destroyForcibly);
         try (InputStream output = process.getInputStream()) {
             process.getOutputStream().close();
             byte[] text = new byte[LONGEST_OUTPUT];

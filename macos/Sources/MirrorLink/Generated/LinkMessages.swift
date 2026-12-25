@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 6
+    public static let minor: UInt8 = 7
 }
 
 /// The largest payload in bytes.
@@ -133,6 +133,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case launchResult = 90
     case getWallpaper = 91
     case phoneWallpaper = 92
+    case checkUninstall = 93
+    case uninstallApp = 94
+    case uninstallResult = 95
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -170,6 +173,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .launchResult: 5
         case .getWallpaper: 6
         case .phoneWallpaper: 6
+        case .checkUninstall: 7
+        case .uninstallApp: 7
+        case .uninstallResult: 7
         default: 0
         }
     }
@@ -228,6 +234,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .launchResult: .phone
         case .getWallpaper: .mac
         case .phoneWallpaper: .phone
+        case .checkUninstall: .mac
+        case .uninstallApp: .mac
+        case .uninstallResult: .phone
         }
     }
 
@@ -286,6 +295,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .launchResult: .control
         case .getWallpaper: .control
         case .phoneWallpaper: .control
+        case .checkUninstall: .control
+        case .uninstallApp: .control
+        case .uninstallResult: .control
         }
     }
 }
@@ -343,6 +355,9 @@ public enum LinkMessage: Sendable, Equatable {
     case launchResult(LaunchResult)
     case getWallpaper(GetWallpaper)
     case phoneWallpaper(PhoneWallpaper)
+    case checkUninstall(CheckUninstall)
+    case uninstallApp(UninstallApp)
+    case uninstallResult(UninstallResult)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -398,6 +413,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .launchResult: self = .launchResult(try LaunchResult(from: &reader))
         case .getWallpaper: self = .getWallpaper(try GetWallpaper(from: &reader))
         case .phoneWallpaper: self = .phoneWallpaper(try PhoneWallpaper(from: &reader))
+        case .checkUninstall: self = .checkUninstall(try CheckUninstall(from: &reader))
+        case .uninstallApp: self = .uninstallApp(try UninstallApp(from: &reader))
+        case .uninstallResult: self = .uninstallResult(try UninstallResult(from: &reader))
         }
     }
 
@@ -455,6 +473,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .launchResult(let payload): payload
         case .getWallpaper(let payload): payload
         case .phoneWallpaper(let payload): payload
+        case .checkUninstall(let payload): payload
+        case .uninstallApp(let payload): payload
+        case .uninstallResult(let payload): payload
         }
     }
 }
@@ -1721,5 +1742,80 @@ public struct PhoneWallpaper: LinkPayload {
         try writer.u32(number, "number")
         try writer.bool(changed, "changed")
         try writer.bytes(jpeg, "jpeg")
+    }
+}
+
+public struct CheckUninstall: LinkPayload {
+    public static let type = LinkMessageType.checkUninstall
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+
+    public init(request: UInt32, component: String, profile: UInt32) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+    }
+}
+
+public struct UninstallApp: LinkPayload {
+    public static let type = LinkMessageType.uninstallApp
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+
+    public init(request: UInt32, component: String, profile: UInt32) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+    }
+}
+
+public struct UninstallResult: LinkPayload {
+    public static let type = LinkMessageType.uninstallResult
+    public var request: UInt32
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(request: UInt32, outcome: TaskOutcome, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
     }
 }

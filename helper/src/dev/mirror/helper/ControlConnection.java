@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import dev.mirror.link.FrameReader;
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.CheckUninstall;
 import dev.mirror.link.LinkMessages.CloseSession;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
@@ -23,6 +24,7 @@ import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SetBitRate;
 import dev.mirror.link.LinkMessages.SetVideoPaused;
 import dev.mirror.link.LinkMessages.TaskCommand;
+import dev.mirror.link.LinkMessages.UninstallApp;
 import java.io.IOException;
 import java.util.UUID;
 
@@ -105,6 +107,8 @@ final class ControlConnection implements ControlLink {
             case LIST_APPS:
             case GET_APP_ICON:
             case LAUNCH_APP:
+            case CHECK_UNINSTALL:
+            case UNINSTALL_APP:
             case GET_WALLPAPER:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
@@ -179,6 +183,12 @@ final class ControlConnection implements ControlLink {
                 return true;
             case LAUNCH_APP:
                 if (current.isUsedBy(this)) current.apps.launch((LaunchApp) message);
+                return true;
+            case CHECK_UNINSTALL:
+                if (current.isDrivenBy(this)) current.apps.checkUninstall((CheckUninstall) message);
+                return true;
+            case UNINSTALL_APP:
+                if (current.isUsedBy(this)) current.apps.uninstall((UninstallApp) message);
                 return true;
             case GET_WALLPAPER:
                 if (current.isDrivenBy(this)) current.status.wallpaper(((GetWallpaper) message).known);

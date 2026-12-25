@@ -21,6 +21,8 @@ public enum AppRequest: Equatable, Sendable {
     case list(ListApps)
     case icon(GetAppIcon)
     case launch(LaunchApp)
+    case checkUninstall(CheckUninstall)
+    case uninstall(UninstallApp)
 }
 
 extension LinkSession {
@@ -107,6 +109,8 @@ extension LinkSession {
         case changed
         case icon(AppIcon)
         case launched(LaunchResult)
+        /// Also the answer to a check.
+        case uninstalled(UninstallResult)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -116,6 +120,7 @@ extension LinkSession {
             case .appsChanged: self = .changed
             case .appIcon(let icon): self = .icon(icon)
             case .launchResult(let result): self = .launched(result)
+            case .uninstallResult(let result): self = .uninstalled(result)
             default: return nil
             }
         }
