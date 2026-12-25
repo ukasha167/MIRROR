@@ -14,6 +14,8 @@ import Synchronization
 //   swift run mirror-window screens <folder> [wallpaper.jpg]   shows and saves each state of the Dock app's
 //                                   window. Needs no phone. The pictures show some of the desktop around it.
 //   swift run mirror-window home <folder> [wallpaper.jpg]      the same for Home, a folder and the app list
+//   swift run mirror-window replay <file>   plays the times that `mirror-desk frames-check` saved into a small
+//                                   window, and counts what this Mac's screen shows. Needs no phone.
 //
 // main is synchronous on purpose. NSApplication.run() inside async top-level code blocks the
 // main actor, and the window's session tasks never start.
@@ -43,6 +45,17 @@ if let kind = CommandLine.arguments.dropFirst().first, ["screens", "home"].conta
     let gallery = ScreenGallery(folder: folder, wallpaper: paths.dropFirst().first)
     Task { @MainActor in
         do { if kind == "home" { try await gallery.runHome() } else { try await gallery.run() } } catch { fail("\(error)") }
+        exit(0)
+    }
+    app.run()
+}
+
+if CommandLine.arguments.dropFirst().first == "replay" {
+    guard let path = CommandLine.arguments.dropFirst(2).first else { fail("usage: mirror-window replay <file>") }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    Task { @MainActor in
+        do { try await ReplayCheck(file: URL(fileURLWithPath: path))() } catch { fail("\(error)") }
         exit(0)
     }
     app.run()
