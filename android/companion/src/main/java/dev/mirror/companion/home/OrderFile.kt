@@ -9,7 +9,7 @@ import java.net.URLEncoder
 /**
  * The saved order as text, UTF-8, one entry on each line:
  *
- *     mirror-home 1                  name and version of the format
+ *     mirror-home 2                  name and version of the format
  *     dock                           the lines below are in the dock
  *     app <profile> <package/class>
  *     grid                           the lines below are in the grid
@@ -17,10 +17,14 @@ import java.net.URLEncoder
  *     in <profile> <package/class>   an app in the folder above
  *
  * A line that cannot be read is skipped and the rest is kept. An `in` line with no folder
- * above it becomes a plain app. A file of another version is not read.
+ * above it becomes a plain app.
+ *
+ * Version 1 is from the time when every app was on Home. Of its grid only the folders were the user's
+ * own work, so the plain apps there are left out: they are in the app list. Other versions are not read.
  */
 object OrderFormat {
-    private const val HEADER = "mirror-home 1"
+    private const val HEADER = "mirror-home 2"
+    private const val EVERY_APP = "mirror-home 1"
     private const val MAX_COMPONENT = 512
     private val COMPONENT = Regex("[A-Za-z0-9_.]+/[^\\s/\\p{Cntrl}]+")
 
@@ -45,7 +49,8 @@ object OrderFormat {
     /** Null when the text is not an order this version can read. */
     fun read(text: String): HomeOrder? {
         val lines = text.lineSequence().iterator()
-        if (!lines.hasNext() || lines.next().trim() != HEADER) return null
+        val header = if (lines.hasNext()) lines.next().trim() else ""
+        if (header != HEADER && header != EVERY_APP) return null
         val dock = mutableListOf<HomeItem>()
         val grid = mutableListOf<HomeItem>()
         var list = grid
@@ -67,7 +72,8 @@ object OrderFormat {
             // One bad app inside a folder must not push the apps after it out of the folder.
             inFolder = folder != null || (inFolder && parts[0] == "in")
         }
-        return HomeOrder(dock, grid).normalized()
+        val order = HomeOrder(dock, grid).normalized()
+        return if (header == EVERY_APP) order.copy(grid = order.grid.filterIsInstance<FolderItem>()) else order
     }
 
     private fun readApp(parts: List<String>): AppId? {

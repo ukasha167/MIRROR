@@ -23,14 +23,20 @@ class OrderFileTest {
         assertEquals(order, OrderFormat.read(OrderFormat.write(order).replace("\n", "\r\n")))
 
     @Test fun otherVersionsAreNotRead() {
-        assertNull(OrderFormat.read(OrderFormat.write(order).replace("home 1", "home 2")))
+        assertNull(OrderFormat.read(OrderFormat.write(order).replace("home 2", "home 3")))
         assertNull(OrderFormat.read(""))
         assertNull(OrderFormat.read("\u0000\u0000"))
     }
 
+    @Test fun aHomeWithEveryAppKeepsItsDockAndItsFolders() {
+        val old = requireNotNull(OrderFormat.read(OrderFormat.write(order).replace("home 2", "home 1")))
+        assertEquals(order.dock, old.dock)
+        assertEquals("[def][gh][ij]", old.grid.text())
+    }
+
     @Test fun badLinesAreSkipped() {
         val text = """
-            mirror-home 1
+            mirror-home 2
             dock
             app 0 com.a/.Main
             app x com.b/.Main

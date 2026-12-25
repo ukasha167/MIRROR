@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 @Stable
 class HomeUi(val state: HomeState, val places: Places, val icons: IconLoader, val actions: HomeActions) {
     val keys = HomeKeys(state, actions)
+    val drawer = DrawerMotion(state)
 
     /** Gives the keyboard to the icons. */
     val focus = FocusRequester()

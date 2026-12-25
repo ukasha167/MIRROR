@@ -48,6 +48,8 @@ class HomeActivity : ComponentActivity() {
     private var wallpaperText by mutableStateOf(WallpaperText.of(lightWallpaper = false))
     private var stopWatching: (() -> Unit)? = null
     private var loading: Job? = null
+    private var drawer: DrawerMotion? = null
+    private var isSeen = false
     private var ownDisplay = Display.INVALID_DISPLAY
 
     private val displays = object : DisplayManager.DisplayListener {
@@ -64,6 +66,7 @@ class HomeActivity : ComponentActivity() {
         closeStaleHomes(this)
         val places = Places()
         val ui = HomeUi(state, places, icons, HomeActions(state, places, apps, window.decorView))
+        drawer = ui.drawer
         setContent {
             HomeTheme {
                 CompositionLocalProvider(LocalWallpaperText provides wallpaperText) { HomeScreen(ui, homePresses) }
@@ -75,6 +78,7 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (leavePhoneDisplay()) return
+        isSeen = true
         ownDisplay = display?.displayId ?: Display.INVALID_DISPLAY
         getSystemService(DisplayManager::class.java).registerDisplayListener(displays, null)
         stopWatching = apps.watch {
@@ -88,18 +92,24 @@ class HomeActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        isSeen = false
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displays)
         stopWatching?.invoke()
         stopWatching = null
         loading?.cancel()
         state.closeAll()
+        lifecycleScope.launch { drawer?.closeNow() }
     }
 
-    /** The user asked for Home while it was open. */
+    /**
+     * The user asked for Home. From an app it comes back as it was, on the same page. On Home itself the first
+     * press closes what is open, and the next one goes to the first page.
+     */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val wasClear = !state.covered
         state.closeAll()
-        homePresses++
+        if (isSeen && wasClear) homePresses++
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

@@ -27,11 +27,6 @@ class HomeActions(
         state.message = if (apps.open(app, from(app), view)) null else HomeMessage.CannotOpen
     }
 
-    fun openInNewWindow(app: AppId) {
-        val sent = NewWindow.link?.open(app) ?: false
-        state.message = if (sent) null else HomeMessage.NoNewWindow
-    }
-
     suspend fun shortcuts(app: AppId): List<ShortcutInfo> = withContext(Dispatchers.IO) { apps.shortcuts(app) }
 
     fun openShortcut(app: AppId, shortcut: ShortcutInfo) {
@@ -58,8 +53,7 @@ class HomeActions(
     }
 
     private fun from(app: AppId): AndroidRect {
-        val rect = places.rect(Places.PICTURE + keyOf(app))
-            ?: places.rect(Places.RESULT + keyOf(app))
+        val rect = places.rect((if (state.query == null) Places.PICTURE else Places.FOUND) + keyOf(app))
             ?: Rect(0f, 0f, view.width.toFloat(), view.height.toFloat())
         return AndroidRect(rect.left.roundToInt(), rect.top.roundToInt(), rect.right.roundToInt(), rect.bottom.roundToInt())
     }

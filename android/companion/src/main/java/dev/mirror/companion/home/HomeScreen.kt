@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
@@ -58,7 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-/** Home as the user sees it. [homePresses] goes up each time the user asks for Home again. */
+/** Home as the user sees it. [homePresses] goes up each time the user asks for Home while nothing covers it. */
 @Composable
 fun HomeScreen(ui: HomeUi, homePresses: Int) {
     val state = ui.state
@@ -87,12 +88,16 @@ fun HomeScreen(ui: HomeUi, homePresses: Int) {
             .onKeyEvent { ui.keys.onKey(it, pager.targetPage, rtl, showPage, focus::requestFocus) }
             .focusRequester(focus)
             .focusable()
-            .trackpadPaging(pager, scope, rtl) { !state.covered && state.drag == null }
+            .wheelPaging(pager, scope, rtl, { !state.covered && state.drag == null }, state::openList)
             .iconGestures(state, ui.places, ui.actions, { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }) { dropAt(it) },
     ) {
-        Icons(ui, pager)
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer { alpha = (1 - 1.5f * ui.drawer.shown).coerceAtLeast(0f) }
+                .pullsDrawer(ui, size, enabled = !state.covered && state.drag == null),
+        ) { Icons(ui, pager) }
         FolderPanel(ui, size)
-        SearchPanel(ui)
+        AppDrawer(ui, size)
         DragLayer(ui)
         IconMenuPopup(ui)
         Message(state, Modifier.align(Alignment.BottomCenter))
@@ -195,7 +200,6 @@ private fun Message(state: HomeState, modifier: Modifier) {
     ) {
         val text = when (message) {
             HomeMessage.CannotOpen -> R.string.home_cannot_open
-            HomeMessage.NoNewWindow -> R.string.home_no_new_window
         }
         Text(stringResource(text), Modifier.padding(16.dp), MaterialTheme.colorScheme.inverseOnSurface)
     }

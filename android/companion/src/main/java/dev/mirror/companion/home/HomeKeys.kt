@@ -40,8 +40,9 @@ class HomeKeys(private val state: HomeState, private val actions: HomeActions) {
         if (event.type != KeyEventType.KeyDown) return false
         when (event.key) {
             Key.Enter, Key.NumPadEnter -> actions.openResult()
-            Key.DirectionDown -> state.selectResult(1)
-            Key.DirectionUp -> state.selectResult(-1)
+            Key.DirectionDown -> state.selectResult(state.layout.columns)
+            Key.DirectionUp -> state.selectResult(-state.layout.columns)
+            Key.Tab -> state.selectResult(if (event.isShiftPressed) -1 else 1)
             Key.Escape -> state.closeOne()
             else -> return false
         }

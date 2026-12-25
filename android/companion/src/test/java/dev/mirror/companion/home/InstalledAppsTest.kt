@@ -9,22 +9,13 @@ class InstalledAppsTest {
 
     private fun installed(names: String) = InstalledApps(names.map { info(it.toString()) })
 
-    @Test fun firstRunIsByNameWithoutUsage() {
-        val order = firstOrder(installed("cab"), usedPackages = null)
-        assertEquals("abc", order.grid.text())
-        assertEquals("", order.dock.text())
-    }
-
-    @Test fun firstRunPutsTheUsualAppsInTheDock() {
+    @Test fun theFirstHomeIsOnlyADock() {
         val order = firstOrder(installed("abcd"), null, usual = listOf("com.c", "com.gone", "com.a", "com.c"))
         assertEquals("ca", order.dock.text())
-        assertEquals("bd", order.grid.text())
-    }
-
-    @Test fun firstRunIsByUseWithUsage() {
-        val order = firstOrder(installed("abcdefgh"), listOf("com.h", "com.gone", "com.b", "com.c", "com.e", "com.d", "com.g"))
-        assertEquals("hbced", order.dock.text())
-        assertEquals("gaf", order.grid.text())
+        assertEquals("", order.grid.text())
+        val used = firstOrder(installed("abcdefgh"), listOf("com.h", "com.gone", "com.b", "com.c", "com.e", "com.d", "com.g"))
+        assertEquals("hbced", used.dock.text())
+        assertEquals("", used.grid.text())
     }
 
     @Test fun theDockGetsThePersonalCopyOfAnApp() {
@@ -39,8 +30,8 @@ class InstalledAppsTest {
         assertEquals("b[df]g", now.grid.text())
     }
 
-    @Test fun newAppsGoToTheEndByName() {
-        assertEquals("caz", HomeOrder(grid = apps("c")).reconcile(installed("zca")).grid.text())
+    @Test fun newAppsAreOnlyInTheList() {
+        assertEquals("c", HomeOrder(grid = apps("c")).reconcile(installed("zca")).grid.text())
     }
 
     @Test fun anUpdateThatRenamesTheStartScreenKeepsThePlace() {
@@ -51,19 +42,14 @@ class InstalledAppsTest {
         assertEquals("com.b/.NewMain", now.grid[1].apps[0].component)
     }
 
-    @Test fun twoStartScreensOfOnePackageBothStay() {
+    @Test fun aSecondStartScreenDoesNotReplaceTheFirst() {
         val two = InstalledApps(listOf(info("a"), info("a", main = ".Second")))
-        assertEquals(2, HomeOrder(grid = apps("a")).reconcile(two).grid.size)
+        assertEquals(apps("a"), HomeOrder(grid = apps("a")).reconcile(two).grid)
     }
 
     @Test fun appsOfAProfileThatCannotBeReadStay() {
         val order = HomeOrder(grid = listOf(app("a"), app("w", 10)))
         assertEquals("aw", order.reconcile(InstalledApps(listOf(info("a")), setOf(10))).grid.text())
         assertEquals("a", order.reconcile(InstalledApps(listOf(info("a")))).grid.text())
-    }
-
-    @Test fun theSameAppInTwoProfilesIsTwoItems() {
-        val both = InstalledApps(listOf(info("a"), info("a", profile = 10)))
-        assertEquals(2, HomeOrder().reconcile(both).grid.map { it.key }.toSet().size)
     }
 }

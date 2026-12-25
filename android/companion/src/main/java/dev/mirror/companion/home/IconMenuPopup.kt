@@ -46,7 +46,6 @@ fun IconMenuPopup(ui: HomeUi) {
                     Choice(label) { choose { ui.actions.openShortcut(app, shortcut) } }
                 }
                 if (shortcuts.isNotEmpty()) HorizontalDivider()
-                Choice(stringResource(R.string.home_new_window)) { choose { ui.actions.openInNewWindow(app) } }
             }
             MoveChoices(ui, menu, ::choose)
         }
@@ -59,17 +58,24 @@ private fun MoveChoices(ui: HomeUi, menu: IconMenu, choose: (() -> Unit) -> Unit
     val state = ui.state
     val item = menu.item
     val spot = state.order.spotOf(item.key)
+    val app = (item as? AppItem)?.app
+    val inList = menu.anchor.startsWith(Places.RESULT)
     val gridEnd = Spot(Area.Grid, state.order.grid.size)
+    if (inList && app != null && spot?.area != Area.Grid) {
+        Choice(stringResource(R.string.home_add_to_home)) { choose { state.change { it.add(app, gridEnd) } } }
+    }
     if (menu.folderId != null && item is AppItem) {
         Choice(stringResource(R.string.home_take_out)) { choose { state.change { it.takeOut(menu.folderId, item.app) } } }
     }
-    if (spot?.area == Area.Grid && state.order.dock.size < HomeOrder.DOCK_SIZE) {
+    if ((spot?.area == Area.Grid || inList && spot == null) && state.order.dock.size < HomeOrder.DOCK_SIZE) {
         Choice(stringResource(R.string.home_add_to_dock)) {
-            choose { state.change { it.move(item.key, Spot(Area.Dock, HomeOrder.DOCK_SIZE)) } }
+            val end = Spot(Area.Dock, HomeOrder.DOCK_SIZE)
+            choose { state.change { if (app == null) it.move(item.key, end) else it.add(app, end) } }
         }
     }
-    if (spot?.area == Area.Dock) {
-        Choice(stringResource(R.string.home_remove_from_dock)) { choose { state.change { it.move(item.key, gridEnd) } } }
+    if (app != null && spot != null) {
+        val name = if (spot.area == Area.Dock) R.string.home_remove_from_dock else R.string.home_remove_from_home
+        Choice(stringResource(name)) { choose { state.change { it.remove(app) } } }
     }
     if (item is FolderItem) {
         Choice(stringResource(R.string.home_remove_folder)) { choose { state.change { it.removeFolder(item.id) } } }

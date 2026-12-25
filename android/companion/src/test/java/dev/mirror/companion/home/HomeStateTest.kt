@@ -97,6 +97,43 @@ class HomeStateTest {
         assertEquals(0, state.result)
     }
 
+    @Test fun theListShowsEveryAppByName() {
+        show(HomeOrder(dock = apps("c"), grid = apps("ba")))
+        state.openList()
+        assertEquals(listOf("a", "b", "c"), state.results.map { it.label })
+        // Enter opens nothing before an app is chosen.
+        assertEquals(-1, state.result)
+        assertFalse(state.typing)
+        state.selectResult(4)
+        assertEquals(0, state.result)
+        assertTrue(state.closeOne())
+        assertNull(state.query)
+    }
+
+    @Test fun anAppIsDraggedFromTheListToHome() {
+        show(HomeOrder(grid = apps("ab")))
+        state.openList()
+        state.startDrag(app("n"), Offset.Zero)
+        assertNull(state.query)
+        assertEquals("abn", state.shown.grid.text())
+        state.dragOver(DropTarget.Insert(Spot(Area.Grid, 0)))
+        state.drop()
+        assertEquals("nab", saved.single().grid.text())
+        state.openList()
+        state.startDrag(app("m"), Offset.Zero)
+        state.cancelDrag()
+        assertEquals("nab", state.shown.grid.text())
+    }
+
+    @Test fun theListOpensAndClosesByWayOrBySpeed() {
+        assertFalse(DrawerMotion.opens(wasOpen = false, shown = 0.1f, speed = 0f))
+        assertTrue(DrawerMotion.opens(wasOpen = false, shown = 0.3f, speed = 0f))
+        assertTrue(DrawerMotion.opens(wasOpen = false, shown = 0.05f, speed = 1f))
+        assertFalse(DrawerMotion.opens(wasOpen = false, shown = 0.5f, speed = -1f))
+        assertTrue(DrawerMotion.opens(wasOpen = true, shown = 0.9f, speed = 0f))
+        assertFalse(DrawerMotion.opens(wasOpen = true, shown = 0.7f, speed = 0f))
+    }
+
     @Test fun springsFollowResponseAndDamping() {
         assertEquals(194.96f, Motion.stiffness(0.45), 0.1f)
         assertEquals(438.65f, Motion.stiffness(0.3), 0.1f)

@@ -38,6 +38,20 @@ class HomeEditsTest {
         assertEquals("wxyzv", full.move(key("v"), Spot(Area.Dock, 4)).dock.text())
     }
 
+    @Test fun appsComeFromTheListAndGoBackToIt() {
+        assertEquals("abncd", order.add(id("n"), Spot(Area.Grid, 2)).grid.text())
+        assertEquals("xyn", order.add(id("n"), Spot(Area.Dock, 9)).dock.text())
+        // An app has one place.
+        assertEquals("bcda", order.add(id("a"), Spot(Area.Grid, 9)).grid.text())
+        val folder = HomeOrder(grid = listOf(folder(1, "abc")))
+        assertEquals("[bc]a", folder.add(id("a"), Spot(Area.Grid, 1)).grid.text())
+        val full = HomeOrder(apps("vwxyz"))
+        assertSame(full, full.add(id("a"), Spot(Area.Dock, 0)))
+        assertEquals("acd", order.remove(id("b")).grid.text())
+        assertEquals("y", order.remove(id("x")).dock.text())
+        assertEquals("ac", folder.remove(id("b")).grid[0].apps.map(::AppItem).text())
+    }
+
     @Test fun unknownItemsChangeNothing() {
         assertSame(order, order.move("app:0:none", Spot(Area.Grid, 0)))
         assertSame(order, order.combine("app:0:none", key("a"), ""))

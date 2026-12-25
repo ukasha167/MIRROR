@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private enum class Press { Up, Moved, Cancelled }
 
@@ -50,7 +51,7 @@ fun Modifier.iconGestures(
         state.landed()
         state.message = null
         if (item == null) {
-            val outside = places.rect(Places.PANEL)?.contains(down.position) != true
+            val outside = state.query == null && places.rect(Places.PANEL)?.contains(down.position) != true
             if (awaitRelease(down, viewConfiguration.touchSlop) == Press.Up && outside) state.closeOne()
             return@awaitEachGesture
         }
@@ -68,13 +69,13 @@ fun Modifier.iconGestures(
             }
             when (press) {
                 Press.Up -> actions.open(item)
-                Press.Moved -> if (mouse && prefix != Places.RESULT) awaitDrag(down.id, item, down.position, state, places, dropAt)
+                Press.Moved -> if (mouse) awaitDrag(down.id, item, down.position, state, places, dropAt)
                 Press.Cancelled -> Unit
                 null -> {
                     onHold()
                     state.openMenu(item, prefix + key)
                     val moved = awaitMoveAfterHold(down, slop)
-                    if (moved && prefix != Places.RESULT) awaitDrag(down.id, item, down.position, state, places, dropAt)
+                    if (moved) awaitDrag(down.id, item, down.position, state, places, dropAt)
                 }
             }
         } finally {
@@ -153,9 +154,9 @@ private fun dragInsideFolder(point: Offset, item: HomeItem, state: HomeState, pl
 
 /**
  * The pages follow a mouse wheel and settle when it goes quiet. The Mac's trackpad comes as a finger,
- * which the pager itself follows.
+ * which the pager itself follows. With one page the wheel opens the app list.
  */
-fun Modifier.trackpadPaging(pager: PagerState, scope: CoroutineScope, rtl: Boolean, enabled: () -> Boolean): Modifier =
+fun Modifier.wheelPaging(pager: PagerState, scope: CoroutineScope, rtl: Boolean, enabled: () -> Boolean, openList: () -> Unit): Modifier =
     pointerInput(pager, rtl) {
         var settle: Job? = null
         var quiet = true
@@ -168,6 +169,10 @@ fun Modifier.trackpadPaging(pager: PagerState, scope: CoroutineScope, rtl: Boole
                 val delta = event.changes.first().scrollDelta
                 event.changes.forEach { it.consume() }
                 val across = if (rtl) -delta.x else delta.x
+                if (pager.pageCount <= 1) {
+                    if (delta.y > abs(across)) openList()
+                    continue
+                }
                 if (quiet) start = pager.targetPage
                 val along = axis.along(across, delta.y, isFirst = quiet)
                 quiet = false

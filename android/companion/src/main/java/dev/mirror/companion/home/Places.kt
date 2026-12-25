@@ -38,13 +38,14 @@ class Places {
         const val DOCK = "dock"
         const val PANEL = "panel"
 
-        /** Prefixes: the whole cell of an icon in the grid or dock, in the folder, in the search. */
+        /** Prefixes: the whole cell of an icon in the grid or dock, in the folder, in the app list. */
         const val CELL = "cell/"
         const val IN_FOLDER = "in/"
         const val RESULT = "result/"
 
-        /** Prefix of the picture alone, without the name below it. */
+        /** Prefixes of the picture alone, without the name below it: on Home, and in the app list. */
         const val PICTURE = "picture/"
+        const val FOUND = "found/"
     }
 }
 

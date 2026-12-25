@@ -9,6 +9,17 @@ fun HomeOrder.move(key: String, to: Spot): HomeOrder {
     return without(key).insert(item, to) ?: this
 }
 
+/** Puts an app from the app list on Home, or moves it there from where it was. */
+fun HomeOrder.add(app: AppId, to: Spot): HomeOrder = remove(app).insert(AppItem(app), to) ?: this
+
+/** The app stays in the app list. */
+fun HomeOrder.remove(app: AppId): HomeOrder = mapItems { item ->
+    when (item) {
+        is AppItem -> item.takeIf { it.app != app }
+        is FolderItem -> item.copy(apps = item.apps - app)
+    }
+}.normalized()
+
 /** Moves an item along its own list, for the keyboard and for TalkBack. */
 fun HomeOrder.nudge(key: String, by: Int): HomeOrder {
     val spot = spotOf(key) ?: return this

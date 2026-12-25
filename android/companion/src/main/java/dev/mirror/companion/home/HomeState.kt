@@ -13,7 +13,7 @@ data class Landing(val item: HomeItem, val targetKey: String)
 
 data class IconMenu(val item: HomeItem, val folderId: Int?, val anchor: String)
 
-enum class HomeMessage { CannotOpen, NoNewWindow }
+enum class HomeMessage { CannotOpen }
 
 /** Everything Home shows and every change to it. The user's order is saved through [save]. */
 class HomeState(private val save: (HomeOrder) -> Unit) {
@@ -29,10 +29,14 @@ class HomeState(private val save: (HomeOrder) -> Unit) {
         private set
     var folderId by mutableStateOf<Int?>(null)
         private set
-    /** Null when the search is closed. */
+    /** What to look for in the app list. Empty: it shows every app. Null: it is closed. */
     var query by mutableStateOf<String?>(null)
         private set
-    var result by mutableStateOf(0)
+    /** The search field has the keyboard. */
+    var typing by mutableStateOf(false)
+        private set
+    /** The app that Enter opens. -1: none. */
+    var result by mutableStateOf(-1)
         private set
 
     /** In the coordinates of the whole screen. */
@@ -44,7 +48,8 @@ class HomeState(private val save: (HomeOrder) -> Unit) {
 
     val shown: HomeOrder get() = drag?.preview ?: order
     val folder: FolderItem? get() = folderId?.let(shown::folder)
-    val results: List<AppInfo> get() = AppSearch.find(query.orEmpty(), apps.values.toList())
+    val results: List<AppInfo>
+        get() = if (query.isNullOrBlank()) apps.values.toList().byName() else AppSearch.find(query.orEmpty(), apps.values.toList())
     val covered: Boolean get() = query != null || folder != null
 
     /** Shows [installed] in the order [arranged], and saves it if that is news. */
@@ -76,14 +81,27 @@ class HomeState(private val save: (HomeOrder) -> Unit) {
         menu = null
     }
 
-    fun search(text: String) {
+    fun openList() {
         folderId = null
+        cursor = null
+        query = ""
+        result = -1
+    }
+
+    fun closeList() {
+        query = null
+        typing = false
+    }
+
+    fun search(text: String) {
+        openList()
         query = text
-        result = 0
+        typing = true
+        if (text.isNotBlank()) result = 0
     }
 
     fun selectResult(by: Int) {
-        result = (result + by).coerceIn(0, results.lastIndex.coerceAtLeast(0))
+        result = if (result < 0) 0 else (result + by).coerceIn(0, results.lastIndex.coerceAtLeast(0))
     }
 
     /** Closes the top layer. False when only the icons are left. */
@@ -91,7 +109,7 @@ class HomeState(private val save: (HomeOrder) -> Unit) {
         when {
             drag != null -> cancelDrag()
             menu != null -> menu = null
-            query != null -> query = null
+            query != null -> closeList()
             folderId != null -> folderId = null
             cursor != null -> cursor = null
             else -> return false
@@ -110,7 +128,10 @@ class HomeState(private val save: (HomeOrder) -> Unit) {
         menu = null
         cursor = null
         dragPosition = at
-        drag = Drag(item, order, folderId)
+        // An app from the list goes to the end of Home until the pointer finds it a place.
+        val isNew = query != null && item is AppItem && order.find(item.key) == null
+        drag = Drag(item, if (isNew) order.add(item.apps.first(), Spot(Area.Grid, order.grid.size)) else order, folderId)
+        closeList()
     }
 
     /** Reorders inside the open folder. */

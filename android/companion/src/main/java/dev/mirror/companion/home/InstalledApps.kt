@@ -27,20 +27,16 @@ fun List<AppInfo>.byName(collator: Collator = Collator.getInstance()): List<AppI
     }
 
 /**
- * The order on the first run: most used first, or by name when [usedPackages] is null.
- * The dock gets the most used apps, or [usual] (phone, messages, browser, camera).
+ * Home on the first run: only a dock, with the most used apps, or [usual] (phone, messages, browser, camera)
+ * when [usedPackages] is null. Every app is in the app list.
  */
 fun firstOrder(installed: InstalledApps, usedPackages: List<String>?, usual: List<String> = emptyList()): HomeOrder {
-    val named = installed.apps.byName()
-    val rank = usedPackages.orEmpty().withIndex().associate { (index, name) -> name to index }
-    // A stable sort, so apps without a rank stay sorted by name.
-    val sorted = named.sortedBy { rank[it.id.packageName] ?: Int.MAX_VALUE }
     val dockPackages = usedPackages?.takeIf { it.isNotEmpty() } ?: usual
     val dock = dockPackages.distinct()
         // The personal copy of an app has a lower profile number than the work copy.
-        .mapNotNull { name -> named.filter { it.id.packageName == name }.minByOrNull { it.id.profile } }
+        .mapNotNull { name -> installed.apps.filter { it.id.packageName == name }.minByOrNull { it.id.profile } }
         .take(HomeOrder.DOCK_SIZE)
-    return HomeOrder(dock.map { AppItem(it.id) }, (sorted - dock.toSet()).map { AppItem(it.id) }).normalized()
+    return HomeOrder(dock.map { AppItem(it.id) }).normalized()
 }
 
 /**
@@ -48,7 +44,7 @@ fun firstOrder(installed: InstalledApps, usedPackages: List<String>?, usual: Lis
  *
  * - A removed app leaves, everything else keeps its place.
  * - An update that renames an app's start screen keeps the app's place.
- * - A new app goes to the end of the grid.
+ * - A new app is only in the app list.
  * - Apps of a profile that could not be read stay.
  */
 fun HomeOrder.reconcile(installed: InstalledApps): HomeOrder {
@@ -62,11 +58,10 @@ fun HomeOrder.reconcile(installed: InstalledApps): HomeOrder {
         return renamed?.also(added::remove)
     }
 
-    val updated = mapItems { item ->
+    return mapItems { item ->
         when (item) {
             is AppItem -> current(item.app)?.let(::AppItem)
             is FolderItem -> item.copy(apps = item.apps.mapNotNull(::current))
         }
-    }
-    return updated.copy(grid = updated.grid + added.map(::AppItem)).normalized()
+    }.normalized()
 }

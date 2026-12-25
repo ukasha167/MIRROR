@@ -15,7 +15,8 @@
     <string name="home_open">Open</string>
     <string name="home_options">Show options</string>
     <string name="home_close">Close</string>
-    <string name="home_new_window">Open in New Window</string>
+    <string name="home_add_to_home">Add to Home</string>
+    <string name="home_remove_from_home">Remove from Home</string>
     <string name="home_add_to_dock">Add to Dock</string>
     <string name="home_remove_from_dock">Remove from Dock</string>
     <string name="home_take_out">Take out of folder</string>
@@ -24,5 +25,4 @@
     <string name="home_move_forward">Move forward</string>
     <string name="home_join_next">Make a folder with the next app</string>
     <string name="home_cannot_open">Android could not open this app. Check on the phone that it is still installed and not paused.</string>
-    <string name="home_no_new_window">The Mac cannot open this app in its own window yet. Click the app to open it here.</string>
 </resources>
