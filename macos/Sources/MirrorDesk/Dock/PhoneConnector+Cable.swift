@@ -4,8 +4,11 @@ import MirrorLink
 extension PhoneConnector {
     /// Between two looks whether a restarted phone was unlocked. Android does not tell it over the cable.
     static let unlockPause = Duration.seconds(3)
-    /// adb gets this long to list a phone that macOS sees with USB debugging on.
-    static let listTime = Duration.seconds(2)
+    /// adb gets this long to list a phone that macOS sees with USB debugging on. Longer than `UsbPhones` takes
+    /// to tell that a cable was pulled.
+    static let listTime = Duration.seconds(3)
+    /// A cable that breaks again and again is not reset again and again.
+    private static let resetPause = Duration.seconds(60)
     private static let longestPause = Duration.seconds(60)
 
     /// Follows adb's list until it is cancelled.
@@ -38,7 +41,8 @@ extension PhoneConnector {
         judge()
     }
 
-    private func judge() {
+    /// Works out the state of the cable from adb's list and from what macOS sees.
+    func judge() {
         let onCable = (attached ?? []).filter(\.isOnCable)
         let usable = onCable.filter { $0.state == "device" }
         unlockCheck?.cancel()
@@ -50,17 +54,30 @@ extension PhoneConnector {
             if usable.count > 1 { return cableChanged(to: .several) }
             if isWaiting { return cableChanged(to: .notAllowed) }
             if seen.charging, onCable.isEmpty { return cableChanged(to: .chargingOnly) }
-            guard seen.debugging, attached != nil else { return cableChanged(to: .none) }
+            // "detached": the user took the phone from adb, for another program.
+            guard seen.debugging, attached != nil, !onCable.contains(where: { $0.state == "detached" }) else { return cableChanged(to: .none) }
             if facts.cable != .lost { cableChanged(to: .none) }
             let end = clock.now + Self.listTime
             lostCheck = Task { [weak self, clock] in
                 do { try await clock.sleep(until: end) } catch { return }
-                if self?.attached != nil { self?.cableChanged(to: .lost) }
+                await self?.phoneIsLost()
             }
             return
         }
         (serial, model) = (phone.serial, phone.model)
         unlockCheck = Task { [weak self] in await self?.waitForUnlock(phone.serial) }
+    }
+
+    /// First Mirror resets the USB port. When that does not help, only the user can.
+    private func phoneIsLost() async {
+        guard attached != nil else { return }
+        let isRecent = lastReset.map { clock.now - $0 < Self.resetPause } ?? false
+        guard isWatched, !isRecent else { return cableChanged(to: .lost) }
+        lastReset = clock.now
+        let isReset = await resetUsb()
+        // adb may have found the phone meanwhile.
+        guard !Task.isCancelled else { return }
+        if isReset { judge() } else { cableChanged(to: .lost) }
     }
 
     /// Reports the cable as ready once the phone's storage is open.

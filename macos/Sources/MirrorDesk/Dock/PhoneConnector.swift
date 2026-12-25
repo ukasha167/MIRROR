@@ -34,6 +34,8 @@ final class PhoneConnector {
     /// adb's list. Nil until the adb server has answered.
     var attached: [AttachedPhone]?
     var lostCheck: Task<Void, Never>?
+    let resetUsb: @Sendable () async -> Bool
+    var lastReset: Duration?
     /// The phone on the cable that adb can use.
     var serial: String?
     var model: String?
@@ -60,8 +62,11 @@ final class PhoneConnector {
     /// a phone joined its Wi-Fi.
     nonisolated static let retryPauses: [Duration] = [.seconds(3), .seconds(5), .seconds(10), .seconds(20), .seconds(30)]
 
+    /// Only the app itself passes `resetUsb`, so that no test touches a real cable.
     init(looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
-         clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() }) {
+         clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() },
+         resetUsb: @escaping @Sendable () async -> Bool = { false }) {
+        self.resetUsb = resetUsb
         (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
         saved = looks.load()
@@ -187,7 +192,9 @@ final class PhoneConnector {
     // MARK: - Searching again
 
     private func watchedChanged() {
-        if isWatched { tryAgain() } else { stopRetrying() }
+        guard isWatched else { return stopRetrying() }
+        tryAgain()
+        if serial == nil { judge() }
     }
 
     /// The user wants the phone now.

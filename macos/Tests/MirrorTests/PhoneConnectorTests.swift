@@ -24,6 +24,8 @@ struct PhoneConnectorTests {
         let clock = LinkTestClock()
         let looks = SavedLook(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         let addresses = Addresses()
+        /// How often the USB port was reset.
+        let resets = LinkBox(0)
         let connector: PhoneConnector
         let service: LinkService
         let phone: LinkFakePhone
@@ -35,7 +37,10 @@ struct PhoneConnectorTests {
             adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate)], localPort: path.port)
             await adb.set(look: PhoneConnectorTests.look)
             let home = MacNetworks(ranges: [.init(address: MacNetworks.number("192.168.1.20")!, mask: 0xffff_ff00)])
-            connector = PhoneConnector(looks: looks, addresses: addresses, clock: clock, networks: { home })
+            connector = PhoneConnector(looks: looks, addresses: addresses, clock: clock, networks: { home }, resetUsb: { [resets] in
+                resets.edit { $0 += 1 }
+                return true
+            })
             service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [])
         }
 
@@ -149,6 +154,39 @@ struct PhoneConnectorTests {
             bench.connector.usbChanged(.init())
             bench.connector.usbChanged(.init(debugging: true))
             #expect(bench.connector.facts.cable == .ready)
+            #expect(bench.resets.value == 0, "nobody waits for the phone")
+        }
+    }
+
+    @Test("While the user waits, a lost phone gets one reset of the USB port before the user has to act")
+    func usbReset() async throws {
+        try await bench { bench in
+            @MainActor func pass() async {
+                let end = bench.clock.now + PhoneConnector.listTime
+                #expect(await linkEventually { bench.clock.waits.contains(end) })
+                bench.clock.advance(PhoneConnector.listTime)
+            }
+            #expect(await linkEventually { await MainActor.run { bench.connector.attached != nil } })
+            bench.connector.usbChanged(.init(debugging: true))
+            bench.connector.isWatched = true
+            await pass()
+            #expect(await linkEventually { bench.resets.value == 1 })
+            #expect(bench.connector.facts.cable == .none)
+            await pass()
+            #expect(await bench.shows("Plug the cable in again"))
+            #expect(bench.resets.value == 1)
+
+            // Another program has the phone. That is what the user wants.
+            await bench.adb.show("SER1 detached usb:1X")
+            #expect(await bench.shows("Connect your phone"))
+            // The next time is long after.
+            bench.clock.advance(.seconds(60))
+            await bench.adb.show("")
+            #expect(await linkEventually { await MainActor.run { bench.connector.attached == [] } })
+            await pass()
+            #expect(await linkEventually { bench.resets.value == 2 })
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("Setting up your phone"))
         }
     }
 

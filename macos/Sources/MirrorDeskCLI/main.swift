@@ -1,5 +1,6 @@
 import Foundation
 import MirrorDesk
+import MirrorLink
 import MirrorRenderer
 
 // Scripted checks against a real phone. Each command prints PASS or FAIL and exits 0 or 1.
@@ -16,6 +17,8 @@ import MirrorRenderer
 //   swift run mirror-desk link-check          the new link: pair, touch, lose and resume, move
 //                                             between USB and Wi-Fi, leave nothing behind
 //                                             (every link check replaces the phone's pairing)
+//   swift run mirror-desk usb-reset-check     resets the phone's USB port as the Dock app does, and waits until
+//                                             adb lists the phone again. Cuts USB for a second.
 //   swift run mirror-desk home-check [folder] Mirror Home over the new link: open, find and touch
 //                                             an app, Home, Back. Saves pictures in the folder.
 //   swift run mirror-desk switcher-check [folder]  the App Switcher over the new link, with Calculator
@@ -30,7 +33,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -112,6 +115,9 @@ case "session-check":
     do {
         try await SessionCheck(adb: adb, server: server, phone: PhoneLocator(adb: adb).locate())()
     } catch { fail("\(error)") }
+
+case "usb-reset-check":
+    await usbResetCheck(AdbServer(adbPath: makeAdb().adbPath))
 
 case "link-check":
     do { try await LinkCheck(adb: makeAdb(), server: makeServer())() } catch { fail(describe(error)) }

@@ -108,6 +108,18 @@ final class UsbPhones: @unchecked Sendable {
         return devices
     }
 
+    /// The devices that offer USB debugging. The caller releases them.
+    static func debuggingServices() -> [io_service_t] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var found: [io_service_t] = []
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            if Device(vendor: 0, interfaces: interfaces(of: service)).offersDebugging { found.append(service) } else { IOObjectRelease(service) }
+        }
+        return found
+    }
+
     private static func interfaces(of device: io_service_t) -> [[Int]] {
         var children: io_iterator_t = 0
         guard IORegistryEntryGetChildIterator(device, kIOServicePlane, &children) == KERN_SUCCESS else { return [] }

@@ -28,7 +28,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
     }
 
-    public override convenience init() { self.init(desk: DeskController(), connector: PhoneConnector()) }
+    public override convenience init() { self.init(desk: DeskController(), connector: PhoneConnector(resetUsb: UsbReset.run)) }
 
     /// Tests give parts that touch no phone.
     init(desk: DeskController, connector: PhoneConnector) {
