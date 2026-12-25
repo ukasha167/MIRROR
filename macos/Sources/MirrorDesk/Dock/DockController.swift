@@ -212,12 +212,11 @@ public final class DockController: NSObject, NSApplicationDelegate {
     }
 
     func forget() {
-        window?.endSession()
         lastApp = nil
         window?.lastApp = nil
         WindowPlace.forget()
         Task {
-            do { try await connector.forget() } catch {
+            do { try await connector.forget { window?.endSession() } } catch {
                 explain("Mirror forgot the phone, but its program is still on it",
                         "Connect the cable, pair the phone and forget it again to remove it. \(error.localizedDescription)")
             }

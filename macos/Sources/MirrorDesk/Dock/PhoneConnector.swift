@@ -41,14 +41,17 @@ final class PhoneConnector {
     var model: String?
     var unlockCheck: Task<Void, Never>?
     private var hasFreshLook = false
+    /// The link tells old news until it has forgotten the phone too.
+    private var isForgetting = false
     /// When the cable last showed that the phone is in this Mac's network.
     private var sameNetworkAt: Duration?
 
     /// The user began to wait at this time.
     private var waitsSince: Duration
     private var alarm: Task<Void, Never>?
-    private var retry: Task<Void, Never>?
-    private var retries = 0
+    // Searching again (see PhoneConnector+Search.swift).
+    var retry: Task<Void, Never>?
+    var retries = 0
     private var ending: Task<Void, Never>?
 
     /// The window is on screen. Without it nobody waits, and nothing searches again by itself.
@@ -117,12 +120,13 @@ final class PhoneConnector {
         }
     }
 
-    private func waitFromNow() { waitsSince = clock.now }
+    func waitFromNow() { waitsSince = clock.now }
 
     // MARK: - What happens
 
     /// The link has another state, or learned something about the phone.
     func linkChanged(to state: LinkState, _ phone: PairedPhone?) {
+        guard !isForgetting else { return }
         (paired, isPairingKnown) = (phone, true)
         if let phone {
             let size = phone.screen.map { CGSize(width: $0.width, height: $0.height) }
@@ -189,45 +193,6 @@ final class PhoneConnector {
 
     func report(problem: String?) { change { $0.problem = problem } }
 
-    // MARK: - Searching again
-
-    private func watchedChanged() {
-        guard isWatched else { return stopRetrying() }
-        tryAgain()
-        if serial == nil { judge() }
-    }
-
-    /// The user wants the phone now.
-    func tryAgain() {
-        waitFromNow()
-        stopRetrying()
-        change {
-            $0.failures = 0
-            if case .failed = $0.setUp { $0.setUp = nil }
-        }
-        pairFirstPhone()
-        guard facts.phone != nil, !facts.isReachable, let link else { return }
-        Task { await link.link.searchNow() }
-    }
-
-    private func stopRetrying() {
-        retry?.cancel()
-        retry = nil
-        retries = 0
-    }
-
-    private func retryLater() {
-        retry?.cancel()
-        // A broken session searches by itself, without a pause.
-        guard isWatched, facts.phone != nil, !facts.isReachable, facts.session != .broken, !facts.isPaused, let link else { return }
-        let end = clock.now + Self.retryPauses[min(retries, Self.retryPauses.count - 1)]
-        retries += 1
-        retry = Task { [clock] in
-            do { try await clock.sleep(until: end) } catch { return }
-            await link.link.searchNow()
-        }
-    }
-
     // MARK: - Set-up
 
     /// Without a paired phone, the one on the cable gets paired. Not one that the user has just forgotten.
@@ -287,22 +252,39 @@ final class PhoneConnector {
     }
 
     /// Deletes the phone from this Mac, and Mirror's program from the phone when it is on the cable. Throws
-    /// when only the second part failed.
-    func forget() async throws {
+    /// when only the second part failed. `gone` runs once nothing here knows the phone any more, before the
+    /// link takes its time: a session that ends then leads to no "Connecting to" and to no new session.
+    func forget(gone: () -> Void = {}) async throws {
         let onCable = serial != nil && serial == paired?.serial ? serial : nil
         ending?.cancel()
         looks.forget()
         addresses.forgetAddress()
         saved = nil
         sameNetworkAt = nil
+        paired = nil
+        isForgetting = true
         change {
+            $0.phone = nil
+            $0.isReachable = false
             $0.pairsByItself = $0.cable == .none
             $0.setUp = nil
             $0.failures = 0
             $0.failure = nil
         }
         onPhone(nil)
-        try await link?.forget(serial: onCable)
+        gone()
+        guard let link else { return isForgetting = false }
+        do { try await link.forget(serial: onCable) } catch {
+            await listenAgain(to: link)
+            throw error
+        }
+        await listenAgain(to: link)
+    }
+
+    private func listenAgain(to link: LinkService) async {
+        let (state, phone) = (await link.link.state, await link.link.phone)
+        isForgetting = false
+        linkChanged(to: state, phone)
     }
 
     // MARK: - Looks

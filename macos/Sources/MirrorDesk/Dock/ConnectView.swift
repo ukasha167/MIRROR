@@ -15,10 +15,16 @@ final class ConnectView: NSView {
     }
 
     private(set) var screen: ConnectScreen?
+    /// Nothing of the picture is visible any more.
+    var onCovered: () -> Void = {}
+    /// The picture is not to be seen, or will not be in a moment.
+    var covers: Bool { screen.map { $0.background != .picture } ?? false }
 
     private static let wallpaperIn = 0.6
     private static let wallpaperOut = 0.8
     private static let leaving = 0.3
+    /// The picture blurs in 0.25 s. The connect screen comes in over it meanwhile and after.
+    private static let covering = 0.6
 
     init() {
         texts = NSHostingView(rootView: ConnectTexts(model: model))
@@ -52,17 +58,22 @@ final class ConnectView: NSView {
         colour()
         guard let screen else { return leave(animated) }
         let isNew = isHidden || old == nil
+        let hasCovered = old.map { $0.background != .picture } ?? false
         isHidden = false
         model.screen = screen
-        fade(self, to: 1, during: isNew && animated ? Self.leaving : 0)
+        if isNew { fade(self, to: 1, during: !animated ? 0 : covers ? Self.covering : Self.leaving) { [weak self] in self?.covered() } }
         let hasWallpaper = screen.background == .wallpaper
         // Coming from no screen at all, the background is there at once.
         let time = isNew || !animated ? 0 : hasWallpaper ? Self.wallpaperIn : Self.wallpaperOut
         fade(waves, to: hasWallpaper ? 1 : 0, during: time)
         // The wallpaper covers it, so the glass only has to come and go for the blurred picture.
-        fade(glass, to: screen.background == .picture ? 0 : 1, during: isNew ? 0 : Self.leaving)
+        fade(glass, to: covers ? 1 : 0, during: isNew || !animated ? 0 : Self.leaving) { [weak self] in
+            if !isNew, !hasCovered { self?.covered() }
+        }
         waves.move(hasWallpaper ? 1 - 0.8 * screen.progress : 0)
     }
+
+    private func covered() { if covers { onCovered() } }
 
     private func leave(_ animated: Bool) {
         waves.move(0)
@@ -78,7 +89,12 @@ final class ConnectView: NSView {
     private func colour() {
         let isPicture = screen?.background == .picture
         model.isOnDark = isPicture || waves.backdrop?.isDark ?? false
-        layer?.backgroundColor = isPicture ? CGColor(gray: 0, alpha: 0.35) : nil
+        guard let layer else { return }
+        let veil = CABasicAnimation(keyPath: "backgroundColor")
+        veil.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+        veil.duration = Self.leaving
+        layer.backgroundColor = CGColor(gray: 0, alpha: isPicture ? 0.35 : 0)
+        layer.add(veil, forKey: "veil")
     }
 
     private func fade(_ view: NSView, to alpha: CGFloat, during time: Double, then done: @escaping @MainActor () -> Void = {}) {

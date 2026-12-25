@@ -1,4 +1,5 @@
 import AppKit
+import CoreVideo
 import MirrorLink
 import MirrorRenderer
 import os
@@ -14,6 +15,7 @@ extension MirrorWindowController {
         pin(connect, in: chrome.picture)
         chrome.isClear = true
         surface.isHidden = true
+        connect.onCovered = { [weak self] in self?.hidePicture() }
         window.contentMinSize = chrome.edges.window(for: CGSize(width: ChromeLayout.minWidth, height: 360))
     }
 
@@ -108,7 +110,8 @@ extension MirrorWindowController {
             hasPicture = false
             onSession(.starting)
         case .live, .weak:
-            surface.releasePicture()
+            // Before the first picture there is only the last one of an older session, behind the connect screen.
+            if hasPicture { surface.releasePicture() }
             onSession(hasPicture ? .live : .opened)
         case .reconnecting:
             let work = DispatchWorkItem { [weak self] in self?.surface.holdPicture() }
@@ -123,7 +126,6 @@ extension MirrorWindowController {
     func firstPictureCame() {
         guard !closing, !hasPicture, status != .lost else { return }
         hasPicture = true
-        surface.sharpenPicture()
         // The picture may be faster than the news that the session is open.
         if status == .live || status == .weak { onSession(.live) }
     }
@@ -131,15 +133,27 @@ extension MirrorWindowController {
     /// Nil: only the picture.
     func show(_ screen: ConnectScreen?) {
         guard let connect, !closing else { return }
-        let isOverPicture = screen == nil || screen?.background == .picture
-        surface.isHidden = !isOverPicture
-        chrome.isClear = !isOverPicture
+        let covered = connect.covers || surface.isHidden
+        if screen == nil || screen?.background == .picture {
+            surface.isHidden = false
+            chrome.isClear = false
+            // It may have come long ago, behind "Ready".
+            if covered, hasPicture { surface.sharpenPicture() }
+        } else if !covered {
+            // It blurs, and the connect screen comes in over it. `hidePicture` is the end of that.
+            surface.holdPicture()
+        }
         connect.show(screen)
         if screen != nil {
             if window.firstResponder === surface { window.makeFirstResponder(nil) }
         } else if window.firstResponder === window {
             window.makeFirstResponder(surface)
         }
+    }
+
+    private func hidePicture() {
+        surface.isHidden = true
+        chrome.isClear = true
     }
 
     func mainClosed() {
@@ -157,20 +171,48 @@ extension MirrorWindowController {
     }
 }
 
-/// Tells the main thread about the first picture of a session. Pictures come on the decoder's thread, up to
-/// 120 times a second, so all others cost one lock.
+/// Tells the main thread about the first picture of a session that shows something. Pictures come on the
+/// decoder's thread, up to 120 times a second, so all others cost one lock.
 final class FirstPicture: Sendable {
-    private let isWaiting = OSAllocatedUnfairLock(initialState: false)
+    private struct State {
+        var isWaiting = false
+        /// Counts the sessions, so that the limit of an older one does not end the wait of the next.
+        var session = 0
+        var hasLimit = false
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+    private let limit: Duration
     private let onFirst: @MainActor @Sendable () -> Void
 
-    init(onFirst: @escaping @MainActor @Sendable () -> Void) { self.onFirst = onFirst }
+    /// `limit`: an app may really be black, so an empty picture counts after this time.
+    init(limit: Duration = .milliseconds(500), onFirst: @escaping @MainActor @Sendable () -> Void) {
+        (self.limit, self.onFirst) = (limit, onFirst)
+    }
 
-    func wait() { isWaiting.withLock { $0 = true } }
+    func wait() { state.withLock { $0 = State(isWaiting: true, session: $0.session + 1) } }
 
-    func came() {
-        let isFirst = isWaiting.withLock { waiting in
-            defer { waiting = false }
-            return waiting
+    func came(_ picture: CVPixelBuffer) {
+        guard state.withLock({ $0.isWaiting }) else { return }
+        guard PictureSample(picture)?.isEmpty == true else { return finish() }
+        let session: Int? = state.withLock {
+            guard $0.isWaiting, !$0.hasLimit else { return nil }
+            $0.hasLimit = true
+            return $0.session
+        }
+        guard let session else { return }
+        Task { [limit] in
+            try? await Task.sleep(for: limit)
+            finish(session)
+        }
+    }
+
+    /// Nil: the present session.
+    private func finish(_ session: Int? = nil) {
+        let isFirst = state.withLock {
+            guard $0.isWaiting, session == nil || session == $0.session else { return false }
+            $0.isWaiting = false
+            return true
         }
         if isFirst { Task { @MainActor [onFirst] in onFirst() } }
     }

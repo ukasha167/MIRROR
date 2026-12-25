@@ -185,7 +185,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         firstPicture = first
         session.onPicture = { [onFrame] buffer in
             frames.submit(pixelBuffer: buffer)
-            first?.came()
+            first?.came(buffer)
             onFrame?()
         }
     }

@@ -138,6 +138,30 @@ struct PhoneConnectorTests {
         }
     }
 
+    @Test("Forgetting during a session shows no \"Connecting to\", and starts no new session")
+    func forgetLive() async throws {
+        try await bench { bench in
+            await bench.adb.show(Self.cable)
+            #expect(await linkEventually { await MainActor.run { bench.looks.load()?.look.corner != nil && bench.connector.facts.isReachable } })
+            bench.connector.sessionChanged(.starting)
+            bench.connector.sessionChanged(.live)
+            #expect(await linkEventually {
+                await MainActor.run { bench.clock.advance(PhoneConnector.doneTime) }
+                return await MainActor.run { bench.connector.screen == nil }
+            })
+            var titles: [String?] = []
+            bench.connector.onScreen = { titles.append($0?.title) }
+            try await bench.connector.forget {
+                bench.connector.sessionChanged(.none)
+                #expect(!bench.connector.wantsSession)
+                // Old news, on its way since before.
+                bench.connector.linkChanged(to: .ready, PairedPhone(serial: "SER1", model: "Pixel 7 Pro", certificate: Data(), port: 1))
+            }
+            #expect(await bench.shows("Pair this phone?"))
+            #expect(titles == ["Pair this phone?"])
+        }
+    }
+
     @Test("adb does not list a phone that macOS sees: the user is asked to plug it in again, not told about Wi-Fi")
     func lostCable() async throws {
         try await bench { bench in

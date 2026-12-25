@@ -103,6 +103,48 @@ struct DockAppTests {
         #expect(!window.surface.isHidden && connect.screen == nil)
     }
 
+    @Test("Empty pictures of a new display do not count as the first one, unless nothing else comes")
+    func emptyPictures() async throws {
+        let count = LinkBox(0)
+        let slow = FirstPicture(limit: .seconds(30)) { count.edit { $0 += 1 } }
+        slow.wait()
+        slow.came(try MirrorFrameSinkTests.empty())
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(count.value == 0)
+        slow.came(try MirrorFrameSinkTests.picture())
+        slow.came(try MirrorFrameSinkTests.picture())
+        #expect(await linkEventually { count.value == 1 })
+        let quick = FirstPicture(limit: .milliseconds(20)) { count.edit { $0 += 1 } }
+        quick.wait()
+        quick.came(try MirrorFrameSinkTests.empty())
+        #expect(await linkEventually { count.value == 2 })
+    }
+
+    @Test("The picture blurs before the connect screen covers it, and comes back blurred after \"Ready\"")
+    func blurs() async throws {
+        let fake = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)
+        let window = window(fake)
+        let connect = try #require(window.connect)
+        let frames = window.surface.frames
+        window.surface.reducesMotion = { false }
+        window.show(ConnectScreen(ConnectFacts()))
+        window.restartIfLost()
+        window.received(.live)
+        fake.onPicture?(try MirrorFrameSinkTests.picture())
+        #expect(await linkEventually { await MainActor.run { window.hasPicture } })
+        // Nothing blurs where nobody sees it.
+        #expect(window.surface.layer?.sublayers == nil)
+        window.show(ConnectScreen(ConnectFacts(setUp: .done)))
+        #expect(window.surface.isHidden)
+        window.show(nil)
+        #expect(!window.surface.isHidden && window.surface.layer?.sublayers?.count == 1)
+
+        window.show(ConnectScreen(ConnectFacts()))
+        #expect(frames.isBlurred && !window.surface.isHidden, "a hidden picture would leave a hole")
+        connect.onCovered()
+        #expect(window.surface.isHidden && window.chrome.isClear)
+    }
+
     @Test("Closing the window ends its session, and the next one opens the last app")
     func reopen() {
         let dock = dock()
