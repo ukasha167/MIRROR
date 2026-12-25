@@ -67,10 +67,15 @@ extension MirrorWindowController {
     // MARK: - The phone
 
     /// The phone told its size or its corners. `resizes`: the user has not chosen a size yet.
-    func phoneLearned(name: String?, size: CGSize?, corner: CGFloat?, hole: PhoneLook.Hole? = nil, resizes: Bool) {
+    func phoneLearned(name: String?, size: CGSize?, dpi: Double? = nil, corner: CGFloat?, hole: PhoneLook.Hole? = nil, resizes: Bool) {
         if let name { window.title = name }
         learned(PhoneBars(hole: hole))
         phoneCorner = corner
+        if let dpi = dpi.map({ CGFloat($0) }), scale.phoneDpi != dpi {
+            scale.phoneDpi = dpi
+            // The display of a session that runs already.
+            if status == .live || status == .weak { deskWindowResized() }
+        }
         if let size, size != phoneSize, size.width > 0, size.height > 0 {
             phoneSize = size
             if resizes, !chrome.isFullScreen { returnToPhoneShape() }

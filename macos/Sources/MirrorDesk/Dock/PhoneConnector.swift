@@ -130,7 +130,7 @@ final class PhoneConnector {
         (paired, isPairingKnown) = (phone, true)
         if let phone {
             let size = phone.screen.map { CGSize(width: $0.width, height: $0.height) }
-            learn { ($0.name, $0.screen) = (phone.model, size ?? $0.screen) }
+            learn { ($0.name, $0.screen, $0.dpi) = (phone.model, size ?? $0.screen, phone.screen?.dpi ?? $0.dpi) }
         }
         let isReachable = switch state {
         case .ready, .live, .weak: true

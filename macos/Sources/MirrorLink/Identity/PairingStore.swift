@@ -37,10 +37,13 @@ public struct ScreenSize: Sendable, Equatable, Codable {
     /// In dp, Android's unit of length.
     public let width: Double
     public let height: Double
+    /// Pixels for each 160 dp. Nil in what an older Mirror saved.
+    public let dpi: Double?
 
     /// Nil for a size that no phone has: windows are made from it.
     init?(_ screen: PhoneScreen) {
         guard screen.dpi > 0 else { return nil }
+        dpi = Double(screen.dpi)
         width = Double(screen.width) * 160 / Double(screen.dpi)
         height = Double(screen.height) * 160 / Double(screen.dpi)
         guard (240...1200).contains(width), (240...1800).contains(height) else { return nil }

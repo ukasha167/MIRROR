@@ -18,6 +18,9 @@ struct DisplayScale: Equatable {
     static let zooms: ClosedRange<CGFloat> = 0.5...2.5
 
     let pixelsPerPoint: CGFloat
+    /// The density of the phone's own screen, once it is known. The display then has the same one: some apps
+    /// say that they adapt to another density and do not, and would keep the wrong size when they move.
+    var phoneDpi: CGFloat?
     /// Points on the Mac for each dp. At 1, Android's text is as large as the Mac's.
     var zoom: CGFloat = 1
 
@@ -25,6 +28,7 @@ struct DisplayScale: Equatable {
 
     /// The display for a picture of `points`. A large one gets fewer pixels, and a lower density with them.
     func display(for points: CGSize) -> ResizeDisplay {
+        if let phoneDpi { return display(for: points, dpi: phoneDpi) }
         let perPoint = min(pixelsPerPoint, CGFloat(MirrorMode.deskMaxSide) / max(points.width, points.height, 1))
         // The encoder wants even sizes.
         func even(_ length: CGFloat) -> UInt16 { UInt16(max(320, Int(length * perPoint) & ~1)) }
@@ -33,6 +37,13 @@ struct DisplayScale: Equatable {
         let dpi = dp > 0 ? (CGFloat(width) * 160 / dp).rounded() : 160 * perPoint
         // The phone refuses a density outside of 72 to 1000.
         return ResizeDisplay(width: width, height: even(points.height), dpi: UInt16(dpi.clamped(to: 72...1000)))
+    }
+
+    private func display(for points: CGSize, dpi: CGFloat) -> ResizeDisplay {
+        let longest = max(points.width, points.height) / zoom
+        let dpi = min(dpi, longest > 0 ? CGFloat(MirrorMode.deskMaxSide) * 160 / longest : dpi).rounded(.down).clamped(to: 72...1000)
+        func even(_ length: CGFloat) -> UInt16 { UInt16(max(320, Int((length / zoom * dpi / 320).rounded()) * 2)) }
+        return ResizeDisplay(width: even(points.width), height: even(points.height), dpi: UInt16(dpi))
     }
 
     /// How a phone of `dp` first shows: in 85% of the screen, but not larger than its text needs.

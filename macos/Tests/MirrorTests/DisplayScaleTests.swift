@@ -47,6 +47,29 @@ struct DisplayScaleTests {
         #expect(scale.display(for: .zero) == ResizeDisplay(width: 320, height: 320, dpi: 240))
     }
 
+    @Test("The display has the phone's own density at every size and zoom, and the layout stays")
+    func phoneDensity() {
+        var scale = DisplayScale.phone
+        scale.phoneDpi = 378
+        for zoom in [0.5, 0.74, 1, 1.6] {
+            scale.zoom = zoom
+            let display = scale.display(for: CGSize(width: 457 * zoom, height: 990 * zoom))
+            #expect(display.dpi == 378 && display.width == 1080 && abs(Int(display.height) - 2339) <= 1)
+        }
+        // More dp than fit into 2560 pixels.
+        scale.zoom = 1
+        let wide = scale.display(for: CGSize(width: 1400, height: 800))
+        #expect(wide.width <= 2560 && wide.dpi == 292)
+    }
+
+    @Test("A running session gets the phone's density as soon as it is known")
+    func learnsDensity() async {
+        let window = window(phoneShape: true)
+        window.phoneLearned(name: nil, size: nil, dpi: 378, corner: nil, resizes: false)
+        #expect(await linkEventually { session.resizes.last?.dpi == 378 })
+        withExtendedLifetime(window) {}
+    }
+
     @Test("A phone window opens with the phone's own layout, whole on the screen, and without the Mac's dock")
     func phone() {
         let window = window(phoneShape: true)

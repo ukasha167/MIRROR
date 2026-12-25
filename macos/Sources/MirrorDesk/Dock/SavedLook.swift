@@ -8,6 +8,8 @@ struct SavedPhone: Codable, Equatable, Sendable {
     var name: String?
     /// The size of its screen, in dp.
     var screen: CGSize?
+    /// Pixels for each 160 dp.
+    var dpi: Double?
     var look = PhoneLook()
 }
 
