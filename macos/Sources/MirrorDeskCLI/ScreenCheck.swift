@@ -101,16 +101,49 @@ struct ScreenCheck {
         window.chooseCard(task: calculator)
         try await wait("the app back from the phone") { window.frontApp.map { Int($0.task) == calculator } ?? false }
         print("ok: the switcher has the phone's app and brings it back")
-        try await tasks.end(calculator)
+        // Android put its own launcher under it.
+        window.pressOpenOnPhone()
+        try await isOnPhone(calculator, window, tasks, "after it came back")
+        // As a tap on the phone's media player: an app from the background opens here, and leaves at the first news,
+        // while Android still animates it. Not Calculator: it shows over the lock screen, which repairs its picture.
+        async let opened = shell("am", "start", "--display", "\(display)", "-n", Self.clock)
+        try await wait("Clock from the background") { window.frontApp.map { Int($0.task) == clock } ?? false }
+        window.pressOpenOnPhone()
+        _ = try await opened
+        try await isOnPhone(clock, window, tasks, "while it opens")
         guard onPhone.isEmpty else { throw CheckFailure("the phone's own screen has space for the Mac's bars") }
         print("ok: an app opened on the phone and gave its space back")
 
         try await back(window, tasks, display)
         try await hidden(window, tasks, display)
         window.close()
-        for _ in 0..<60 where try await tasks.display(of: clock) != 0 { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .seconds(1))
         guard try await sources(on: 0).isEmpty else { throw CheckFailure("an app kept space for the Mac's bars after the session") }
         print("ok: after the session no app has space for the Mac's bars")
+    }
+
+    /// Waits until the app is on the phone, and ends it there. Its picture has to be there too: otherwise the
+    /// phone shows it black.
+    private func isOnPhone(_ task: Int, _ window: MirrorWindowController, _ tasks: OwnTasks, _ moment: String) async throws {
+        for _ in 0..<60 where try await tasks.display(of: task) != 0 { try await Task.sleep(for: .milliseconds(50)) }
+        try await wait("Mirror Home after the app left \(moment)") { window.frontApp?.task == 0 }
+        try await Task.sleep(for: .seconds(1))
+        let picture = Self.display(ofPicture: task, in: try await shell("dumpsys", "SurfaceFlinger"))
+        try await tasks.end(task)
+        guard picture == 0 else { throw CheckFailure("\(moment): the app is on the phone, its picture on display \(picture ?? -1)") }
+        guard try await front(window.shownDisplay ?? -1) == HomeCheck.home else { throw CheckFailure("\(moment): Mirror Home is not in front") }
+        print("ok: an app went to the phone \(moment), with its picture")
+    }
+
+    /// From Android's tree of what it draws, where each display has a line and its tasks lines below that:
+    /// ` ├─ Display 0 name="..."#12` and ` │  │  ├─ Task=8708#216483 alpha=1`.
+    static func display(ofPicture task: Int, in dump: String) -> Int? {
+        var display: Int?
+        for line in dump.split(separator: "\n") {
+            if let found = line.firstMatch(of: /[├└]─ Display (\d+) name=/) { display = Int(found.1) }
+            if line.contains("─ Task=\(task)#") { return display }
+        }
+        return nil
     }
 
     private func open(_ component: String, _ window: MirrorWindowController, _ tasks: OwnTasks, _ display: Int) async throws -> Int {
