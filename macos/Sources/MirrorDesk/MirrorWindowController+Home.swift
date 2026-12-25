@@ -5,10 +5,6 @@ import MirrorRenderer
 /// stands there until the phone shows the real one.
 extension MirrorWindowController {
     private static let leaveTime = 0.22
-    /// Mirror Home opens in about 70 ms. After this the picture comes back whatever it shows.
-    private static let longestWait = 1.0
-    /// The same, from when the phone says that Home is in front.
-    private static let lastPictures = 0.4
 
     // MARK: - The bar at the bottom
 
@@ -153,12 +149,12 @@ extension MirrorWindowController {
     private func awaitHome() {
         guard let homeCover else { return }
         surface.awaitHome(behind: homeCover, like: watch?.home.last)
-        stopAwaiting(after: screen.isHome ? Self.lastPictures : Self.longestWait)
+        stopAwaiting(after: screen.isHome ? homeWait.pictures : homeWait.longest)
     }
 
     /// The phone says that Home is in front. Its picture may still be on the way.
     func homeCame() {
-        if homeLimit != nil { stopAwaiting(after: Self.lastPictures) }
+        if homeLimit != nil { stopAwaiting(after: homeWait.pictures) }
     }
 
     private func stopAwaiting(after time: Double) {

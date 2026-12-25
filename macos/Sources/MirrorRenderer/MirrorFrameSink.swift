@@ -80,13 +80,14 @@ public final class MirrorFrameSink: @unchecked Sendable {
     func release(at wanted: CGSize) {
         lock.withLock {
             guard blur != .none else { return }
-            if size == wanted { endBlur() } else { blur = .untilNewSize }
+            if size != wanted { blur = .untilNewSize } else if blur != .untilHome { endBlur() }
         }
     }
 
-    /// Ends the blur with the newest picture, whatever its size is.
+    /// Ends the blur with the newest picture, whatever its size is. Not on the way Home: the newest picture may
+    /// still be the old app, and `stopAwaitingHome` is the end of that.
     func releaseNow() {
-        lock.withLock { if blur != .none { endBlur() } }
+        lock.withLock { if blur != .none, blur != .untilHome { endBlur() } }
     }
 
     /// The picture comes out from behind the connect screen: blurred at first, then sharp.

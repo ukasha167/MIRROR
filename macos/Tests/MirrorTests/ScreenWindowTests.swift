@@ -124,9 +124,15 @@ struct ScreenWindowTests {
     @Test("After the way Home the old app never shows: the blurred Home stays until the phone's picture is Home")
     func noOldApp() async throws {
         try openApp()
+        // Longer than the test on a busy Mac.
+        window.homeWait = (60, 60)
         // A click takes the same way.
         window.homeBar(.ended(.home))
         #expect(await linkEventually { await !window.isLeaving })
+        #expect(window.surface.frames.isBlurred)
+        // The end of a resize, or a connection that is good again.
+        window.surface.releasePicture()
+        window.surface.releasePicture(at: CGSize(width: 64, height: 64))
         #expect(window.surface.frames.isBlurred)
         window.surface.frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture())
         #expect(window.surface.frames.isBlurred)
