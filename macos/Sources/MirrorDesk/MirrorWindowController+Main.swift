@@ -12,6 +12,7 @@ extension MirrorWindowController {
 
     func prepareMain() {
         guard let connect else { return }
+        prepareScreen()
         pin(connect, in: chrome.picture)
         chrome.isClear = true
         surface.isHidden = true
@@ -66,8 +67,9 @@ extension MirrorWindowController {
     // MARK: - The phone
 
     /// The phone told its size or its corners. `resizes`: the user has not chosen a size yet.
-    func phoneLearned(name: String?, size: CGSize?, corner: CGFloat?, resizes: Bool) {
+    func phoneLearned(name: String?, size: CGSize?, corner: CGFloat?, hole: PhoneLook.Hole? = nil, resizes: Bool) {
         if let name { window.title = name }
+        learned(PhoneBars(hole: hole))
         phoneCorner = corner
         if let size, size != phoneSize, size.width > 0, size.height > 0 {
             phoneSize = size
@@ -80,6 +82,7 @@ extension MirrorWindowController {
 
     func placeCorner() {
         chrome.phoneCorner = phoneCorner.map { ($0 * scale.zoom).rounded() } ?? ChromeLayout.corner
+        placeScreen()
         placeShadow()
     }
 
@@ -137,6 +140,7 @@ extension MirrorWindowController {
         if screen == nil || screen?.background == .picture {
             surface.isHidden = false
             chrome.isClear = false
+            showScreen(true)
             // It may have come long ago, behind "Ready".
             if covered, hasPicture { surface.sharpenPicture() }
         } else if !covered {
@@ -154,12 +158,14 @@ extension MirrorWindowController {
     private func hidePicture() {
         surface.isHidden = true
         chrome.isClear = true
+        showScreen(false)
     }
 
     func mainClosed() {
         blurWork?.cancel()
         connect?.waves.move(0)
         connect?.waves.setInView(false)
+        overlay?.statusBar.run(false)
         if let shadow {
             window.removeChildWindow(shadow)
             shadow.close()
@@ -168,6 +174,7 @@ extension MirrorWindowController {
 
     public func windowDidChangeOcclusionState(_ notification: Notification) {
         connect?.waves.setInView(window.occlusionState.contains(.visible))
+        runClock()
     }
 }
 

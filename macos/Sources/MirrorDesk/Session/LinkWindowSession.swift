@@ -9,6 +9,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case control(Data)
         case home
         case tasks(TaskRequest)
+        case screen(ScreenRequest)
         case resize(ResizeDisplay)
     }
 
@@ -104,6 +105,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 case .control(let message): try? await session.sendControl(message)
                 case .home: await self?.openHome(session, in: number)
                 case .tasks(let request): await self?.ask(request, session, in: number)
+                case .screen(let request): await self?.ask(request, session, in: number)
                 case .resize(let size):
                     let old = ScrcpyControlEncoder.resizeDisplay(width: Int(size.width), height: Int(size.height))
                     try? await session.resize(size, old: old)
@@ -148,6 +150,20 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func ask(_ request: TaskRequest) {
         _ = lock.withLock { run?.input }?.yield(.tasks(request))
+    }
+
+    public func ask(_ request: ScreenRequest) {
+        _ = lock.withLock { run?.input }?.yield(.screen(request))
+    }
+
+    private func ask(_ request: ScreenRequest, _ session: LinkSession, in number: Int) async {
+        do throws(LinkFailure) {
+            try await session.ask(request)
+        } catch .notSupported {
+            send(.noBars, in: number)
+        } catch {
+            // Without a connection nobody answers. The window asks again when the phone is back.
+        }
     }
 
     private func ask(_ request: TaskRequest, _ session: LinkSession, in number: Int) async {
@@ -216,6 +232,8 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
             }
         case .task(let answer):
             send(.task(answer), in: number)
+        case .screen(let news):
+            send(.screen(news), in: number)
         case .soundFailed(let failure):
             player?.restSound()
             send(.note("No phone sound: \(failure.localizedDescription)"), in: number)

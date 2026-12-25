@@ -29,6 +29,14 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let isMain: Bool
     let connect: ConnectView?
     let shadow: PhoneShadow?
+    /// What the Mac draws over the picture (see MirrorWindowController+Screen.swift).
+    let overlay: ScreenOverlay?
+    var screen = ScreenState()
+    private(set) var watch: PictureWatch?
+    /// Behind an app that is dragged up by the bar at the bottom.
+    let wall = NSView()
+    var isAppMoved = false
+    var leaving: Leaving?
     /// How the session does, for the connect screen.
     var onSession: (ConnectFacts.Session) -> Void = { _ in }
     /// False: `restartIfLost` waits. The Dock app gives up after a few failures.
@@ -108,6 +116,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         self.isMain = isMain
         connect = isMain ? ConnectView() : nil
         shadow = isMain ? PhoneShadow() : nil
+        overlay = isMain ? ScreenOverlay() : nil
         self.soloApp = app
         isPhone = phoneShape && app == nil && mode != .panelOff
         self.phoneSize = phoneSize ?? DisplayScale.usualPhone
@@ -183,8 +192,11 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         let frames = surface.frames
         let first = isMain ? FirstPicture { [weak self] in self?.firstPictureCame() } : nil
         firstPicture = first
+        let watch = isMain ? PictureWatch { [weak self] glance in Task { @MainActor in self?.seen(glance) } } : nil
+        self.watch = watch
         session.onPicture = { [onFrame] buffer in
             frames.submit(pixelBuffer: buffer)
+            watch?.came(buffer)
             first?.came(buffer)
             onFrame?()
         }
@@ -216,7 +228,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     func send(_ button: NavigationButtons.Button) {
         if isDesk, deskHandles(button) { return }
         switch button {
-        case .back: press(.back)
+        // Android drops keys on a hidden screen.
+        case .back: if screen.isHidden { session.ask(.goBack) } else { press(.back) }
         case .home: press(.home)
         case .recents: press(.appSwitch)
         case .notifications: session.sendControl(ScrcpyControlEncoder.expandNotificationPanel())

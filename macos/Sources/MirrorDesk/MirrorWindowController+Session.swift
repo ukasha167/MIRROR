@@ -32,6 +32,7 @@ extension MirrorWindowController {
         displayIsNew = false
         usesHome = soloApp == nil && session.hasHome
         lacksTasks = false
+        if isMain { forgetScreen() }
         startMode = currentMode
         let config = NativeMirrorConfig(mode: startMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
@@ -72,6 +73,10 @@ extension MirrorWindowController {
             switcher?.model.received(answer)
         case .noTasks:
             tasksAreMissing()
+        case .screen(let news):
+            received(news)
+        case .noBars:
+            barsAreMissing()
         case .note(let text):
             onStatus?(text)
         case .ended(let reason):
@@ -95,7 +100,7 @@ extension MirrorWindowController {
         }
         guard isDesk else { return }
         // The user may have changed the size before there was a session to tell.
-        if currentMode != startMode { sendDisplaySize() }
+        if currentMode != startMode { sendDisplaySize() } else { askForBars() }
         deskSessionStarted()
     }
 

@@ -8,6 +8,11 @@ package struct PictureSample: Equatable {
     private static let step = 20
     /// Black is 16.
     private static let nearlyBlack = 24
+    private static let pointerPoints = 12
+    /// White is 235.
+    private static let middleGrey = 125
+    /// About as high as the bars.
+    private static let topRows = 3, bottomRows = 2
 
     private let points: [UInt8]
 
@@ -34,6 +39,19 @@ package struct PictureSample: Equatable {
 
     /// Black but for a few points. A new display shows that until its first app has drawn, with the pointer on it.
     package var isEmpty: Bool { points.count { $0 > Self.nearlyBlack } * 20 < points.count }
+
+    /// Black but for the pointer, which covers few points.
+    private var isBlack: Bool { points.count { $0 > Self.nearlyBlack } <= Self.pointerPoints }
+
+    /// `old`: a brightness in the middle keeps what it was, so that the letters do not flicker.
+    func glance(after old: PictureGlance?) -> PictureGlance {
+        func isLight(_ part: ArraySlice<UInt8>, _ was: Bool?) -> Bool {
+            let mean = part.reduce(0) { $0 + Int($1) } / max(1, part.count)
+            return mean > (was == true ? Self.middleGrey - Self.step : Self.middleGrey + Self.step)
+        }
+        return PictureGlance(isBlack: isBlack, topIsLight: isLight(points.prefix(Self.topRows * Self.columns), old?.topIsLight),
+                             bottomIsLight: isLight(points.suffix(Self.bottomRows * Self.columns), old?.bottomIsLight))
+    }
 
     /// The part of the points that changed, 0 to 1.
     func change(from old: PictureSample) -> Double {

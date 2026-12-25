@@ -35,6 +35,9 @@ public protocol WindowSession: AnyObject, Sendable {
     /// Asks about the apps on the display, in order with `sendControl`. The answers come as `task`
     /// events, or as `noTasks` when the phone cannot. Without a connection there is no answer.
     func ask(_ request: TaskRequest)
+    /// Asks for something about what the display shows, in order with `sendControl`. The answers come as
+    /// `screen` events, or as `noBars` when the helper is too old to keep space free.
+    func ask(_ request: ScreenRequest)
 }
 
 extension WindowSession {
@@ -42,6 +45,7 @@ extension WindowSession {
     public var hasTasks: Bool { false }
     public func openHome() {}
     public func ask(_ request: TaskRequest) {}
+    public func ask(_ request: ScreenRequest) {}
 }
 
 public enum WindowSessionEvent: Equatable, Sendable {
@@ -60,6 +64,9 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case task(LinkSession.TaskAnswer)
     /// The helper on the phone is too old for the App Switcher.
     case noTasks
+    case screen(LinkSession.ScreenNews)
+    /// The helper on the phone is too old for bars drawn by the Mac.
+    case noBars
     /// Something the user may want to know. The session goes on.
     case note(String)
     /// The session is over.

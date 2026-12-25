@@ -19,6 +19,13 @@ public final class MirrorSurfaceView: NSView {
     public var onControl: (@Sendable (Data) -> Void)?
     /// Files dropped on the view. When nil, the view refuses drops.
     public var onDropFiles: (([URL]) -> Void)?
+    /// A swipe back from an edge. The window draws the arrow and goes back.
+    public var onBackSwipe: ((BackSwipe) -> Void)?
+    /// False: the edges belong to the app, as on Home, which has nothing to go back to.
+    public var takesBackSwipes = false
+    // See MirrorSurfaceView+Edge.swift.
+    var heldClick: HeldClick?
+    var heldScroll: HeldScroll?
     private var scroll = TrackpadScrollTranslator(screen: .zero)
     private var pinch = PinchTranslator(screen: .zero)
     /// The keys that the phone holds down: the Mac's key code and Android's.
@@ -57,7 +64,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     /// Tests replace it.
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    package var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// The view changes its size, and the apps on the display their layout. Until the picture for it
     /// comes, the last one fills the view behind a blur. Reduce Motion leaves the blur out.
@@ -115,14 +122,20 @@ public final class MirrorSurfaceView: NSView {
 
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        if !edgeDown(event) { press(event) }
+    }
+
+    func press(_ event: NSEvent) {
         emitTouch(action: .down, event: event, pressure: 1.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: ScrcpyControlEncoder.primaryButtonMask)
     }
 
     public override func mouseDragged(with event: NSEvent) {
+        if edgeDragged(event) { return }
         emitTouch(action: .move, event: event, pressure: 1.0, actionButton: 0, buttons: ScrcpyControlEncoder.primaryButtonMask)
     }
 
     public override func mouseUp(with event: NSEvent) {
+        if edgeUp() { return }
         emitTouch(action: .up, event: event, pressure: 0.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: 0)
     }
 
@@ -132,15 +145,21 @@ public final class MirrorSurfaceView: NSView {
     }
 
     public override func scrollWheel(with event: NSEvent) {
-        guard let (x, y, w, h) = mappedPosition(from: event) else { return }
+        if edgeScrolled(event) { return }
+        scroll(Self.phase(of: event), at: event.locationInWindow, by: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY))
+    }
+
+    /// `location` in the window, `delta` in points or, for a mouse wheel, in lines.
+    func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector) {
+        guard let (x, y, w, h) = mappedPosition(location) else { return }
         let fit = videoRect
         // Points to phone pixels, so content moves under the fingers at the same speed.
         let scale = fit.width > 0 ? CGFloat(w) / fit.width : 1
         let outputs = scroll.handle(
-            phase: Self.phase(of: event),
+            phase: phase,
             location: CGPoint(x: CGFloat(x), y: CGFloat(y)),
-            delta: CGVector(dx: event.scrollingDeltaX * scale, dy: event.scrollingDeltaY * scale),
-            wheelDelta: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY)
+            delta: CGVector(dx: delta.dx * scale, dy: delta.dy * scale),
+            wheelDelta: delta
         )
         for output in outputs {
             switch output {
@@ -257,11 +276,13 @@ public final class MirrorSurfaceView: NSView {
         onControl?(ScrcpyControlEncoder.injectTouch(action: action, x: x, y: y, screenWidth: w, screenHeight: h, pressure: pressure, actionButton: actionButton, buttons: buttons))
     }
 
-    private func mappedPosition(from event: NSEvent) -> (Int32, Int32, UInt16, UInt16)? {
+    private func mappedPosition(from event: NSEvent) -> (Int32, Int32, UInt16, UInt16)? { mappedPosition(event.locationInWindow) }
+
+    private func mappedPosition(_ location: CGPoint) -> (Int32, Int32, UInt16, UInt16)? {
         let wInt = Int(videoSize.width.rounded())
         let hInt = Int(videoSize.height.rounded())
         guard wInt > 0, hInt > 0, bounds.width > 0, bounds.height > 0 else { return nil }
-        let local = convert(event.locationInWindow, from: nil)
+        let local = convert(location, from: nil)
         let fit = videoRect
         guard fit.width > 0, fit.height > 0 else { return nil }
         let nx = max(0.0, min(1.0, (local.x - fit.minX) / fit.width))

@@ -1,0 +1,151 @@
+import AppKit
+import CoreVideo
+import Testing
+@testable import MirrorDesk
+@testable import MirrorLink
+@testable import MirrorRenderer
+
+/// The rules behind the parts that the Mac draws over the phone's picture.
+@MainActor
+@Suite("Bars and gestures over the picture", .timeLimit(.minutes(1)))
+struct ScreenPartsTests {
+    static func app(_ task: UInt32 = 11, hidesTop: Bool = false, hidesBottom: Bool = false) -> FrontApp {
+        FrontApp(task: task, app: "com.example.app\(task)", label: "App \(task)", hidesTopBar: hidesTop, hidesBottomBar: hidesBottom)
+    }
+    static let home = FrontApp(task: 0, app: "", label: "", hidesTopBar: false, hidesBottomBar: false)
+    static let bars = LinkSession.ScreenNews.bars(BarsReserved(outcome: .done, detail: ""))
+
+    @Test("The status bar ends under the camera, in the pixels of the display")
+    func space() {
+        let pixel = PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41.5, height: 41.1))
+        #expect(pixel.top == 45 && pixel.request(dpi: 420) == ReserveBars(top: 118, bottom: 63))
+        #expect(PhoneBars().top == 28)
+        // A crafted hole cannot take the whole screen.
+        #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 900)).top == 80)
+    }
+
+    @Test("Bars show when the apps leave space, and go while a film hides them")
+    func shows() {
+        var state = ScreenState()
+        #expect(!state.showsStatusBar && !state.takesBackSwipes)
+        _ = state.received(Self.bars)
+        _ = state.received(.front(Self.app()))
+        #expect(state.showsStatusBar && state.showsHomeBar && state.takesBackSwipes)
+        _ = state.received(.front(Self.app(hidesTop: true, hidesBottom: true)))
+        #expect(!state.showsStatusBar && !state.showsHomeBar && state.takesBackSwipes)
+        _ = state.received(.front(Self.home))
+        #expect(state.showsStatusBar && !state.showsHomeBar && !state.takesBackSwipes)
+        _ = state.received(.bars(BarsReserved(outcome: .notSupported, detail: "")))
+        #expect(!state.showsStatusBar)
+    }
+
+    @Test("A black picture is asked about once, and only the phone's yes brings the card")
+    func hidden() {
+        var state = ScreenState()
+        _ = state.received(.front(Self.app()))
+        #expect(state.seen(PictureGlance(isBlack: true)) == .checkHidden && !state.isHidden)
+        #expect(state.seen(PictureGlance(isBlack: true)) == nil)
+        _ = state.received(.hidden(HiddenResult(task: 11, hidden: false)))
+        #expect(!state.isHidden)
+        // Another app over the black one is black too.
+        #expect(state.received(.front(Self.app(12))) == .checkHidden)
+        _ = state.received(.hidden(HiddenResult(task: 11, hidden: true)))
+        #expect(!state.isHidden)
+        _ = state.received(.hidden(HiddenResult(task: 12, hidden: true)))
+        #expect(state.isHidden)
+        #expect(state.seen(PictureGlance(topIsLight: true)) == nil && !state.isHidden)
+        // The answer comes late, and the app shows something again.
+        _ = state.received(.hidden(HiddenResult(task: 12, hidden: true)))
+        #expect(!state.isHidden)
+    }
+
+    @Test("A swipe back is flat, goes inwards and far enough, and can be taken back")
+    func edge() throws {
+        #expect(EdgeSwipe(x: 100, width: 400) == nil)
+        var left = try #require(EdgeSwipe(x: 10, width: 400))
+        #expect(left.move(CGVector(dx: 4, dy: 0)) == .wait && left.move(CGVector(dx: 6, dy: 1)) == .back(10) && !left.goesBack)
+        #expect(left.move(CGVector(dx: 50, dy: 40)) == .back(60) && left.goesBack)
+        #expect(left.move(CGVector(dx: -30, dy: 0)) == .back(30) && !left.goesBack)
+        var right = try #require(EdgeSwipe(x: 390, width: 400))
+        #expect(right.move(CGVector(dx: -60, dy: 0)) == .back(60) && right.goesBack)
+        var list = try #require(EdgeSwipe(x: 10, width: 400))
+        #expect(list.move(CGVector(dx: 5, dy: 9)) == .pass)
+        var outwards = try #require(EdgeSwipe(x: 10, width: 400))
+        #expect(outwards.move(CGVector(dx: -9, dy: 0)) == .pass)
+    }
+
+    @Test("The bar: a click and a drag up go Home, a short drag does not, and a resting hand opens the switcher")
+    func homeDrag() {
+        func drag(_ steps: [(Double, CGFloat)], end: Double) -> HomeDrag.End {
+            var drag = HomeDrag()
+            for (time, up) in steps { drag.move(to: CGVector(dx: 0, dy: up), at: time) }
+            return drag.end(at: end)
+        }
+        #expect(drag([], end: 0.1) == .home && drag([(0.05, 2)], end: 0.1) == .home)
+        #expect(drag([(0.1, 20), (0.5, 40), (0.6, 40)], end: 0.65) == .nothing)
+        #expect(drag([(0.1, 60), (0.5, 120), (0.6, 121)], end: 0.65) == .home)
+        // Quick and short.
+        #expect(drag([(0.02, 20), (0.04, 40), (0.06, 60)], end: 0.07) == .home)
+        // Thrown back down.
+        #expect(drag([(0.1, 60), (0.4, 200), (0.42, 160), (0.44, 100)], end: 0.45) == .nothing)
+        var rests = HomeDrag()
+        rests.move(to: CGVector(dx: 0, dy: 150), at: 0.2)
+        rests.move(to: CGVector(dx: 1, dy: 151), at: 0.4)
+        #expect(!rests.rests(at: 0.4) && rests.rests(at: 0.51))
+        rests.move(to: CGVector(dx: 0, dy: 30), at: 0.6)
+        #expect(!rests.rests(at: 1))
+    }
+
+    @Test("The app under the hand gets smaller and stays in the middle")
+    func place() {
+        let size = CGSize(width: 400, height: 800)
+        #expect(HomeDrag.place(CGVector(dx: 30, dy: 0), in: size) == (1, .zero))
+        #expect(HomeDrag.place(CGVector(dx: 0, dy: -50), in: size) == (1, .zero))
+        let (scale, move) = HomeDrag.place(CGVector(dx: 0, dy: 400), in: size)
+        #expect(abs(scale - 0.65) < 0.001 && abs(move.dx - 70) < 0.001 && move.dy == 240)
+        #expect(HomeDrag.place(CGVector(dx: 0, dy: 5000), in: size).scale == 0.35)
+    }
+
+    @Test("The clock has the phone's time zone and format, and each battery its symbol")
+    func statusBar() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000) // 08:00 UTC
+        func status(_ clock24: Bool, _ zone: String) -> PhoneStatus {
+            PhoneStatus(battery: 80, charging: false, wifi: 3, mobile: 255, clock24: clock24, timeZone: zone)
+        }
+        #expect(StatusBarView.time(date, status(true, "Asia/Karachi")) == "13:00")
+        #expect(StatusBarView.time(date, status(false, "Asia/Karachi")) == "1:00")
+        #expect(StatusBarView.time(date, status(true, "No/Where")) == StatusBarView.time(date, nil))
+        #expect(StatusBarView.batterySymbol(0.05, charging: false) == "battery.0percent")
+        #expect(StatusBarView.batterySymbol(0.8, charging: false) == "battery.75percent")
+        for name in [0, 25, 50, 75, 100].map({ "battery.\($0)percent" }) + ["battery.100percent.bolt", "wifi", "cellularbars", "eye.slash"] {
+            #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+        }
+        let view = StatusBarView(frame: CGRect(x: 0, y: 0, width: 340, height: 34))
+        view.now = { date }
+        view.status = status(true, "Asia/Karachi")
+        #expect(view.timeShown == "13:00" && view.accessibilityLabel() == "Phone: 13:00, battery 80 percent" && !view.isRunning)
+        view.run(true)
+        #expect(view.isRunning)
+        view.run(false)
+        #expect(!view.isRunning)
+    }
+
+    @Test("The watch reports a change once, looks at the last picture too, and leaves the rest alone")
+    func watch() async throws {
+        let seen = LinkBox<[PictureGlance]>([])
+        let watch = PictureWatch { glance in seen.edit { $0.append(glance) } }
+        let (bright, black) = (try MirrorFrameSinkTests.picture(), try MirrorFrameSinkTests.empty())
+        watch.came(bright)
+        #expect(seen.value.map(\.isBlack) == [false])
+        // Within the pause: one look at the last of them.
+        for picture in [bright, bright, black] { watch.came(picture) }
+        #expect(seen.value.count == 1)
+        #expect(await linkEventually { seen.value.map(\.isBlack) == [false, true] })
+        watch.came(black)
+        try await Task.sleep(for: .seconds(2 * PictureWatch.pause))
+        #expect(seen.value.count == 2)
+        watch.reset()
+        watch.came(black)
+        #expect(await linkEventually { seen.value.count == 3 })
+    }
+}

@@ -21,6 +21,8 @@ struct MirrorWindowStatusTests {
         let hasHome: Bool
         let hasTasks: Bool
         private(set) var asked: [TaskRequest] = []
+        private(set) var askedScreen: [ScreenRequest] = []
+        func ask(_ request: ScreenRequest) { askedScreen.append(request) }
         private(set) var resizes: [ResizeDisplay] = []
         func resize(_ size: ResizeDisplay) { resizes.append(size) }
         func ask(_ request: TaskRequest) { asked.append(request) }

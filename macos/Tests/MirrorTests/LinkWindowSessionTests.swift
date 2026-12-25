@@ -196,6 +196,44 @@ struct LinkWindowSessionTests {
         #expect(await phone.count(.listTasks) == 0)
     }
 
+    @Test("News about the screen arrives, and requests go out in order with the input")
+    func screen() async throws {
+        try await start()
+        session.sendControl(Data([1]))
+        session.ask(.reserveBars(ReserveBars(top: 118, bottom: 63)))
+        session.ask(.checkHidden)
+        session.ask(.goBack)
+        session.ask(.openOnPhone(OpenOnPhone(task: 11)))
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { await phone.count(.scrcpyControl) == 2 })
+        let screen: [LinkMessageType] = [.reserveBars, .checkHidden, .goBack, .openOnPhone]
+        let order = await phone.received.map(\.payload.messageType).filter { screen.contains($0) || $0 == .scrcpyControl }
+        #expect(order == [.scrcpyControl] + screen + [.scrcpyControl])
+
+        let front = FrontApp(task: 11, app: "com.example.app", label: "App", hidesTopBar: false, hidesBottomBar: true)
+        let status = PhoneStatus(battery: 80, charging: true, wifi: 4, mobile: 255, clock24: true, timeZone: "Europe/Berlin")
+        await phone.sendControl(front)
+        await phone.sendControl(status)
+        await phone.sendControl(BarsReserved(outcome: .done, detail: ""))
+        await phone.sendControl(HiddenResult(task: 11, hidden: true))
+        await phone.sendControl(BackResult(outcome: .done, detail: ""))
+        await phone.sendControl(OpenedOnPhone(outcome: .done, detail: ""))
+        let news: [LinkSession.ScreenNews] = [
+            .front(front), .status(status), .bars(BarsReserved(outcome: .done, detail: "")), .hidden(HiddenResult(task: 11, hidden: true)),
+            .back(BackResult(outcome: .done, detail: "")), .openedOnPhone(OpenedOnPhone(outcome: .done, detail: "")),
+        ]
+        #expect(await linkEventually { events.value.compactMap { if case .screen(let each) = $0 { each } else { nil } } == news })
+    }
+
+    @Test("A helper of version 1.3 is not asked for space, and the window hears that")
+    func screenOnOldHelper() async throws {
+        await phone.change { $0.minor = 3 }
+        try await start()
+        session.ask(.reserveBars(ReserveBars(top: 118, bottom: 63)))
+        #expect(await linkEventually { events.value.contains(.noBars) })
+        #expect(await phone.count(.reserveBars) == 0)
+    }
+
     @Test("A move between USB and Wi-Fi keeps the display and shows no gap in the events")
     func moves() async throws {
         try await start()

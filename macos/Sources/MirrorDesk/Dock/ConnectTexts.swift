@@ -93,7 +93,7 @@ struct ConnectTexts: View {
     }
 }
 
-private struct MainButton: ViewModifier {
+struct MainButton: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content.buttonStyle(.glass).controlSize(.large)

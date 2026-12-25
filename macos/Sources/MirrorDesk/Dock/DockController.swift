@@ -120,6 +120,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.connect?.onAction = { [weak self] in self?.act($0) }
         window.lastApp = lastApp
         window.phoneCorner = phone?.look.corner.map { CGFloat($0) }
+        window.learned(PhoneBars(hole: phone?.look.hole))
         window.connect?.setWallpaper(phone?.look.picture())
         window.keepToolbar(keepsToolbar)
         window.show(connector.screen)
@@ -150,7 +151,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     private func phoneChanged(_ phone: SavedPhone?) {
         window?.connect?.setWallpaper(phone?.look.picture())
         window?.phoneLearned(name: phone?.name ?? "Mirror", size: phone?.screen, corner: phone?.look.corner.map { CGFloat($0) },
-                             resizes: WindowPlace.load() == nil)
+                             hole: phone?.look.hole, resizes: WindowPlace.load() == nil)
     }
 
     /// A session ended or did not start.

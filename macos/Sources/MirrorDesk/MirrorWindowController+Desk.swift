@@ -200,6 +200,7 @@ extension MirrorWindowController {
     func sendDisplaySize() {
         guard case .desk(let width, let height, let dpi) = currentMode else { return }
         session.resize(ResizeDisplay(width: UInt16(width), height: UInt16(height), dpi: UInt16(dpi)))
+        askForBars()
         surface.releasePicture(at: CGSize(width: width, height: height))
         let work = DispatchWorkItem { [weak self] in self?.surface.releasePicture() }
         resizeWork = work
