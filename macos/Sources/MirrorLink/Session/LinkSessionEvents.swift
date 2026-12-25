@@ -7,6 +7,14 @@ public enum TaskRequest: Equatable, Sendable {
     case command(TaskCommand)
 }
 
+/// What the Mac may ask about the display itself.
+public enum ScreenRequest: Equatable, Sendable {
+    case reserveBars(ReserveBars)
+    case checkHidden
+    case goBack
+    case openOnPhone(OpenOnPhone)
+}
+
 extension LinkSession {
     /// Session ids of Mirror start with `4d52`, "MR", so that nobody takes them for another program's.
     static func newID() -> UUID {
@@ -25,6 +33,8 @@ extension LinkSession {
         case home(HomeResult)
         /// An answer to `ask`.
         case task(TaskAnswer)
+        /// News about the display or the phone, or an answer to a `ScreenRequest`.
+        case screen(ScreenNews)
         /// The picture goes on without sound.
         case soundFailed(LinkFailure)
         /// Comes with each change. A session starts out `good`.
@@ -48,6 +58,28 @@ extension LinkSession {
             case .taskList(let list): self = .list(list)
             case .taskPicture(let picture): self = .picture(picture)
             case .taskResult(let result): self = .result(result)
+            default: return nil
+            }
+        }
+    }
+
+    public enum ScreenNews: Equatable, Sendable {
+        case front(FrontApp)
+        case status(PhoneStatus)
+        case bars(BarsReserved)
+        case hidden(HiddenResult)
+        case back(BackResult)
+        case openedOnPhone(OpenedOnPhone)
+
+        /// Nil for every other message.
+        init?(_ message: LinkMessage) {
+            switch message {
+            case .frontApp(let front): self = .front(front)
+            case .phoneStatus(let status): self = .status(status)
+            case .barsReserved(let bars): self = .bars(bars)
+            case .hiddenResult(let hidden): self = .hidden(hidden)
+            case .backResult(let back): self = .back(back)
+            case .openedOnPhone(let opened): self = .openedOnPhone(opened)
             default: return nil
             }
         }

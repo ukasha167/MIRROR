@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 3
+    public static let minor: UInt8 = 4
 }
 
 /// The largest payload in bytes.
@@ -111,6 +111,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case taskPicture = 68
     case taskCommand = 69
     case taskResult = 70
+    case frontApp = 71
+    case reserveBars = 72
+    case barsReserved = 73
+    case checkHidden = 74
+    case hiddenResult = 75
+    case goBack = 76
+    case backResult = 77
+    case openOnPhone = 78
+    case openedOnPhone = 79
+    case phoneStatus = 80
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -126,6 +136,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .taskPicture: 2
         case .taskCommand: 2
         case .taskResult: 2
+        case .frontApp: 4
+        case .reserveBars: 4
+        case .barsReserved: 4
+        case .checkHidden: 4
+        case .hiddenResult: 4
+        case .goBack: 4
+        case .backResult: 4
+        case .openOnPhone: 4
+        case .openedOnPhone: 4
+        case .phoneStatus: 4
         default: 0
         }
     }
@@ -162,6 +182,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .taskPicture: .phone
         case .taskCommand: .mac
         case .taskResult: .phone
+        case .frontApp: .phone
+        case .reserveBars: .mac
+        case .barsReserved: .phone
+        case .checkHidden: .mac
+        case .hiddenResult: .phone
+        case .goBack: .mac
+        case .backResult: .phone
+        case .openOnPhone: .mac
+        case .openedOnPhone: .phone
+        case .phoneStatus: .phone
         }
     }
 
@@ -198,6 +228,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .taskPicture: .control
         case .taskCommand: .control
         case .taskResult: .control
+        case .frontApp: .control
+        case .reserveBars: .control
+        case .barsReserved: .control
+        case .checkHidden: .control
+        case .hiddenResult: .control
+        case .goBack: .control
+        case .backResult: .control
+        case .openOnPhone: .control
+        case .openedOnPhone: .control
+        case .phoneStatus: .control
         }
     }
 }
@@ -233,6 +273,16 @@ public enum LinkMessage: Sendable, Equatable {
     case taskPicture(TaskPicture)
     case taskCommand(TaskCommand)
     case taskResult(TaskResult)
+    case frontApp(FrontApp)
+    case reserveBars(ReserveBars)
+    case barsReserved(BarsReserved)
+    case checkHidden(CheckHidden)
+    case hiddenResult(HiddenResult)
+    case goBack(GoBack)
+    case backResult(BackResult)
+    case openOnPhone(OpenOnPhone)
+    case openedOnPhone(OpenedOnPhone)
+    case phoneStatus(PhoneStatus)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -266,6 +316,16 @@ public enum LinkMessage: Sendable, Equatable {
         case .taskPicture: self = .taskPicture(try TaskPicture(from: &reader))
         case .taskCommand: self = .taskCommand(try TaskCommand(from: &reader))
         case .taskResult: self = .taskResult(try TaskResult(from: &reader))
+        case .frontApp: self = .frontApp(try FrontApp(from: &reader))
+        case .reserveBars: self = .reserveBars(try ReserveBars(from: &reader))
+        case .barsReserved: self = .barsReserved(try BarsReserved(from: &reader))
+        case .checkHidden: self = .checkHidden(CheckHidden(from: &reader))
+        case .hiddenResult: self = .hiddenResult(try HiddenResult(from: &reader))
+        case .goBack: self = .goBack(GoBack(from: &reader))
+        case .backResult: self = .backResult(try BackResult(from: &reader))
+        case .openOnPhone: self = .openOnPhone(try OpenOnPhone(from: &reader))
+        case .openedOnPhone: self = .openedOnPhone(try OpenedOnPhone(from: &reader))
+        case .phoneStatus: self = .phoneStatus(try PhoneStatus(from: &reader))
         }
     }
 
@@ -301,6 +361,16 @@ public enum LinkMessage: Sendable, Equatable {
         case .taskPicture(let payload): payload
         case .taskCommand(let payload): payload
         case .taskResult(let payload): payload
+        case .frontApp(let payload): payload
+        case .reserveBars(let payload): payload
+        case .barsReserved(let payload): payload
+        case .checkHidden(let payload): payload
+        case .hiddenResult(let payload): payload
+        case .goBack(let payload): payload
+        case .backResult(let payload): payload
+        case .openOnPhone(let payload): payload
+        case .openedOnPhone(let payload): payload
+        case .phoneStatus(let payload): payload
         }
     }
 }
@@ -1046,5 +1116,217 @@ public struct TaskResult: LinkPayload {
         try writer.u32(task, "task")
         try writer.enumeration(outcome, "outcome")
         try writer.string(detail, "detail")
+    }
+}
+
+public struct FrontApp: LinkPayload {
+    public static let type = LinkMessageType.frontApp
+    public var task: UInt32
+    public var app: String
+    public var label: String
+    public var hidesTopBar: Bool
+    public var hidesBottomBar: Bool
+
+    public init(task: UInt32, app: String, label: String, hidesTopBar: Bool, hidesBottomBar: Bool) {
+        self.task = task
+        self.app = app
+        self.label = label
+        self.hidesTopBar = hidesTopBar
+        self.hidesBottomBar = hidesBottomBar
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+        app = try reader.string("app")
+        label = try reader.string("label")
+        hidesTopBar = try reader.bool("hidesTopBar")
+        hidesBottomBar = try reader.bool("hidesBottomBar")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+        try writer.string(app, "app")
+        try writer.string(label, "label")
+        try writer.bool(hidesTopBar, "hidesTopBar")
+        try writer.bool(hidesBottomBar, "hidesBottomBar")
+    }
+}
+
+public struct ReserveBars: LinkPayload {
+    public static let type = LinkMessageType.reserveBars
+    public var top: UInt16
+    public var bottom: UInt16
+
+    public init(top: UInt16, bottom: UInt16) {
+        self.top = top
+        self.bottom = bottom
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        top = try reader.u16("top")
+        bottom = try reader.u16("bottom")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u16(top, "top")
+        try writer.u16(bottom, "bottom")
+    }
+}
+
+public struct BarsReserved: LinkPayload {
+    public static let type = LinkMessageType.barsReserved
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(outcome: TaskOutcome, detail: String) {
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct CheckHidden: LinkPayload {
+    public static let type = LinkMessageType.checkHidden
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct HiddenResult: LinkPayload {
+    public static let type = LinkMessageType.hiddenResult
+    public var task: UInt32
+    public var hidden: Bool
+
+    public init(task: UInt32, hidden: Bool) {
+        self.task = task
+        self.hidden = hidden
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+        hidden = try reader.bool("hidden")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+        try writer.bool(hidden, "hidden")
+    }
+}
+
+public struct GoBack: LinkPayload {
+    public static let type = LinkMessageType.goBack
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct BackResult: LinkPayload {
+    public static let type = LinkMessageType.backResult
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(outcome: TaskOutcome, detail: String) {
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct OpenOnPhone: LinkPayload {
+    public static let type = LinkMessageType.openOnPhone
+    public var task: UInt32
+
+    public init(task: UInt32) {
+        self.task = task
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+    }
+}
+
+public struct OpenedOnPhone: LinkPayload {
+    public static let type = LinkMessageType.openedOnPhone
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(outcome: TaskOutcome, detail: String) {
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct PhoneStatus: LinkPayload {
+    public static let type = LinkMessageType.phoneStatus
+    public var battery: UInt8
+    public var charging: Bool
+    public var wifi: UInt8
+    public var mobile: UInt8
+    public var clock24: Bool
+    public var timeZone: String
+
+    public init(battery: UInt8, charging: Bool, wifi: UInt8, mobile: UInt8, clock24: Bool, timeZone: String) {
+        self.battery = battery
+        self.charging = charging
+        self.wifi = wifi
+        self.mobile = mobile
+        self.clock24 = clock24
+        self.timeZone = timeZone
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        battery = try reader.u8("battery")
+        charging = try reader.bool("charging")
+        wifi = try reader.u8("wifi")
+        mobile = try reader.u8("mobile")
+        clock24 = try reader.bool("clock24")
+        timeZone = try reader.string("timeZone")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(battery, "battery")
+        try writer.bool(charging, "charging")
+        try writer.u8(wifi, "wifi")
+        try writer.u8(mobile, "mobile")
+        try writer.bool(clock24, "clock24")
+        try writer.string(timeZone, "timeZone")
     }
 }

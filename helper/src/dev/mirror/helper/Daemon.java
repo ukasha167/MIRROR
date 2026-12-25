@@ -41,7 +41,9 @@ final class Daemon {
         Timers timers = new SystemTimers();
         children = new ScrcpyStarter(files, timers);
         home = new HomeLauncher(timers);
-        helper = new Helper(identity, timers, children, home, new AndroidTasks(), TcpCork::new, OwnScreen::read,
+        AndroidTasks tasks = new AndroidTasks();
+        PhoneParts phone = new PhoneParts(home, tasks, new AndroidScreen(tasks), new AndroidData(timers));
+        helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
     }
 

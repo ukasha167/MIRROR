@@ -1,0 +1,51 @@
+package dev.mirror.helper;
+
+import java.util.List;
+
+/**
+ * What a display shows, and what the helper changes about it. Every call may take some ms.
+ *
+ * Each call throws UnsupportedOperationException when this Android version lacks what it needs, and
+ * another RuntimeException when Android refuses. As with AppTasks, whoever calls checks first that a task
+ * is the session's own.
+ */
+interface AppScreen {
+    /** The app in front, or Front.HOME for Mirror Home. Null while neither is visible, as between two apps. */
+    Front front(int displayId);
+
+    /** Every task on this display, launchers too. */
+    List<Integer> tasks(int displayId);
+
+    /** Keeps this many pixels free at the top and the bottom of a task. 0 and 0 gives them back. */
+    void reserve(int task, int top, int bottom);
+
+    /** Takes a picture of a visible task. True when its app blocks that. */
+    boolean isHidden(int task);
+
+    /** Moves a task to the front of the phone's own screen. */
+    void openOnPhone(int task);
+
+    /** Back, without a key. */
+    void goBack(int displayId);
+
+    /** Calls changed on any thread, often, after something about any app changed. The result ends that. */
+    Runnable watch(Runnable changed);
+
+    final class Front {
+        static final Front HOME = new Front(0, "", false, false);
+
+        final int task;
+        final String packageName;
+        /** The app asks Android to hide its status bar. */
+        final boolean hidesTop;
+        /** The same for the navigation bar. */
+        final boolean hidesBottom;
+
+        Front(int task, String packageName, boolean hidesTop, boolean hidesBottom) {
+            this.task = task;
+            this.packageName = packageName;
+            this.hidesTop = hidesTop;
+            this.hidesBottom = hidesBottom;
+        }
+    }
+}

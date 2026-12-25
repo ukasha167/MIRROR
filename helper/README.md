@@ -74,6 +74,8 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 - Each task request reads the list of the session's display again. A task that is not on it at that moment is refused.
 - Android keeps a picture of a hidden app only if someone took it before. So the helper takes one of each visible app before Home, before an app starts from the Mac, before a switch and for each list. Home and the app wait for it 250 ms at most. The helper itself keeps no picture and writes none to a file.
 - When a session ends, its apps move to the phone's own display, behind everything there, and keep running. Then the display closes. Without this, Android would put them in front. The display waits for it 1 s at most. A session whose scrcpy-server died has no display left, and Android puts its apps in front.
+- The screen messages use hidden calls too (`AndroidScreen.java`, `AndroidBack.java`, `AndroidData.java`), tried on Android 17 only. The space for bars belongs to each app's task, and Android takes it back when the helper ends. The helper listens to Android's news about tasks only while a session is open.
+- The status costs two short processes a minute while a session is open, and none without one.
 - `CloseSession` for an id the helper does not hold is answered with `SessionEnded`.
 - `parameterSets` and `data` are H.264 or H.265 in Annex B format. PCM is 48 kHz stereo, signed 16-bit, little-endian. `setup` for Opus is its `OpusHead`.
 - `VideoFrame.timeUs`, `AudioPacket.timeUs` and `Pong.phoneTimeUs` are the same clock.

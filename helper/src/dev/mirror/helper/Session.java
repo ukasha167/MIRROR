@@ -43,6 +43,8 @@ final class Session implements ChildListener {
     private final SessionVideo video;
     private final SessionHome home;
     final SessionTasks tasks;
+    final SessionScreen screen;
+    private final SessionStatus status;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;
@@ -56,14 +58,17 @@ final class Session implements ChildListener {
     private Timers.Timer startLimit;
     private Timers.Timer beat;
 
-    Session(SessionRequest request, Timers timers, HomeScreen homeScreen, AppTasks appTasks, TaskWorkers workers,
+    Session(SessionRequest request, Timers timers, PhoneParts phone, TaskWorkers workers,
             Consumer<Session> onEnded) {
         this.request = request;
         this.timers = timers;
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
-        tasks = new SessionTasks(appTasks, workers, timers, this::answer);
-        home = new SessionHome(homeScreen, tasks::beforeCovering, this::homeStarted);
+        tasks = new SessionTasks(phone.tasks, workers, timers, this::answer);
+        screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, this::answer);
+        // Reading it is slow, as pictures are, and must not hold up a command.
+        status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
+        home = new SessionHome(phone.home, tasks::beforeCovering, this::homeStarted);
     }
 
     synchronized void start(Child.Starter starter, ControlLink first) {
@@ -82,7 +87,11 @@ final class Session implements ChildListener {
         control = link;
         resumed = true;
         hear();
-        if (state == State.OPEN) sendOpened();
+        if (state == State.OPEN) {
+            sendOpened();
+            screen.resume();
+            status.resume();
+        }
         video.reportTo(link);
         return true;
     }
@@ -259,6 +268,8 @@ final class Session implements ChildListener {
             sendOpened();
             video.reportTo(control);
         }
+        screen.open(displayId);
+        status.open();
         home.open(displayId);
     }
 
@@ -313,6 +324,8 @@ final class Session implements ChildListener {
         // The control connection stays: the Mac may open another session on it.
         control = null;
         closeConnections();
+        screen.end();
+        status.end();
         tasks.end(child::stop);
     }
 }

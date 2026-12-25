@@ -12,6 +12,10 @@ public struct PhoneLook: Codable, Equatable, Sendable {
 
     public struct Hole: Codable, Equatable, Sendable {
         public var x, y, width, height: Double
+
+        public init(x: Double, y: Double, width: Double, height: Double) {
+            (self.x, self.y, self.width, self.height) = (x, y, width, height)
+        }
     }
 
     private static let largestWallpaper = 4 * 1024 * 1024

@@ -13,16 +13,14 @@ final class SessionRegistry {
     private final ConcurrentHashMap<UUID, Session> sessions = new ConcurrentHashMap<>();
     private final Timers timers;
     private final Child.Starter starter;
-    private final HomeScreen home;
-    private final AppTasks tasks;
+    private final PhoneParts phone;
     private final TaskWorkers workers;
     private boolean stopping;
 
-    SessionRegistry(Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, TaskWorkers workers) {
+    SessionRegistry(Timers timers, Child.Starter starter, PhoneParts phone, TaskWorkers workers) {
         this.timers = timers;
         this.starter = starter;
-        this.home = home;
-        this.tasks = tasks;
+        this.phone = phone;
         this.workers = workers;
     }
 
@@ -40,7 +38,7 @@ final class SessionRegistry {
             link.fail(ErrorCode.TOO_MANY_SESSIONS, "The helper holds " + LIMIT + " sessions and no more.");
             return null;
         }
-        Session session = new Session(request, timers, home, tasks, workers,
+        Session session = new Session(request, timers, phone, workers,
             ended -> sessions.remove(ended.request.id, ended));
         sessions.put(request.id, session);
         session.start(starter, link);

@@ -27,6 +27,12 @@ extension LinkSession {
         try sendInput(.tasks(request))
     }
 
+    /// Asks for something about what the display shows, in order with the other input. The answers come as
+    /// `screen` events. Throws `notSupported` when the helper is too old.
+    public func ask(_ request: ScreenRequest) throws(LinkFailure) {
+        try sendInput(.screen(request))
+    }
+
     /// Gives the display another size and density, in order with the other input. A helper that is too
     /// old gets the scrcpy control message `old` instead.
     public func resize(_ size: ResizeDisplay, old: Data) throws(LinkFailure) {
@@ -50,6 +56,10 @@ extension LinkSession {
         case .tasks(.list(let message)): try control.send(message)
         case .tasks(.picture(let message)): try control.send(message)
         case .tasks(.command(let message)): try control.send(message)
+        case .screen(.reserveBars(let message)): try control.send(message)
+        case .screen(.checkHidden): try control.send(CheckHidden())
+        case .screen(.goBack): try control.send(GoBack())
+        case .screen(.openOnPhone(let message)): try control.send(message)
         case .resize(let size, let old):
             do throws(LinkFailure) {
                 try control.send(size)

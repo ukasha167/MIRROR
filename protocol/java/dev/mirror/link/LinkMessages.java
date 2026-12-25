@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 3;
+    public static final int MINOR = 4;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -216,7 +216,17 @@ public final class LinkMessages {
         GET_TASK_PICTURE(67, 2, Side.MAC, Channel.CONTROL),
         TASK_PICTURE(68, 2, Side.PHONE, Channel.CONTROL),
         TASK_COMMAND(69, 2, Side.MAC, Channel.CONTROL),
-        TASK_RESULT(70, 2, Side.PHONE, Channel.CONTROL);
+        TASK_RESULT(70, 2, Side.PHONE, Channel.CONTROL),
+        FRONT_APP(71, 4, Side.PHONE, Channel.CONTROL),
+        RESERVE_BARS(72, 4, Side.MAC, Channel.CONTROL),
+        BARS_RESERVED(73, 4, Side.PHONE, Channel.CONTROL),
+        CHECK_HIDDEN(74, 4, Side.MAC, Channel.CONTROL),
+        HIDDEN_RESULT(75, 4, Side.PHONE, Channel.CONTROL),
+        GO_BACK(76, 4, Side.MAC, Channel.CONTROL),
+        BACK_RESULT(77, 4, Side.PHONE, Channel.CONTROL),
+        OPEN_ON_PHONE(78, 4, Side.MAC, Channel.CONTROL),
+        OPENED_ON_PHONE(79, 4, Side.PHONE, Channel.CONTROL),
+        PHONE_STATUS(80, 4, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -265,6 +275,16 @@ public final class LinkMessages {
                 case 68: return TASK_PICTURE;
                 case 69: return TASK_COMMAND;
                 case 70: return TASK_RESULT;
+                case 71: return FRONT_APP;
+                case 72: return RESERVE_BARS;
+                case 73: return BARS_RESERVED;
+                case 74: return CHECK_HIDDEN;
+                case 75: return HIDDEN_RESULT;
+                case 76: return GO_BACK;
+                case 77: return BACK_RESULT;
+                case 78: return OPEN_ON_PHONE;
+                case 79: return OPENED_ON_PHONE;
+                case 80: return PHONE_STATUS;
                 default: return null;
             }
         }
@@ -302,6 +322,16 @@ public final class LinkMessages {
             case TASK_PICTURE: return new TaskPicture(reader);
             case TASK_COMMAND: return new TaskCommand(reader);
             case TASK_RESULT: return new TaskResult(reader);
+            case FRONT_APP: return new FrontApp(reader);
+            case RESERVE_BARS: return new ReserveBars(reader);
+            case BARS_RESERVED: return new BarsReserved(reader);
+            case CHECK_HIDDEN: return new CheckHidden();
+            case HIDDEN_RESULT: return new HiddenResult(reader);
+            case GO_BACK: return new GoBack();
+            case BACK_RESULT: return new BackResult(reader);
+            case OPEN_ON_PHONE: return new OpenOnPhone(reader);
+            case OPENED_ON_PHONE: return new OpenedOnPhone(reader);
+            case PHONE_STATUS: return new PhoneStatus(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -1493,6 +1523,356 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.TASK_RESULT, request, task, outcome, detail);
+        }
+    }
+
+    public static final class FrontApp implements LinkMessage {
+        public final long task;
+        public final String app;
+        public final String label;
+        public final boolean hidesTopBar;
+        public final boolean hidesBottomBar;
+
+        public FrontApp(long task, String app, String label, boolean hidesTopBar, boolean hidesBottomBar) {
+            this.task = task;
+            this.app = app;
+            this.label = label;
+            this.hidesTopBar = hidesTopBar;
+            this.hidesBottomBar = hidesBottomBar;
+        }
+
+        FrontApp(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+            app = reader.string("app");
+            label = reader.string("label");
+            hidesTopBar = reader.bool("hidesTopBar");
+            hidesBottomBar = reader.bool("hidesBottomBar");
+        }
+
+        @Override public Type type() {
+            return Type.FRONT_APP;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+            writer.string(app, "app");
+            writer.string(label, "label");
+            writer.bool(hidesTopBar, "hidesTopBar");
+            writer.bool(hidesBottomBar, "hidesBottomBar");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FrontApp)) return false;
+            FrontApp other = (FrontApp) object;
+            return task == other.task
+                && Objects.equals(app, other.app)
+                && Objects.equals(label, other.label)
+                && hidesTopBar == other.hidesTopBar
+                && hidesBottomBar == other.hidesBottomBar;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FRONT_APP, task, app, label, hidesTopBar, hidesBottomBar);
+        }
+    }
+
+    public static final class ReserveBars implements LinkMessage {
+        public final int top;
+        public final int bottom;
+
+        public ReserveBars(int top, int bottom) {
+            this.top = top;
+            this.bottom = bottom;
+        }
+
+        ReserveBars(PayloadReader reader) throws LinkException {
+            top = reader.u16("top");
+            bottom = reader.u16("bottom");
+        }
+
+        @Override public Type type() {
+            return Type.RESERVE_BARS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u16(top, "top");
+            writer.u16(bottom, "bottom");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ReserveBars)) return false;
+            ReserveBars other = (ReserveBars) object;
+            return top == other.top
+                && bottom == other.bottom;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.RESERVE_BARS, top, bottom);
+        }
+    }
+
+    public static final class BarsReserved implements LinkMessage {
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public BarsReserved(TaskOutcome outcome, String detail) {
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        BarsReserved(PayloadReader reader) throws LinkException {
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.BARS_RESERVED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof BarsReserved)) return false;
+            BarsReserved other = (BarsReserved) object;
+            return Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.BARS_RESERVED, outcome, detail);
+        }
+    }
+
+    public static final class CheckHidden implements LinkMessage {
+        public CheckHidden() {
+        }
+
+        @Override public Type type() {
+            return Type.CHECK_HIDDEN;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof CheckHidden;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CHECK_HIDDEN);
+        }
+    }
+
+    public static final class HiddenResult implements LinkMessage {
+        public final long task;
+        public final boolean hidden;
+
+        public HiddenResult(long task, boolean hidden) {
+            this.task = task;
+            this.hidden = hidden;
+        }
+
+        HiddenResult(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+            hidden = reader.bool("hidden");
+        }
+
+        @Override public Type type() {
+            return Type.HIDDEN_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+            writer.bool(hidden, "hidden");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof HiddenResult)) return false;
+            HiddenResult other = (HiddenResult) object;
+            return task == other.task
+                && hidden == other.hidden;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HIDDEN_RESULT, task, hidden);
+        }
+    }
+
+    public static final class GoBack implements LinkMessage {
+        public GoBack() {
+        }
+
+        @Override public Type type() {
+            return Type.GO_BACK;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof GoBack;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GO_BACK);
+        }
+    }
+
+    public static final class BackResult implements LinkMessage {
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public BackResult(TaskOutcome outcome, String detail) {
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        BackResult(PayloadReader reader) throws LinkException {
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.BACK_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof BackResult)) return false;
+            BackResult other = (BackResult) object;
+            return Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.BACK_RESULT, outcome, detail);
+        }
+    }
+
+    public static final class OpenOnPhone implements LinkMessage {
+        public final long task;
+
+        public OpenOnPhone(long task) {
+            this.task = task;
+        }
+
+        OpenOnPhone(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+        }
+
+        @Override public Type type() {
+            return Type.OPEN_ON_PHONE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof OpenOnPhone)) return false;
+            OpenOnPhone other = (OpenOnPhone) object;
+            return task == other.task;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPEN_ON_PHONE, task);
+        }
+    }
+
+    public static final class OpenedOnPhone implements LinkMessage {
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public OpenedOnPhone(TaskOutcome outcome, String detail) {
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        OpenedOnPhone(PayloadReader reader) throws LinkException {
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.OPENED_ON_PHONE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof OpenedOnPhone)) return false;
+            OpenedOnPhone other = (OpenedOnPhone) object;
+            return Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPENED_ON_PHONE, outcome, detail);
+        }
+    }
+
+    public static final class PhoneStatus implements LinkMessage {
+        public final int battery;
+        public final boolean charging;
+        public final int wifi;
+        public final int mobile;
+        public final boolean clock24;
+        public final String timeZone;
+
+        public PhoneStatus(int battery, boolean charging, int wifi, int mobile, boolean clock24, String timeZone) {
+            this.battery = battery;
+            this.charging = charging;
+            this.wifi = wifi;
+            this.mobile = mobile;
+            this.clock24 = clock24;
+            this.timeZone = timeZone;
+        }
+
+        PhoneStatus(PayloadReader reader) throws LinkException {
+            battery = reader.u8("battery");
+            charging = reader.bool("charging");
+            wifi = reader.u8("wifi");
+            mobile = reader.u8("mobile");
+            clock24 = reader.bool("clock24");
+            timeZone = reader.string("timeZone");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_STATUS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(battery, "battery");
+            writer.bool(charging, "charging");
+            writer.u8(wifi, "wifi");
+            writer.u8(mobile, "mobile");
+            writer.bool(clock24, "clock24");
+            writer.string(timeZone, "timeZone");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneStatus)) return false;
+            PhoneStatus other = (PhoneStatus) object;
+            return battery == other.battery
+                && charging == other.charging
+                && wifi == other.wifi
+                && mobile == other.mobile
+                && clock24 == other.clock24
+                && Objects.equals(timeZone, other.timeZone);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_STATUS, battery, charging, wifi, mobile, clock24, timeZone);
         }
     }
 }

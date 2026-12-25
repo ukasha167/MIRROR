@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.3
+# Mirror link protocol, version 1.4
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -85,7 +85,7 @@ If the helper no longer holds the id, it opens a new display, and `resumed` is f
 
 One helper holds at most 8 sessions.
 
-A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused`, `OpenHome`, `ScrcpyControl` and the messages about tasks count for that session. The Mac opens one control connection for each window.
+A control connection drives one session: the one of its last `OpenSession`. `Ping`, `SetBitRate`, `RequestKeyFrame`, `SetVideoPaused`, `OpenHome`, `ScrcpyControl` and the messages about tasks and the screen count for that session. The Mac opens one control connection for each window.
 
 ## Mirror Home
 
@@ -129,6 +129,25 @@ New in 1.2. A task is an app that is open on the session's display. Mirror Home 
 - `jpeg` is empty, with `width` and `height` 0, for an app that blocks screenshots and for one that Android has no picture of. `hasPicture` in `TaskInfo` says so before. `icon` may be empty too.
 - There is no message for the background. `OpenHome` covers an app and it keeps running. When a session ends, the helper sends its apps to the background of the phone.
 - A helper of version 1.1 would skip these messages without an answer, so the Mac reads `Welcome.minor` first and does not send them.
+
+## Screen
+
+New in 1.4. These messages are about the session's display. A helper of version 1.3 would skip those from the Mac, so the Mac reads `Welcome.minor` first and does not send them.
+
+- **`FrontApp`** names the app that the display shows. The helper sends it when the session opens or resumes, and after each change. Between two apps nothing may be visible for a moment, and that is not sent. On Mirror Home `task` is 0 and `app` and `label` are empty. `hidesTopBar` and `hidesBottomBar` are set while the app asks Android to hide the status bar or the navigation bar, as games and films do.
+- **`ReserveBars`** keeps space free for the bars that the Mac draws, in pixels of the display. Every app there gets it, also one that starts later, and Android tells the app about it as it does with its own bars. The Mac sends it again after each `ResizeDisplay`, because the density may differ. 0 and 0 gives the space back. A bar has at most 1000 pixels.
+- **`BarsReserved`** answers each `ReserveBars`. With an `outcome` other than `done` the apps use the whole display. An app that leaves the display loses the space at once.
+- **`CheckHidden`** asks whether the app in front blocks screenshots. Android draws such a screen black on this display. The Mac asks when the picture turns black, because Android reports no change. The answer is `HiddenResult`, with `task` 0 and `hidden` false on Mirror Home.
+- **`GoBack`** goes back without a key press. Android drops keys and touches on a hidden screen, and this works there too. On other screens the Mac sends the Back key. The answer is `BackResult`.
+- **`OpenOnPhone`** moves an app from this display to the front of the phone's own screen, with its state. The answer is `OpenedOnPhone`. A locked phone shows it after the unlock.
+- **`PhoneStatus`** is for the status bar. The helper sends it when the session opens or resumes, and after a change. It looks for one when Android reports the battery, and once a minute.
+
+| Field of `PhoneStatus` | Meaning |
+| --- | --- |
+| `battery` | 0 to 100, or 255 when it is not known |
+| `wifi`, `mobile` | 0 to 4, or 255 without a connection of this kind |
+| `clock24` | True for 16:42, false for 4:42 |
+| `timeZone` | The phone's time zone, such as `Europe/Berlin`. Empty when it is not known. |
 
 ## Rate control
 

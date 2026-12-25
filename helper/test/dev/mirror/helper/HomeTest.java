@@ -15,7 +15,7 @@ public final class HomeTest {
     private final FakeTimers timers = new FakeTimers();
     private final FakeHome home = new FakeHome();
     private final FakeChild.Starter starter = new FakeChild.Starter();
-    private final SessionRegistry registry = new SessionRegistry(timers, starter, home, new FakeTasks(),
+    private final SessionRegistry registry = new SessionRegistry(timers, starter, Samples.phone(home),
         new TaskWorkers(Runnable::run, Runnable::run));
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);

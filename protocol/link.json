@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 3 },
+  "version": { "major": 1, "minor": 4 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -70,6 +70,24 @@
     { "name": "TaskCommand", "type": 69, "since": 2, "channel": "control", "from": "mac", "fields": [
       ["request", "u32"], ["task", "u32"], ["action", "TaskAction"] ] },
     { "name": "TaskResult", "type": 70, "since": 2, "channel": "control", "from": "phone", "fields": [
-      ["request", "u32"], ["task", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] }
+      ["request", "u32"], ["task", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] },
+    { "name": "FrontApp", "type": 71, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["task", "u32"], ["app", "string"], ["label", "string"], ["hidesTopBar", "bool"], ["hidesBottomBar", "bool"] ] },
+    { "name": "ReserveBars", "type": 72, "since": 4, "channel": "control", "from": "mac", "fields": [
+      ["top", "u16"], ["bottom", "u16"] ] },
+    { "name": "BarsReserved", "type": 73, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["outcome", "TaskOutcome"], ["detail", "string"] ] },
+    { "name": "CheckHidden", "type": 74, "since": 4, "channel": "control", "from": "mac", "fields": [] },
+    { "name": "HiddenResult", "type": 75, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["task", "u32"], ["hidden", "bool"] ] },
+    { "name": "GoBack", "type": 76, "since": 4, "channel": "control", "from": "mac", "fields": [] },
+    { "name": "BackResult", "type": 77, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["outcome", "TaskOutcome"], ["detail", "string"] ] },
+    { "name": "OpenOnPhone", "type": 78, "since": 4, "channel": "control", "from": "mac", "fields": [ ["task", "u32"] ] },
+    { "name": "OpenedOnPhone", "type": 79, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["outcome", "TaskOutcome"], ["detail", "string"] ] },
+    { "name": "PhoneStatus", "type": 80, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["battery", "u8"], ["charging", "bool"], ["wifi", "u8"], ["mobile", "u8"], ["clock24", "bool"],
+      ["timeZone", "string"] ] }
   ]
 }

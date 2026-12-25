@@ -27,6 +27,11 @@ final class Samples {
         return SessionRequest.of(open(id));
     }
 
+    /** A phone that does nothing but open Mirror Home. */
+    static PhoneParts phone(HomeScreen home) {
+        return new PhoneParts(home, new FakeTasks(), new FakeScreen(), new FakeData());
+    }
+
     static KeyPair key() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
         generator.initialize(new ECGenParameterSpec("secp256r1"));

@@ -213,12 +213,12 @@ final class SessionTasks {
         return new TaskResult(request, task, TaskOutcome.NOT_ON_DISPLAY, "Task " + task + " is not on this session's display.");
     }
 
-    private static String detail(Throwable e) {
+    static String detail(Throwable e) {
         String text = e.getMessage();
         return ControlConnection.shorten(text == null ? e.getClass().getSimpleName() : text);
     }
 
-    private static String shorten(String label) {
+    static String shorten(String label) {
         if (label.length() <= LONGEST_LABEL) return label;
         // An emoji is two chars, and half of one is not text.
         int end = Character.isHighSurrogate(label.charAt(LONGEST_LABEL - 1)) ? LONGEST_LABEL - 1 : LONGEST_LABEL;

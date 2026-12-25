@@ -60,7 +60,7 @@ public final class ConnectionTest {
             HelperFiles files = new HelperFiles(root);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
-            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, () -> test.screen.get(), 0, "1.0-test", "Test phone");
+            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, () -> test.screen.get(), 0, "1.0-test", "Test phone");
             test.helper.start();
             test.mac = new TestMac(test.key, test.certificate, test.identity.phone, "127.0.0.1", test.helper.port());
             body.run(test);
@@ -329,7 +329,7 @@ public final class ConnectionTest {
     public static void aTakenPortIsReplaced() throws Exception {
         try (ServerSocket other = new ServerSocket(0)) {
             withHelper(test -> {
-                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, test.home, new FakeTasks(), test.corks, () -> test.screen.get(), other.getLocalPort(), "b", "m");
+                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, () -> test.screen.get(), other.getLocalPort(), "b", "m");
                 Check.isTrue(second.port() != other.getLocalPort() && second.port() > 0, "another port");
                 second.stop();
             });

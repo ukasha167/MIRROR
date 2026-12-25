@@ -28,7 +28,7 @@ final class Helper {
     final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
-    Helper(Identity identity, Timers timers, Child.Starter starter, HomeScreen home, AppTasks tasks, Cork.Maker corks,
+    Helper(Identity identity, Timers timers, Child.Starter starter, PhoneParts phone, Cork.Maker corks,
             Supplier<PhoneScreen> screen, int port, String build, String model) throws IOException, GeneralSecurityException {
         this.timers = timers;
         this.build = build;
@@ -36,7 +36,7 @@ final class Helper {
         this.corks = corks;
         this.screen = screen;
         tls = new PinnedTls(identity.key, identity.phone, identity.mac);
-        sessions = new SessionRegistry(timers, starter, home, tasks, new TaskWorkers());
+        sessions = new SessionRegistry(timers, starter, phone, new TaskWorkers());
         server = bind(port);
     }
 

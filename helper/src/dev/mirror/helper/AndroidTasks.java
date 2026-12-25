@@ -31,21 +31,33 @@ final class AndroidTasks implements AppTasks {
         for (Object info : tasks(displayId)) {
             // Checked here too: a task of another display must never pass, whatever the filter does.
             if ((int) Hidden.field(info, "displayId") != displayId) continue;
-            ComponentName base = (ComponentName) Hidden.field(info, "baseActivity");
-            if (base == null) base = ((Intent) Hidden.field(info, "baseIntent")).getComponent();
-            if ((int) Hidden.call(info, "getActivityType") > ACTIVITY_TYPE_STANDARD || MIRROR_HOME.equals(base)) {
-                // While Home comes up, Android still calls the app under it visible.
-                covered |= (boolean) Hidden.field(info, "isVisible");
-            } else if (base != null) {
-                boolean visible = !covered && (boolean) Hidden.field(info, "isVisible");
-                apps.add(new App((int) Hidden.field(info, "taskId"), base.getPackageName(), visible));
-            }
+            String app = app(info);
+            boolean visible = (boolean) Hidden.field(info, "isVisible");
+            // While Home comes up, Android still calls the app under it visible.
+            if (app == null) covered |= visible;
+            else apps.add(new App((int) Hidden.field(info, "taskId"), app, visible && !covered));
         }
         return apps;
     }
 
-    /** Top first. */
-    private List<?> tasks(int displayId) {
+    /** The package name of a task's app. Null for launchers, Mirror Home and other parts of the system. */
+    static String app(Object info) {
+        ComponentName base = base(info);
+        boolean isApp = (int) Hidden.call(info, "getActivityType") <= ACTIVITY_TYPE_STANDARD && base != null && !MIRROR_HOME.equals(base);
+        return isApp ? base.getPackageName() : null;
+    }
+
+    static boolean isMirrorHome(Object info) {
+        return MIRROR_HOME.equals(base(info));
+    }
+
+    private static ComponentName base(Object info) {
+        ComponentName base = (ComponentName) Hidden.field(info, "baseActivity");
+        return base == null ? ((Intent) Hidden.field(info, "baseIntent")).getComponent() : base;
+    }
+
+    /** What Android tells about each task. Top first. */
+    List<?> tasks(int displayId) {
         return (List<?>) Hidden.call(activityTasks(), "getTasks", new Class<?>[] {int.class, boolean.class, boolean.class, int.class},
             MOST_TASKS, false, false, displayId);
     }
@@ -116,12 +128,26 @@ final class AndroidTasks implements AppTasks {
         // Both before the move, so that a missing call leaves the task where it is.
         Object change = Hidden.create("android.window.WindowContainerTransaction");
         Hidden.call(change, "reorder", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, false);
-        Object organizer = Hidden.call(activityTasks(), "getWindowOrganizerController");
+        windowOrganizer();
         Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, PHONE_DISPLAY);
-        Hidden.call(organizer, "applyTransaction", new Class<?>[] {change.getClass()}, change);
+        apply(change);
     }
 
-    private synchronized Object activityTasks() {
+    void openOnPhone(int task) {
+        Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, PHONE_DISPLAY);
+        bringToFront(task);
+    }
+
+    /** Applies a WindowContainerTransaction. */
+    void apply(Object change) {
+        Hidden.call(windowOrganizer(), "applyTransaction", new Class<?>[] {change.getClass()}, change);
+    }
+
+    private Object windowOrganizer() {
+        return Hidden.call(activityTasks(), "getWindowOrganizerController");
+    }
+
+    synchronized Object activityTasks() {
         if (activityTasks == null) activityTasks = Hidden.callStatic("android.app.ActivityTaskManager", "getService");
         return activityTasks;
     }

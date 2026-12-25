@@ -8,9 +8,11 @@ import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
 import dev.mirror.link.LinkMessages.GetTaskPicture;
 import dev.mirror.link.LinkMessages.ListTasks;
+import dev.mirror.link.LinkMessages.OpenOnPhone;
 import dev.mirror.link.LinkMessages.OpenSession;
 import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
+import dev.mirror.link.LinkMessages.ReserveBars;
 import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.ScrcpyControl;
 import dev.mirror.link.LinkMessages.SessionEnded;
@@ -23,12 +25,15 @@ import java.util.UUID;
 /**
  * Serves one control connection after Welcome.
  *
- * SetBitRate, RequestKeyFrame, SetVideoPaused, OpenHome, ScrcpyControl and the messages about tasks name
- * no session, so a control connection drives one session at a time: the one of its last OpenSession.
+ * SetBitRate, RequestKeyFrame, SetVideoPaused, OpenHome, ScrcpyControl and the messages about tasks
+ * and the screen name no session, so a control connection drives one session at a time: the one of its last OpenSession.
  */
 final class ControlConnection implements ControlLink {
     /** Room for a few clipboard texts. More means that the Mac stopped reading. */
     private static final int LIMIT_BYTES = 4 * 1024 * 1024;
+
+    /** In pixels. Far more than any phone's bar. */
+    static final int LARGEST_BAR = 1_000;
 
     private final SessionRegistry registry;
     private final Runnable abort;
@@ -89,6 +94,10 @@ final class ControlConnection implements ControlLink {
             case LIST_TASKS:
             case GET_TASK_PICTURE:
             case TASK_COMMAND:
+            case RESERVE_BARS:
+            case CHECK_HIDDEN:
+            case GO_BACK:
+            case OPEN_ON_PHONE:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
             default:
@@ -143,6 +152,17 @@ final class ControlConnection implements ControlLink {
             case TASK_COMMAND:
                 if (current.isDrivenBy(this)) current.tasks.command((TaskCommand) message);
                 return true;
+            case RESERVE_BARS:
+                return reserve((ReserveBars) message, current);
+            case CHECK_HIDDEN:
+                if (current.isDrivenBy(this)) current.screen.checkHidden();
+                return true;
+            case GO_BACK:
+                if (current.isDrivenBy(this)) current.screen.goBack();
+                return true;
+            case OPEN_ON_PHONE:
+                if (current.isDrivenBy(this)) current.screen.openOnPhone(((OpenOnPhone) message).task);
+                return true;
             default: {
                 byte[] control = ((ScrcpyControl) message).message;
                 String problem = ControlMessages.problem(control);
@@ -160,6 +180,15 @@ final class ControlConnection implements ControlLink {
             return refuse(ErrorCode.MALFORMED_MESSAGE, e.getMessage());
         }
         current.sendToChild(this, ControlMessages.resizeDisplay(message.width, message.height, message.dpi));
+        return true;
+    }
+
+    private boolean reserve(ReserveBars message, Session current) {
+        if (message.top > LARGEST_BAR || message.bottom > LARGEST_BAR) {
+            return refuse(ErrorCode.MALFORMED_MESSAGE, "ReserveBars has " + message.top + " and " + message.bottom
+                + " pixels. Expected at most " + LARGEST_BAR + ".");
+        }
+        if (current.isDrivenBy(this)) current.screen.reserve(message);
         return true;
     }
 

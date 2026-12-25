@@ -28,13 +28,14 @@ public final class TasksTest {
     private final ArrayDeque<Runnable> jobs = new ArrayDeque<>();
     private final FakeChild.Starter starter = new FakeChild.Starter();
     private final SessionRegistry registry =
-        new SessionRegistry(timers, starter, home, tasks, new TaskWorkers(jobs::add, jobs::add));
+        new SessionRegistry(timers, starter, new PhoneParts(home, tasks, new FakeScreen(), new FakeData()), new TaskWorkers(jobs::add, jobs::add));
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);
     private final FakeChild child = starter.last();
 
     private TasksTest() {
         child.open(OURS);
+        run();
         tasks.open(OURS, 11, "com.example.front", true);
         tasks.open(OURS, 12, "com.example.hidden", false);
         tasks.open(PHONE, FOREIGN, "com.example.owner", true);
