@@ -29,20 +29,22 @@ struct HomeSpots: Equatable {
 
 extension HomeView {
     var order: HomeOrder { drag?.order ?? catalog.order }
-    var pageCount: Int { HomeLayout.pages(of: order.grid, pageSize: spots.pageSize).count }
+    /// A carried icon can go to a new page.
+    var pageCount: Int { drag.map { $0.base.grid.isEmpty ? 1 : $0.base.pageCount(in: spots.layout.shape) + 1 } ?? order.pageCount(in: spots.layout.shape) }
 
     override func layout() {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
         still {
-            for view in [scene, dockIcons, blurHost, hand] { view.frame = bounds }
+            for view in [scene, dockIcons, blurHost, veilHost, hand] { view.frame = bounds }
             wallpaper.frame = bounds
             blur.layer.frame = bounds
+            veilBlur.layer.frame = bounds
             measure()
             capsule.zoom = zoom
             capsule.frame = spots.capsule
             dock.frame = spots.dock
-            dock.corner = min(max(phoneCorner - spots.dock.minX, spots.icon * 0.3), spots.dock.height / 2)
+            dock.corner = min(max(phoneCorner - spots.dock.minY, spots.icon * 0.3), spots.dock.height / 2)
             grid.frame = spots.grid
             pages.anchorPoint = .zero
             pages.bounds = CGRect(origin: .zero, size: spots.grid.size)
@@ -55,22 +57,21 @@ extension HomeView {
         rebuild()
     }
 
+    /// As on an iPhone (see `IPhoneShape`). A window for a tablet has wider edges.
     private func measure() {
-        let width = bounds.width / max(zoom, 0.25)
-        let side = (bounds.width * 0.035).rounded()
-        let icon = (HomeLayout.forSize(width: width, gridHeight: 0).iconSize * zoom).rounded()
-        spots.icon = icon
-        let height = (icon + 30 * zoom).rounded()
-        // The strip of the bar stays free under the dock.
-        let bottom = max((bars.bottom * zoom).rounded(), side)
-        let dockWidth = min(bounds.width - 2 * side, 560 * zoom)
-        spots.dock = CGRect(x: ((bounds.width - dockWidth) / 2).rounded(), y: bottom, width: dockWidth, height: height)
+        func points(_ dp: CGFloat) -> CGFloat { (dp * zoom).rounded() }
+        let width = bounds.width / max(zoom, 0.25), inset = points(IPhoneShape.dockInset)
+        spots.icon = points(HomeLayout.forSize(width: width, gridHeight: 0).iconSize)
+        let dockWidth = min(bounds.width - 2 * inset, 560 * zoom)
+        spots.dock = CGRect(x: ((bounds.width - dockWidth) / 2).rounded(), y: inset, width: dockWidth, height: points(IPhoneShape.dockHeight))
         let pill = capsule.size(at: zoom)
-        spots.capsule = CGRect(x: ((bounds.width - pill.width) / 2).rounded(), y: spots.dock.maxY + (12 * zoom).rounded(), width: pill.width, height: pill.height)
-        let low = spots.capsule.maxY + (8 * zoom).rounded(), high = bounds.height - ((bars.top + 8) * zoom).rounded()
-        let edge = width >= 840 ? 48 * zoom : side
-        spots.grid = CGRect(x: edge, y: low, width: max(40, bounds.width - 2 * edge), height: max(40, high - low))
-        spots.layout = HomeLayout.forSize(width: width, gridHeight: spots.grid.height / max(zoom, 0.25))
+        spots.capsule = CGRect(x: ((bounds.width - pill.width) / 2).rounded(), y: spots.dock.maxY + points(IPhoneShape.searchGap), width: pill.width, height: pill.height)
+        let low = spots.capsule.maxY + points(8), high = bounds.height - points(max(IPhoneShape.gridTop, bars.top + 8))
+        let edge = points(width >= 840 ? 48 : IPhoneShape.gridEdge)
+        spots.layout = HomeLayout.forSize(width: width, gridHeight: (high - low) / max(zoom, 0.25))
+        // Rows do not drift apart in a high window. The rest stays free above Search.
+        let height = max(40, min(high - low, CGFloat(spots.layout.rows) * IPhoneShape.row * zoom))
+        spots.grid = CGRect(x: edge, y: high - height, width: max(40, bounds.width - 2 * edge), height: height)
     }
 
     /// Makes the cells for the order as it is now. `moves`: they go to their new places instead of jumping there.
@@ -78,27 +79,31 @@ extension HomeView {
         guard bounds.width > 0 else { return }
         let order = order
         var next: [String: HomeCell] = [:]
+        let places = order.places(in: spots.layout.shape)
+        gridPlaces = Dictionary(zip(order.grid.map(\.key), places), uniquingKeysWith: { first, _ in first })
         still {
-            for (index, item) in order.grid.enumerated() {
+            for (index, item) in zip(places, order.grid) {
                 let cell = cell(item, in: pages, name: true, size: spots.cell)
-                move(cell, to: spots.middle(index), moves)
+                cell.slide(to: spots.middle(index), moves: moves && !reducesMotion())
                 next[item.key] = cell
             }
             for (index, item) in order.dock.enumerated() {
                 let size = CGSize(width: spots.dockCell(order.dock.count), height: spots.dock.height)
                 let cell = cell(item, in: dockIcons.layer, name: false, size: size)
-                move(cell, to: spots.dockMiddle(index, of: order.dock.count), moves)
+                cell.slide(to: spots.dockMiddle(index, of: order.dock.count), moves: moves && !reducesMotion())
                 next[item.key] = cell
             }
             for (key, cell) in cells where next[key] !== cell { cell.layer.removeFromSuperlayer() }
             cells = next
             for (key, cell) in cells {
                 cell.isAway = key == awayApp?.key || key == drag?.item.key
+                // Its name goes with it.
+                cell.layer.opacity = key == drag?.item.key ? 0 : 1
                 cell.invite(key == drag?.onto)
             }
             place()
         }
-        blur.isStale = true
+        drawingChanged()
     }
 
     private func cell(_ item: HomeItem, in parent: CALayer?, name: Bool, size: CGSize) -> HomeCell {
@@ -110,23 +115,13 @@ extension HomeView {
         return cell
     }
 
-    private func move(_ cell: HomeCell, to place: CGPoint, _ moves: Bool) {
-        let old = cell.layer.presentation()?.position ?? cell.layer.position
-        cell.layer.position = place
-        guard moves, !reducesMotion(), old != place, cell.layer.superlayer != nil else { return }
-        let spring = CASpringAnimation(perceptualDuration: 0.32, bounce: 0.12)
-        spring.keyPath = "position"
-        (spring.fromValue, spring.toValue) = (old, place)
-        cell.layer.add(spring, forKey: "move")
-    }
-
     /// The new icon of one app.
     func show(_ app: HomeAppId) {
         for cell in cells.values where cell.item.apps.contains(app) {
             guard let style = cell.style else { continue }
             still { cell.show(cell.item, style, catalog: catalog, art: art) }
         }
-        blur.isStale = true
+        drawingChanged()
     }
 
     /// In this view, on the page that shows.

@@ -16,6 +16,8 @@ extension HomeView {
     private static let slop: CGFloat = 5
     /// The app list follows the hand over this part of the height.
     static let listReach: CGFloat = 0.42
+    /// Lists a second that a hand can give the app list, however hard it flicks.
+    private static let listSpeed: CGFloat = 3
 
     private func point(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
 
@@ -41,7 +43,7 @@ extension HomeView {
             guard hypot(point.x - swipe.start.x, point.y - swipe.start.y) > 8 else { return }
             release()
             self.swipe = nil
-            if let item = catalog.order.find(pressed) { beginDrag(item, order: catalog.order, at: point) }
+            if let item = catalog.order.find(pressed) { beginDrag(item, at: point) }
             return
         }
         moveSwipe(to: CGVector(dx: point.x - swipe.start.x, dy: point.y - swipe.start.y), at: event.timestamp)
@@ -82,7 +84,7 @@ extension HomeView {
     // MARK: - Two fingers and wheel
 
     override func scrollWheel(with event: NSEvent) {
-        guard drag == nil, event.momentumPhase.isEmpty else { return }
+        guard drag == nil, !folder.isOpen, event.momentumPhase.isEmpty else { return }
         if event.phase.isEmpty { return wheel(event) }
         if event.phase.contains(.began) { beginSwipe(at: event.timestamp) }
         guard let swipe else { return }
@@ -143,15 +145,21 @@ extension HomeView {
             turn(to: target)
         case .list:
             let quick = speed.dy / (bounds.height * Self.listReach)
-            listShare.velocity = quick
             if quick > 1 || quick > -1 && listShare.value > 0.4 { openList() } else { closeList() }
+            limitList(quick)
         }
+    }
+
+    /// The list goes on from the speed of the hand, but never beyond its end.
+    func limitList(_ speed: CGFloat) {
+        let most = min(Self.listSpeed, 0.9 * 2 * .pi / listShare.response * abs(listShare.target - listShare.value))
+        listShare.velocity = min(max(speed, -most), most)
     }
 
     func turn(to target: Int) {
         let target = min(max(target, 0), pageCount - 1)
         page.aim(CGFloat(target), response: reducesMotion() ? 0.01 : 0.36)
-        blur.isStale = true
+        drawingChanged()
         capsule.show(page: target, of: pageCount, rests: true)
         clock.run()
     }
@@ -185,15 +193,13 @@ extension HomeView {
         }
         list.onLetGo = { [weak self] speed in
             guard let self else { return }
-            listShare.velocity = speed
             if speed < -1 || speed < 1 && listShare.value < 0.65 { closeList() } else { openList() }
+            limitList(speed)
         }
         list.onCarry = { [weak self] app, point in
             guard let self else { return }
-            let known = catalog.order.locationOf(app) != nil
-            let end = HomeSpot(area: .grid, index: catalog.order.grid.count)
             closeList()
-            beginDrag(.app(app), order: known ? catalog.order.remove(app).add(app, to: end) : catalog.order.add(app, to: end), at: point)
+            beginDrag(.app(app), at: point)
         }
         list.onCarried = { [weak self] point, time in self?.moveDrag(to: point, at: time) }
         list.onDropped = { [weak self] in self?.endDrag(drops: true) }
@@ -206,16 +212,14 @@ extension HomeView {
             clock.run()
         }
         folder.onLaunch = { [weak self] app, place in self?.onLaunch(app, place) }
-        folder.onCarry = { [weak self] id, app, point in
-            guard let self else { return }
-            beginDrag(.app(app), order: catalog.order.takeOut(folderId: id, app: app), at: point)
-        }
+        folder.onCarry = { [weak self] app, point in self?.beginDrag(.app(app), at: point) }
         folder.onCarried = { [weak self] point, time in self?.moveDrag(to: point, at: time) }
         folder.onDropped = { [weak self] in self?.endDrag(drops: true) }
     }
 
     /// With `typing` the keyboard goes to the search field.
     func openList(typing text: String? = nil) {
+        swipe = nil
         folder.close()
         list.prepare()
         listShare.aim(1, response: reducesMotion() ? 0.01 : 0.4)
@@ -238,6 +242,7 @@ extension HomeView {
 
     /// An app covers Home now, so nobody sees it.
     func resetOverlays() {
+        swipe = nil
         listShare.set(0)
         list.leave()
         folder.leave()

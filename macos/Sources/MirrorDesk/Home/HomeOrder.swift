@@ -78,13 +78,17 @@ struct HomeLocation: Equatable, Sendable {
     var folderId: Int?
 }
 
-/// The user's Home order. The grid is one list with no gaps; pages are cut from it at draw time so the
-/// same order works at every window size.
+/// The user's Home. `grid` holds the items of all pages in reading order, and `slots` the places that the user gave them
+/// (see HomeGrid.swift).
 struct HomeOrder: Equatable, Sendable {
     static let dockSize = 5
 
     var dock: [HomeItem] = []
     var grid: [HomeItem] = []
+    /// By the key of the item. An item without one goes to the first free place.
+    var slots: [String: Int] = [:]
+    /// The shape of the page that `slots` are for. Nil: the user has moved nothing yet.
+    var shape: HomeShape?
 
     var items: [HomeItem] { dock + grid }
 
@@ -149,7 +153,14 @@ struct HomeOrder: Equatable, Sendable {
     }
 
     func mapItems(_ change: (HomeItem) -> HomeItem?) -> HomeOrder {
-        HomeOrder(dock: dock.compactMap(change), grid: grid.compactMap(change))
+        var next = self
+        (next.dock, next.grid, next.slots) = (dock.compactMap(change), [], [:])
+        for item in grid {
+            guard let new = change(item) else { continue }
+            next.grid.append(new)
+            next.slots[new.key] = slots[item.key]
+        }
+        return next
     }
 
     /// Makes any order legal: each app appears once, a folder holds at least two apps, folder numbers differ,
@@ -158,7 +169,7 @@ struct HomeOrder: Equatable, Sendable {
         var seenApps = Set<HomeAppId>()
         var seenFolders = Set<Int>()
         var nextId = items.compactMap { if case .folder(let f) = $0 { f.id } else { nil } }.max().map { $0 + 1 } ?? 1
-        let clean = mapItems { item in
+        var clean = mapItems { item in
             let apps = item.apps.filter { seenApps.insert($0).inserted }
             if apps.isEmpty { return nil }
             switch item {
@@ -176,7 +187,8 @@ struct HomeOrder: Equatable, Sendable {
             }
         }
         let dockOverflow = clean.dock.count > Self.dockSize ? Array(clean.dock.dropFirst(Self.dockSize)) : []
-        return HomeOrder(dock: Array(clean.dock.prefix(Self.dockSize)), grid: dockOverflow + clean.grid)
+        (clean.dock, clean.grid) = (Array(clean.dock.prefix(Self.dockSize)), dockOverflow + clean.grid)
+        return clean
     }
 
     /// Reconciles the saved order with the current installed apps:

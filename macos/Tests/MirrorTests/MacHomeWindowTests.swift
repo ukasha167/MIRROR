@@ -204,9 +204,63 @@ struct MacHomeWindowTests {
         try answer(["Mail", "Maps"])
         switcher.model.choose(1)
         #expect(window.homeScene == .opening && window.lastApp == "com.example.maps" && stage.card?.look.package == "com.example.maps")
+        // It is on the stage, and not only its owner knows it.
+        #expect(stage.card?.layer.superlayer === stage.layer)
         window.watch?.came(try MirrorFrameSinkTests.picture(moved: true))
         front("Maps", task: 12)
         #expect(await mainEventually { window.homeScene == .app })
+    }
+
+    @Test("A click beside the cards goes Home, and the app lands in its icon")
+    func besideCards() async throws {
+        try openMail()
+        #expect(await mainEventually { window.homeScene == .app })
+        window.toggleSwitcher()
+        try answer(["Mail", "Maps"])
+        let homes = session.homes.count
+        stage.clock.isManual = true
+        switcher.click(at: CGPoint(x: 5, y: 5))
+        #expect(!switcher.isShown && window.homeScene == .home && stage.state == .closing && session.homes.count == homes + 1 && window.lastApp == nil)
+        #expect(stage.card?.layer.superlayer === stage.layer)
+        stage.clock.advance(3)
+        #expect(stage.state == .empty && !home.isHidden && home.blurAmount == 0)
+    }
+
+    @Test("A long press on the bar opens the App Switcher, and letting go changes nothing. A short one goes Home")
+    func longPress() async throws {
+        try openMail()
+        #expect(await mainEventually { window.homeScene == .app })
+        let bar = try #require(window.overlay?.homeBar)
+        func press(_ type: NSEvent.EventType, _ time: Double, x: CGFloat = 150) -> NSEvent { TestHome.mouse(type, CGPoint(x: x, y: 8), at: time, in: window.window) }
+        bar.mouseDown(with: press(.leftMouseDown, 1))
+        #expect(await mainEventually { session.asked.contains { if case .list = $0 { true } else { false } } })
+        try answer(["Mail", "Maps"])
+        bar.mouseDragged(with: press(.leftMouseDragged, 1.6, x: 170))
+        bar.mouseUp(with: press(.leftMouseUp, 1.7))
+        #expect(switcher.isShown && switcher.cards.count == 2)
+        switcher.click(at: CGPoint(x: 5, y: 5))
+        window.received(.screen(.front(Parts.home)))
+        try openMail()
+        #expect(await mainEventually { window.homeScene == .app })
+        bar.mouseDown(with: press(.leftMouseDown, 3))
+        bar.mouseUp(with: press(.leftMouseUp, 3.1))
+        #expect(window.homeScene == .home && !switcher.isShown)
+    }
+
+    @Test("The window asks for the wallpaper when a session opens, comes back, and when the phone's colours change")
+    func wallpaper() {
+        func asked() -> Int { session.askedScreen.filter { if case .wallpaper(let ask) = $0 { ask.known == 7 } else { false } }.count }
+        window.wallpaperNumber = { 7 }
+        var came: [PhoneWallpaper] = []
+        window.onWallpaper = { came.append($0) }
+        window.received(.reconnecting)
+        window.received(.live)
+        #expect(asked() == 1)
+        for arrow in [1, 1, 2] as [UInt32] { window.received(.screen(.style(PhoneStyle(textScale: 100, batteryPercent: true, backArrow: arrow, backDisc: 0)))) }
+        #expect(asked() == 2)
+        window.received(.screen(.wallpaper(PhoneWallpaper(number: 7, changed: false, jpeg: Data()))))
+        window.received(.screen(.wallpaper(PhoneWallpaper(number: 8, changed: true, jpeg: Data([1])))))
+        #expect(came.map(\.number) == [8])
     }
 
     @Test("The app that the user throws away is not there after the App Switcher closes")

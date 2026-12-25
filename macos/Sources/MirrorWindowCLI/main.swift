@@ -13,6 +13,7 @@ import Synchronization
 //   swift run mirror-window link app <package>   It replaces the phone's pairing and deletes it at the end.
 //   swift run mirror-window screens <folder> [wallpaper.jpg]   shows and saves each state of the Dock app's
 //                                   window. Needs no phone. The pictures show some of the desktop around it.
+//   swift run mirror-window home <folder> [wallpaper.jpg]      the same for Home, a folder and the app list
 //
 // main is synchronous on purpose. NSApplication.run() inside async top-level code blocks the
 // main actor, and the window's session tasks never start.
@@ -34,14 +35,14 @@ func blocking<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> 
     do { return try result.get() } catch { fail("\(error)") }
 }
 
-if CommandLine.arguments.dropFirst().first == "screens" {
+if let kind = CommandLine.arguments.dropFirst().first, ["screens", "home"].contains(kind) {
     let paths = CommandLine.arguments.dropFirst(2).map { URL(fileURLWithPath: $0) }
-    guard let folder = paths.first else { fail("usage: mirror-window screens <folder> [wallpaper.jpg]") }
+    guard let folder = paths.first else { fail("usage: mirror-window screens|home <folder> [wallpaper.jpg]") }
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     let gallery = ScreenGallery(folder: folder, wallpaper: paths.dropFirst().first)
     Task { @MainActor in
-        do { try await gallery.run() } catch { fail("\(error)") }
+        do { if kind == "home" { try await gallery.runHome() } else { try await gallery.run() } } catch { fail("\(error)") }
         exit(0)
     }
     app.run()

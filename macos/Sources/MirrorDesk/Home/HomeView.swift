@@ -27,6 +27,8 @@ final class HomeView: NSView {
     let dockIcons = NSView()
     let blurHost = NSView()
     let blur = HomeBlur()
+    /// Over the app list and folders too, while the window changes its size.
+    let veilHost = NSView(), veilBlur = HomeBlur()
     let list: HomeListView
     let folder: HomeFolderView
     private let toast = HomeToast()
@@ -35,9 +37,11 @@ final class HomeView: NSView {
 
     private(set) var backdrop: Backdrop?
     /// The wallpaper itself.
-    private var picture: CGImage?
+    private(set) var picture: CGImage?
     var spots = HomeSpots()
     var cells: [String: HomeCell] = [:]
+    /// Where the items of the pages are, by key.
+    var gridPlaces: [String: Int] = [:]
     /// The app that is out of its icon.
     private(set) var awayApp: HomeAppId?
 
@@ -64,7 +68,7 @@ final class HomeView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = true
-        for view in [scene, dockIcons, blurHost, hand] { view.wantsLayer = true }
+        for view in [scene, dockIcons, blurHost, veilHost, hand] { view.wantsLayer = true }
         wallpaper.contentsGravity = .resizeAspectFill
         wallpaper.masksToBounds = true
         grid.masksToBounds = true
@@ -76,10 +80,12 @@ final class HomeView: NSView {
         grid.addSublayer(pages)
         for view in [dock, dockIcons, capsule] as [NSView] { scene.addSubview(view) }
         blurHost.layer?.addSublayer(blur.layer)
-        for view in [scene, blurHost, list, folder, toast, hand] as [NSView] { addSubview(view) }
+        veilHost.layer?.addSublayer(veilBlur.layer)
+        for view in [scene, blurHost, list, folder, veilHost, toast, hand] as [NSView] { addSubview(view) }
         for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.scene = self }
 
         blur.draw = { [weak self] in self?.drawing() }
+        veilBlur.draw = { [weak self] in self?.drawing(withOverlays: true) }
         clock.onStep = { [weak self] in self?.step($0) ?? false }
         capsule.onSearch = { [weak self] in self?.openList(typing: "") }
         connectList()
@@ -103,7 +109,11 @@ final class HomeView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !isHidden, let superview, bounds.contains(convert(point, from: superview)) else { return nil }
         let inside = convert(point, from: superview)
-        for view in [folder, list] as [NSView] where !view.isHidden { return view.hitTest(inside) ?? self }
+        // macOS looks for the view again for each event of two fingers. The one where they began keeps them.
+        if swipe != nil || drag != nil { return self }
+        if folder.isOpen { return folder.hitTest(inside) ?? self }
+        // A list on its way in or out is not there yet for a click.
+        if !list.isHidden, listShare.target == 1 || list.scroll.isPulling { return list.hitTest(inside) ?? self }
         return capsule.frame.contains(inside) ? capsule : self
     }
 
@@ -115,6 +125,7 @@ final class HomeView: NSView {
         wallpaper.contents = image ?? backdrop?.image
         blur.wallpaper = backdrop?.image
         for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.behind = backdrop?.image }
+        capsule.isOnLight = backdrop?.isBrightAtSearch == true
         rebuild()
     }
 
@@ -160,7 +171,7 @@ final class HomeView: NSView {
     func veilDown(fromBlur: Bool = false) {
         if fromBlur, !reducesMotion() { veil.set(1) }
         guard veil.value > 0 || veil.target > 0 else { return }
-        blur.isStale = true
+        drawingChanged()
         veil.aim(0, response: 0.62)
         still { place() }
         clock.run()
@@ -174,11 +185,11 @@ final class HomeView: NSView {
     func iconPlace(of app: HomeAppId?, package: String) -> IconPlace? {
         let order = catalog.order
         guard let place = app.flatMap({ order.locationOf($0) }) ?? order.locationOf(package: package), let cell = cells[place.itemKey] else { return nil }
-        if place.area == .grid {
-            let target = place.itemIndex / max(1, spots.pageSize)
+        if let index = gridPlaces[place.itemKey] {
+            let target = index / max(1, spots.pageSize)
             if target != currentPage {
                 page.set(CGFloat(target))
-                blur.isStale = true
+                drawingChanged()
                 still { self.place() }
             }
         }
@@ -204,7 +215,7 @@ final class HomeView: NSView {
         guard let awayApp else { return }
         still { cells[awayApp.key]?.isAway = isAway }
         list.setAway(awayApp, isAway)
-        blur.isStale = true
+        drawingChanged()
     }
 
     // MARK: - Steps
@@ -227,7 +238,9 @@ final class HomeView: NSView {
     func place() {
         pages.position = CGPoint(x: -page.value * spots.grid.width, y: 0)
         let share = min(max(listShare.value, 0), 1)
-        blur.show(max(blurAmount, folder.share.value), list: share)
+        let isCovered = share > 0 || folder.share.value > 0
+        blur.show(max(isCovered ? cover.value : blurAmount, folder.share.value), list: share)
+        veilBlur.show(isCovered ? veil.value : 0, list: 0)
         // The icons would shine through the app list.
         let icons = 1 - ramp(share, from: 0, to: 0.7)
         for part in [grid, dock.layer, dockIcons.layer, capsule.layer] { part?.opacity = Float(icons) }
@@ -240,37 +253,6 @@ final class HomeView: NSView {
         CATransaction.setDisableActions(true)
         change()
         CATransaction.commit()
-    }
-
-    /// Everything under the app list and folders, in half of its points.
-    private func drawing() -> CGImage? {
-        let scale: CGFloat = 0.5
-        let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        guard size.width >= 8, size.height >= 8, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
-            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: space,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.scaleBy(x: scale, y: scale)
-        context.interpolationQuality = .low
-        if let image = picture ?? backdrop?.image {
-            let fill = max(bounds.width / CGFloat(image.width), bounds.height / CGFloat(image.height))
-            let (width, height) = (CGFloat(image.width) * fill, CGFloat(image.height) * fill)
-            context.draw(image, in: CGRect(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height))
-        }
-        // Glass exists only on screen, so a plain shade stands in for it.
-        for (rect, corner) in [(dock.frame, dock.corner), (capsule.frame, capsule.frame.height / 2)] {
-            context.addPath(CGPath(roundedRect: rect, cornerWidth: min(corner, rect.height / 2), cornerHeight: min(corner, rect.height / 2), transform: nil))
-            context.setFillColor(gray: 0.15, alpha: 0.35)
-            context.fillPath()
-        }
-        for cell in cells.values {
-            let frame = frame(of: cell)
-            guard frame.intersects(bounds) else { continue }
-            context.saveGState()
-            context.translateBy(x: frame.minX, y: frame.minY)
-            cell.layer.render(in: context)
-            context.restoreGState()
-        }
-        return context.makeImage()
     }
 }
 

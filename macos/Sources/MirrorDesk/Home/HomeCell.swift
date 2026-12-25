@@ -88,7 +88,7 @@ final class HomeCell {
     private func showFolder(_ folder: HomeFolder, _ catalog: HomeCatalog, _ art: HomeIconArt, _ style: Style) {
         picture.contents = nil
         picture.opacity = 1
-        picture.backgroundColor = CGColor(gray: style.isOnLight ? 0.25 : 1, alpha: 0.24)
+        picture.backgroundColor = CGColor(gray: 1, alpha: 0.32)
         // A square with round corners in every shape: a circle would cut the small icons.
         picture.cornerRadius = style.icon * 0.27
         picture.cornerCurve = .continuous
@@ -121,6 +121,36 @@ final class HomeCell {
         guard case .folder(let folder) = item, let index = folder.apps.firstIndex(of: app) else { return iconFrame }
         guard index < Self.tileCount else { return iconFrame.insetBy(dx: iconFrame.width * 0.35, dy: iconFrame.height * 0.35) }
         return tileFrame(index).offsetBy(dx: body.frame.minX, dy: body.frame.minY)
+    }
+
+    /// Where it is in its parent.
+    func draw(in context: CGContext) {
+        context.saveGState()
+        context.translateBy(x: layer.frame.minX, y: layer.frame.minY)
+        layer.render(in: context)
+        context.restoreGState()
+    }
+
+    /// Goes to a place in its parent, on a spring from where it is seen now.
+    func slide(to place: CGPoint, moves: Bool) {
+        let old = layer.presentation()?.position ?? layer.position
+        layer.position = place
+        guard moves, old != place, layer.superlayer != nil else { return }
+        spring("position", from: old, to: place)
+    }
+
+    /// Comes from the hand to where it belongs.
+    func slide(from start: CGPoint, scale: CGFloat, moves: Bool) {
+        layer.removeAnimation(forKey: "position")
+        guard moves else { return }
+        spring("position", from: start, to: layer.position)
+        spring("transform.scale", from: scale, to: 1)
+    }
+
+    private func spring(_ path: String, from old: Any, to new: Any) {
+        let spring = CASpringAnimation(perceptualDuration: 0.32, bounce: 0.12)
+        (spring.keyPath, spring.fromValue, spring.toValue) = (path, old, new)
+        layer.add(spring, forKey: path)
     }
 
     /// The app is out of its icon, or a hand carries it. The place stays empty.

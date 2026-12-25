@@ -88,6 +88,7 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         field.stringValue = ""
         selected = nil
         update()
+        scroll.forgetSwipe()
         scroll.toTop()
     }
 
@@ -105,6 +106,7 @@ final class HomeListView: NSView, NSTextFieldDelegate {
 
     func leave() {
         isHidden = true
+        scroll.forgetSwipe()
         grid.releaseAll()
     }
 
@@ -244,12 +246,20 @@ final class ListScrollView: NSScrollView {
     /// Downwards, in points a second.
     var onLetGo: (CGFloat) -> Void = { _ in }
     var onWheelUp: () -> Void = {}
-    private enum Swipe { case undecided, scrolls, pulls(CGFloat) }
-    private var swipe = Swipe.undecided
+    private enum Swipe {
+        /// Two fingers that began elsewhere, and what the trackpad sends after them.
+        case foreign
+        case undecided, scrolls, pulls(CGFloat)
+    }
+    private var swipe = Swipe.foreign
+    var isPulling: Bool { if case .pulls = swipe { true } else { false } }
     private var speed = HandSpeed()
     private var lastWheel = 0.0
 
     var isAtTop: Bool { contentView.bounds.maxY >= (documentView?.frame.maxY ?? 0) - 1 }
+
+    /// The list comes or goes. What still arrives is about something else.
+    func forgetSwipe() { swipe = .foreign }
 
     func toTop() {
         contentView.scroll(to: CGPoint(x: 0, y: max(0, (documentView?.frame.maxY ?? 0) - contentView.bounds.height)))
@@ -259,6 +269,7 @@ final class ListScrollView: NSScrollView {
     override func scrollWheel(with event: NSEvent) {
         if event.phase.isEmpty, event.momentumPhase.isEmpty { return wheel(event) }
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) { (swipe, speed) = (.undecided, HandSpeed()) }
+        if case .foreign = swipe { return }
         let isOver = !event.phase.isDisjoint(with: [.ended, .cancelled])
         if case .undecided = swipe, event.hand.dy != 0 { swipe = event.hand.dy < 0 && isAtTop ? .pulls(0) : .scrolls }
         // The list may be gone when the trackpad still sends the rest.
@@ -270,7 +281,10 @@ final class ListScrollView: NSScrollView {
             speed.moved(to: CGVector(dx: 0, dy: down), at: event.timestamp)
             onPull(down)
         }
-        if isOver { onLetGo(speed.at(event.timestamp).dy) }
+        if isOver {
+            swipe = .foreign
+            onLetGo(speed.at(event.timestamp).dy)
+        }
     }
 
     /// At the top, one more step up closes the list. Not the last steps of the way up.

@@ -8,8 +8,8 @@ import MirrorRenderer
 /// after a change: glass needs a real window. Nothing here reaches a phone.
 @MainActor
 public final class ScreenGallery {
-    private let folder: URL
-    private let dock: DockController
+    let folder: URL
+    let dock: DockController
 
     /// `wallpaper`: a JPEG, or nil for Mirror's own colours.
     public init(folder: URL, wallpaper: URL?) {
@@ -73,7 +73,7 @@ public final class ScreenGallery {
         try save(window, as: "in-use")
     }
 
-    private static func picture(_ grey: UInt8) -> CVPixelBuffer? {
+    static func picture(_ grey: UInt8) -> CVPixelBuffer? {
         var made: CVPixelBuffer?
         CVPixelBufferCreate(nil, 64, 128, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
         guard let made, CVPixelBufferLockBaseAddress(made, []) == kCVReturnSuccess else { return nil }
@@ -109,13 +109,11 @@ public final class ScreenGallery {
     }
 
     /// macOS asks once whether this program may record the screen.
-    private func save(_ window: MirrorWindowController, as name: String) throws {
+    func save(_ window: MirrorWindowController, as name: String) throws {
         let capture = Process()
         capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        let frame = window.window.frame.insetBy(dx: -40, dy: -40)
-        let top = (window.window.screen ?? NSScreen.main)?.frame.maxY ?? 0
-        capture.arguments = ["-x", "-R\(Int(frame.minX)),\(Int(top - frame.maxY)),\(Int(frame.width)),\(Int(frame.height))",
-                             folder.appendingPathComponent("\(name).png").path]
+        // By window, never by a part of the screen: another program can be in front.
+        capture.arguments = ["-x", "-o", "-l\(window.window.windowNumber)", folder.appendingPathComponent("\(name).png").path]
         try capture.run()
         capture.waitUntilExit()
     }

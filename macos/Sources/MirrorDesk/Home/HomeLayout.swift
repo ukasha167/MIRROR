@@ -10,6 +10,7 @@ struct HomeLayout: Equatable, Sendable {
     var labelLines: Int
 
     var pageSize: Int { columns * rows }
+    var shape: HomeShape { HomeShape(columns: columns, rows: rows) }
     var folderColumns: Int { columns >= 6 ? 4 : 3 }
 
     private static let labelLine: CGFloat = 17
@@ -24,27 +25,12 @@ struct HomeLayout: Equatable, Sendable {
         case ..<840: large ? 5 : 6
         default: large ? 6 : 8
         }
-        let iconSize: CGFloat = width < 600 ? 58 : 64
+        let iconSize = width < 600 ? IPhoneShape.icon : 64
         let lines = large ? 2 : 1
         let cell = iconSize + cellSpace + labelLine * scale * CGFloat(lines)
         let rawRows = cell > 0 ? Int(floor(gridHeight / cell)) : 1
         let rows = min(max(rawRows, 1), 7)
         return HomeLayout(columns: columns, rows: rows, iconSize: iconSize, labelLines: lines)
-    }
-
-    /// Cuts the grid list into pages. Always returns at least one page.
-    static func pages<T>(of items: [T], pageSize: Int) -> [[T]] {
-        let size = max(1, pageSize)
-        guard !items.isEmpty else { return [[]] }
-        var result: [[T]] = []
-        result.reserveCapacity((items.count + size - 1) / size)
-        var start = 0
-        while start < items.count {
-            let end = min(start + size, items.count)
-            result.append(Array(items[start..<end]))
-            start = end
-        }
-        return result
     }
 
     /// Two fingers on a trackpad slow down before lifting, so 10% of a page commits a page turn (from `HomeLayout.kt`).
@@ -91,14 +77,15 @@ struct HomeCellGrid: Equatable, Sendable {
     }
 }
 
-/// Middle half of an icon's cell joins the two into a folder; outer quarters insert before or after.
-func homeDropTarget(area: HomeArea, shown: [HomeItem], dragged: HomeItem, index: Int, across: CGFloat) -> HomeDropTarget {
+/// In the dock the icons have no gaps. The middle half of an icon's cell joins the two into a folder; the outer quarters
+/// insert before or after. On the pages `HomeView.target` decides.
+func homeDockTarget(shown: [HomeItem], dragged: HomeItem, index: Int, across: CGFloat) -> HomeDropTarget {
     let from = shown.firstIndex { $0.key == dragged.key }
     let others = from != nil ? shown.count - 1 : shown.count
-    let full = area == .dock && others >= HomeOrder.dockSize
+    let full = others >= HomeOrder.dockSize
     guard shown.indices.contains(index) else {
         if full || (from == shown.count - 1 && from != nil) { return .stay }
-        return .insert(HomeSpot(area: area, index: others))
+        return .insert(HomeSpot(area: .dock, index: others))
     }
     let under = shown[index]
     if under.key == dragged.key { return .stay }
@@ -106,5 +93,5 @@ func homeDropTarget(area: HomeArea, shown: [HomeItem], dragged: HomeItem, index:
     if full { return .stay }
     let before = (from != nil && from! < index) ? index - 1 : index
     let spot = across < 0.5 ? before : before + 1
-    return spot == from ? .stay : .insert(HomeSpot(area: area, index: spot))
+    return spot == from ? .stay : .insert(HomeSpot(area: .dock, index: spot))
 }

@@ -108,16 +108,54 @@ struct MacHomeTests {
     @Test("Layout breakpoints, paging, and drop target rules match HomeLayout.kt and DropTarget.kt")
     func layoutAndDrops() {
         let phone = HomeLayout.forSize(width: 412, gridHeight: 620, fontScale: 1)
-        #expect(phone.columns == 4 && phone.iconSize == 58 && phone.rows >= 5)
+        #expect(phone.columns == 4 && phone.iconSize == 61 && phone.rows >= 5)
         let tablet = HomeLayout.forSize(width: 720, gridHeight: 800, fontScale: 1)
         #expect(tablet.columns == 6 && tablet.iconSize == 64)
-        #expect(HomeLayout.pages(of: [Int](), pageSize: 20).count == 1)
         #expect(HomeLayout.pageAfterScroll(startPage: 0, position: 0.15, pageCount: 3) == 1)
         #expect(HomeLayout.pageAfterScroll(startPage: 0, position: 0.05, pageCount: 3) == 0)
 
         let a = HomeItem.app(Self.app("a")), b = HomeItem.app(Self.app("b"))
-        #expect(homeDropTarget(area: .grid, shown: [a, b], dragged: a, index: 1, across: 0.5) == .onto(b.key))
-        #expect(homeDropTarget(area: .grid, shown: [a, b], dragged: a, index: 1, across: 0.9) == .insert(HomeSpot(area: .grid, index: 1)))
+        #expect(homeDockTarget(shown: [a, b], dragged: a, index: 1, across: 0.5) == .onto(b.key))
+        #expect(homeDockTarget(shown: [a, b], dragged: a, index: 1, across: 0.9) == .insert(HomeSpot(area: .dock, index: 1)))
+    }
+
+    @Test("Places: what gives way, other shapes of the page, and pages without icons")
+    func places() {
+        let page = HomeShape(columns: 4, rows: 2), items = "abcdef".map { HomeItem.app(Self.app(String($0))) }
+        let order = HomeOrder(grid: Array(items.prefix(5)))
+        #expect(order.places(in: page) == [0, 1, 2, 3, 4])
+        func seen(_ order: HomeOrder, _ shape: HomeShape = page) -> [String: Int] {
+            Dictionary(uniqueKeysWithValues: zip(order.grid.map { String($0.apps[0].packageName.last!) }, order.places(in: shape)))
+        }
+        // From b's place to d's: c and d close up.
+        let base = order.fixed(in: page).without(items[1].key)
+        #expect(seen(base.putting(items[1], at: 3, from: 1, in: page)) == ["a": 0, "c": 1, "d": 2, "b": 3, "e": 4])
+        // A new one between them goes to the nearest gap, and a free place moves nobody.
+        #expect(seen(order.putting(items[5], at: 3, in: page)) == ["a": 0, "b": 1, "c": 2, "f": 3, "d": 4, "e": 5])
+        let far = order.putting(items[5], at: 13, in: page)
+        #expect(seen(far) == ["a": 0, "b": 1, "c": 2, "d": 3, "e": 4, "f": 13] && far.pageCount(in: page) == 2)
+        // More rows keep the places on each page. Other columns, or too few rows, only the order.
+        #expect(seen(far, HomeShape(columns: 4, rows: 3))["f"] == 17)
+        #expect(seen(far, HomeShape(columns: 5, rows: 2))["f"] == 5 && seen(far, HomeShape(columns: 4, rows: 1))["f"] == 5)
+        // A full page gives its last icon to the next one.
+        var full = HomeOrder(grid: (0..<8).map { .app(Self.app("x\($0)")) }).fixed(in: page)
+        full = full.putting(items[0], at: 7, in: page)
+        #expect(full.item(at: 7, in: page) == items[0] && full.item(at: 8, in: page) == .app(Self.app("x7")))
+        let lonely = HomeOrder(grid: [items[0]]).putting(items[1], at: 21, in: page)
+        #expect(lonely.withoutEmptyPages(in: page).place(of: items[1].key, in: page) == 13)
+        // A folder takes the place of its app, and gives it back.
+        let folder = far.combine(draggedKey: items[0].key, ontoKey: items[5].key)
+        #expect(folder.place(of: "folder:1", in: page) == 13)
+        #expect(folder.removeFolder(folderId: 1).place(of: items[5].key, in: page) == 13)
+    }
+
+    @Test("The file with the places: bad numbers do no harm, and one without places still works")
+    func placesInFile() {
+        let text = "mirror-home 2\ndock\ngrid 4 6\nat 9\napp 0 com.a/.M\nat -4\napp 0 com.b/.M\nat 99999999999999999999\napp 0 com.c/.M\nat 9\napp 0 com.d/.M\n"
+        let order = HomeOrderFormat.read(text)
+        #expect(order?.places(in: HomeShape(columns: 4, rows: 6)) == [9, 0, 1, 2])
+        #expect(HomeOrderFormat.read(text.replacingOccurrences(of: "grid 4 6", with: "grid 0 6"))?.shape == nil)
+        #expect(HomeOrderFormat.read("mirror-home 2\ngrid\napp 0 com.a/.M\n")?.places(in: HomeShape(columns: 4, rows: 6)) == [0])
     }
 
     @Test("Search ranks prefix, word prefix, initials, and substring, ignoring accents and case")

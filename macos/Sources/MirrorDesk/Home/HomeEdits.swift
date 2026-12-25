@@ -39,8 +39,13 @@ extension HomeOrder {
     /// Drops an app onto another app (making a folder) or onto a folder (adding it).
     func combine(draggedKey: String, ontoKey: String, folderName: String = "") -> HomeOrder {
         guard case .app(let dragged) = find(draggedKey), draggedKey != ontoKey, find(ontoKey) != nil else { return self }
+        return without(draggedKey).joining(dragged, onto: ontoKey, folderName: folderName)
+    }
+
+    /// The same for an app that is not on Home.
+    func joining(_ dragged: HomeAppId, onto ontoKey: String, folderName: String = "") -> HomeOrder {
         let nextId = items.compactMap { if case .folder(let f) = $0 { f.id } else { nil } }.max().map { $0 + 1 } ?? 1
-        return without(draggedKey).mapItems { item in
+        return mapItems { item in
             guard item.key == ontoKey else { return item }
             switch item {
             case .folder(var folder):
@@ -85,7 +90,11 @@ extension HomeOrder {
         func expand(_ list: [HomeItem]) -> [HomeItem] {
             list.flatMap { $0.key == folder.key ? folder.apps.map(HomeItem.app) : [$0] }
         }
-        return HomeOrder(dock: expand(dock), grid: expand(grid)).normalized()
+        var next = self
+        (next.dock, next.grid) = (expand(dock), expand(grid))
+        next.slots[folder.key] = nil
+        if let first = folder.apps.first { next.slots[HomeItem.app(first).key] = slots[folder.key] }
+        return next.normalized()
     }
 
     /// One line, no control characters, at most `folderNameLimit` characters.
@@ -100,17 +109,21 @@ extension HomeOrder {
         mapItems { $0.key == folder.key ? .folder(folder) : $0 }
     }
 
-    private func without(_ key: String) -> HomeOrder {
+    func without(_ key: String) -> HomeOrder {
         mapItems { $0.key == key ? nil : $0 }
     }
 
-    private func insert(_ item: HomeItem, at spot: HomeSpot) -> HomeOrder? {
+    /// Nil when the dock is full.
+    func insert(_ item: HomeItem, at spot: HomeSpot) -> HomeOrder? {
         var target = list(spot.area)
         target.insert(item, at: min(max(spot.index, 0), target.count))
+        var next = self
+        next.slots[item.key] = nil
         switch spot.area {
-        case .grid: return HomeOrder(dock: dock, grid: target)
-        case .dock: return target.count <= Self.dockSize ? HomeOrder(dock: target, grid: grid) : nil
-        case .folder: return nil
+        case .grid: next.grid = target
+        case .dock where target.count <= Self.dockSize: next.dock = target
+        case .dock, .folder: return nil
         }
+        return next
     }
 }

@@ -22,6 +22,7 @@ struct HomeViewTests {
         window.contentView = home
         home.layoutSubtreeIfNeeded()
         home.clock.isManual = true
+        catalog.onChange = { [home] in home.changed($0) }
     }
 
     private func event(_ type: NSEvent.EventType, _ point: CGPoint, _ time: Double) -> NSEvent { TestHome.mouse(type, point, at: time, in: window) }
@@ -115,6 +116,100 @@ struct HomeViewTests {
         #expect(home.listShare.value == 0 && home.list.isHidden && !home.hasOverlay)
     }
 
+    /// macOS looks for the view under the pointer again for each event of two fingers.
+    private func swipe(_ steps: [CGFloat], at point: CGPoint = CGPoint(x: 169, y: 400)) {
+        for (index, up) in steps.enumerated() {
+            home.hitTest(point)?.scrollWheel(with: TestHome.fingers(index == 0 ? .began : .changed, up: up))
+        }
+        home.hitTest(point)?.scrollWheel(with: TestHome.fingers(.ended))
+        home.clock.advance(2)
+    }
+
+    @Test("Two fingers open and close the app list each time, and a list that cannot be seen takes no click")
+    func swipesAgain() {
+        let step = Self.size.height * HomeView.listReach / 8
+        for _ in 0..<3 {
+            swipe([4] + Array(repeating: step, count: 6))
+            #expect(home.listShare.value == 1 && !home.list.isHidden)
+            swipe([-4] + Array(repeating: -step, count: 6))
+            #expect(home.listShare.value == 0 && home.list.isHidden)
+        }
+        // A little up, and the hand has not let go yet.
+        home.scrollWheel(with: TestHome.fingers(.began, up: 4))
+        home.scrollWheel(with: TestHome.fingers(.changed, up: 6))
+        #expect(!home.list.isHidden && home.hitTest(CGPoint(x: 169, y: 400)) === home)
+    }
+
+    @Test("An icon stays where the hand puts it, with free places before it, also after a new start")
+    func freePlace() throws {
+        let start = try middle("Music"), place = 14
+        let free = CGPoint(x: home.spots.grid.minX + home.spots.middle(place).x, y: home.spots.grid.minY + home.spots.middle(place).y)
+        home.mouseDown(with: event(.leftMouseDown, start, 1))
+        home.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: start.x + 20, y: start.y), 1.1))
+        home.mouseDragged(with: event(.leftMouseDragged, free, 1.3))
+        home.mouseUp(with: event(.leftMouseUp, free, 1.4))
+        let shape = home.spots.layout.shape, music = TestHome.app("Music")
+        #expect(catalog.order.place(of: music.key, in: shape) == place)
+        // The others did not move.
+        #expect(["Bank", "Notes", "Clock"].map { catalog.order.place(of: TestHome.app($0).key, in: shape) } == [0, 2, 3])
+        #expect(try abs(middle("Music").x - free.x) < 1 && abs(middle("Music").y - free.y) < 10)
+        #expect(HomeOrderFormat.read(HomeOrderFormat.write(catalog.order)) == catalog.order)
+    }
+
+    @Test("Over another icon a short rest makes a folder. A drop at once changes places")
+    func overAnIcon() throws {
+        func drag(rest: Double) throws {
+            let start = try middle("Music"), end = try middle("Bank")
+            home.mouseDown(with: event(.leftMouseDown, start, 1))
+            home.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: start.x + 10, y: start.y), 1.1))
+            // `beginDrag` reads the clock, so the test goes on from there.
+            let now = ProcessInfo.processInfo.systemUptime + 5
+            home.moveDrag(to: end, at: now)
+            home.moveDrag(to: end, at: now + rest)
+            home.mouseUp(with: event(.leftMouseUp, end, now + rest))
+        }
+        try drag(rest: 0.1)
+        #expect(catalog.order.grid.prefix(2).map(\.key) == [TestHome.app("Music").key, TestHome.app("Bank").key])
+        try drag(rest: 0.5)
+        #expect(catalog.order.grid.first?.apps == [TestHome.app("Bank"), TestHome.app("Music")])
+    }
+
+    @Test("An app comes out of its folder in one movement, under the hand all the time")
+    func outOfFolder() throws {
+        let apps = ["Bank", "Music", "Notes"].map(TestHome.app)
+        catalog.edit { $0.combine(draggedKey: apps[1].key, ontoKey: apps[0].key).combine(draggedKey: apps[2].key, ontoKey: "folder:1") }
+        home.open(try #require(catalog.order.find("folder:1")))
+        home.clock.advance(2)
+        let folder = home.folder, panel = folder.panel.frame
+        let start = CGPoint(x: panel.minX + panel.width / 6, y: panel.maxY - 40)
+        folder.mouseDown(with: event(.leftMouseDown, start, 1))
+        folder.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: start.x + 12, y: start.y), 1.1))
+        #expect(folder.lifted == apps[0] && home.drag == nil)
+        let free = CGPoint(x: home.spots.grid.maxX - 30, y: home.spots.grid.minY + 20)
+        folder.mouseDragged(with: event(.leftMouseDragged, free, 1.2))
+        #expect(folder.lifted == nil && !folder.isOpen && home.drag?.item == .app(apps[0]))
+        home.clock.advance(2)
+        folder.mouseUp(with: event(.leftMouseUp, free, 1.3))
+        #expect(home.drag == nil && (home.hand.layer?.sublayers ?? []).isEmpty && home.cells[apps[0].key]?.isAway == false)
+        #expect(catalog.order.folder(1)?.apps == [apps[1], apps[2]])
+        let shape = home.spots.layout.shape
+        #expect(catalog.order.place(of: apps[0].key, in: shape) == shape.size - 1)
+    }
+
+    @Test("Inside of its folder an app changes its place")
+    func insideFolder() throws {
+        let apps = ["Bank", "Music", "Notes"].map(TestHome.app)
+        catalog.edit { $0.combine(draggedKey: apps[1].key, ontoKey: apps[0].key).combine(draggedKey: apps[2].key, ontoKey: "folder:1") }
+        home.open(try #require(catalog.order.find("folder:1")))
+        home.clock.advance(2)
+        let panel = home.folder.panel.frame, start = CGPoint(x: panel.minX + panel.width / 6, y: panel.maxY - 40)
+        let end = CGPoint(x: panel.maxX - panel.width / 6, y: start.y)
+        home.folder.mouseDown(with: event(.leftMouseDown, start, 1))
+        home.folder.mouseDragged(with: event(.leftMouseDragged, end, 1.1))
+        home.folder.mouseUp(with: event(.leftMouseUp, end, 1.2))
+        #expect(catalog.order.folder(1)?.apps == [apps[1], apps[2], apps[0]] && home.folder.isOpen && home.folder.lifted == nil)
+    }
+
     @Test("A short pull leaves the list open, and in the middle of the list down only scrolls")
     func keepsList() throws {
         _ = try openedList()
@@ -191,5 +286,33 @@ struct HomeViewTests {
                 try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
             }
         }
+    }
+
+    @Test("However hard the flick, the app list opens at a limited speed and never goes past its end")
+    func hardFlick() {
+        home.openList()
+        home.limitList(80)
+        #expect(home.listShare.velocity <= 3)
+        var highest: CGFloat = 0
+        for _ in 0..<120 {
+            home.clock.advance(1 / 60)
+            highest = max(highest, home.listShare.value)
+        }
+        #expect(highest <= 1.001 && home.listShare.value == 1)
+    }
+
+    @Test("Search has dark letters on a bright wallpaper only")
+    func searchLetters() throws {
+        func plain(_ grey: CGFloat) throws -> CGImage {
+            let context = try #require(CGContext(data: nil, width: 90, height: 195, bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.setFillColor(gray: grey, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 90, height: 195))
+            return try #require(context.makeImage())
+        }
+        home.setWallpaper(try plain(0.95))
+        #expect(home.capsule.isOnLight)
+        home.setWallpaper(try plain(0.3))
+        #expect(!home.capsule.isOnLight)
     }
 }

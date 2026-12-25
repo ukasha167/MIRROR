@@ -60,6 +60,11 @@ final class HomeListGrid: NSView {
         cell.show(cell.item, style, catalog: catalog, art: art)
     }
 
+    /// The icons in a part of this view, in its own points.
+    func draw(_ part: CGRect, in context: CGContext) {
+        for cell in cells where cell.layer.frame.intersects(part) { cell.draw(in: context) }
+    }
+
     func setAway(_ app: HomeAppId, _ isAway: Bool) { cell(of: app)?.isAway = isAway }
 
     func select(_ index: Int?) {
@@ -89,6 +94,7 @@ final class HomeListGrid: NSView {
         // Beside the icons it is the list's.
         guard let index = index(at: point) else { return super.mouseDown(with: event) }
         press = (index, event.locationInWindow)
+        carries = false
         cells[index].press(true)
     }
 

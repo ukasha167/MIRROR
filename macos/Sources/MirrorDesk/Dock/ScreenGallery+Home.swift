@@ -1,0 +1,70 @@
+import AppKit
+import MirrorLink
+
+/// Home with invented apps, in a real window: glass needs one.
+extension ScreenGallery {
+    private static let names = ["Phone", "Mail", "Maps", "Camera", "Bank", "Music", "Notes", "Clock", "Radio", "Weather", "Books", "Files"]
+
+    public func runHome() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let window = dock.makeWindow()
+        window.showMain(at: nil)
+        window.show(nil)
+        window.received(.status(PhoneStatus(battery: 80, charging: false, wifi: 3, mobile: 2, clock24: true, timeZone: "")))
+        guard let home = window.macHome else { return }
+        fill(home.catalog)
+        let apps = Self.names.map(Self.app)
+        home.catalog.edit { _ in
+            var order = HomeOrder(dock: apps.prefix(4).map(HomeItem.app), grid: apps[4..<10].map(HomeItem.app))
+            order = order.combine(draggedKey: apps[9].key, ontoKey: apps[8].key, folderName: "Travel")
+            return order.putting(.app(apps[10]), at: 14, in: home.spots.layout.shape)
+        }
+        func shot(_ name: String, after time: Int = 900) async throws {
+            try await Task.sleep(for: .milliseconds(time))
+            try save(window, as: name)
+        }
+        try await shot("home")
+        if let folder = home.catalog.order.items.first(where: { if case .folder = $0 { true } else { false } }) { home.open(folder) }
+        try await shot("folder")
+        home.closeOverlays()
+        try await shot("folder-closed")
+        home.openList()
+        try await shot("list")
+        home.veilUp()
+        try await shot("list-resizing")
+        home.veilDown()
+        try await shot("list-again", after: 1500)
+        window.close()
+    }
+
+    private static func app(_ name: String) -> HomeAppId { HomeAppId(component: "com.example.\(name.lowercased())/.Main", profile: 0) }
+
+    /// Answers as a phone does.
+    private func fill(_ catalog: HomeCatalog) {
+        let ask = catalog.ask
+        defer { catalog.ask = ask }
+        catalog.ask = { [weak catalog] request in
+            guard case .list(let list) = request, let catalog else { return }
+            for name in Self.names {
+                catalog.received(.entry(AppEntry(request: list.request, component: Self.app(name).component, profile: 0, label: name, iconHash: 1, paused: false, work: false)))
+            }
+            catalog.received(.list(AppList(request: list.request, outcome: .done, count: UInt16(Self.names.count), detail: "", iconCorner: 500)))
+        }
+        catalog.sync()
+        for (index, name) in Self.names.enumerated() {
+            let icon = Self.icon(CGFloat(index) / CGFloat(Self.names.count))
+            catalog.received(.icon(MirrorLink.AppIcon(request: 0, component: Self.app(name).component, profile: 0, png: icon, startColor: 0xFF20_2124)))
+        }
+    }
+
+    private static func icon(_ hue: CGFloat) -> Data {
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 144, pixelsHigh: 144, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let context = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext else { return Data() }
+        context.setFillColor(NSColor(hue: hue, saturation: 0.65, brightness: 0.9, alpha: 1).cgColor)
+        context.fill(CGRect(x: 0, y: 0, width: 144, height: 144))
+        context.setFillColor(.white)
+        context.fillEllipse(in: CGRect(x: 46, y: 46, width: 52, height: 52))
+        return bitmap.representation(using: .png, properties: [:]) ?? Data()
+    }
+}

@@ -16,11 +16,16 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
     /// 0 in the icon, 1 open.
     private(set) var share = Spring(0, response: 0.38, damping: 0.86)
     private var press: (index: Int, start: CGPoint)?
+    /// The app under the hand, inside of the folder.
+    private(set) var lifted: HomeAppId?
+    /// The app left the folder, and Home carries it.
     private var carries = false
+    private var cell = CGSize(width: 1, height: 1), edge: CGFloat = 0
 
     var onClose: () -> Void = {}
     var onLaunch: (HomeAppId, IconPlace) -> Void = { _, _ in }
-    var onCarry: (Int, HomeAppId, CGPoint) -> Void = { _, _, _ in }
+    /// The hand takes an app out. AppKit sends the rest of the drag here all the same.
+    var onCarry: (HomeAppId, CGPoint) -> Void = { _, _ in }
     var onCarried: (CGPoint, Double) -> Void = { _, _ in }
     var onDropped: () -> Void = {}
 
@@ -73,6 +78,7 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         id = nil
         cells.forEach { $0.layer.removeFromSuperlayer() }
         cells = []
+        (press, lifted) = (nil, nil)
     }
 
     func step(_ time: CGFloat) { share.step(time) }
@@ -102,23 +108,31 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         cells = folder.apps.map { old[HomeItem.app($0).key] ?? HomeCell(.app($0)) }
         let kept = Set(cells.map(\.item.key))
         for (key, cell) in old where !kept.contains(key) { cell.layer.removeFromSuperlayer() }
-        for cell in cells where cell.layer.superlayer == nil { panel.content.layer?.addSublayer(cell.layer) }
-        arrange()
+        for cell in cells {
+            cell.isAway = false
+            if cell.layer.superlayer == nil { panel.content.layer?.addSublayer(cell.layer) }
+        }
+        arrange(moves: lifted != nil)
     }
 
     func show(_ app: HomeAppId) {
         for cell in cells where cell.item == .app(app) { if let style = cell.style { cell.show(cell.item, style, catalog: catalog, art: art) } }
     }
 
-    private func arrange() {
+    /// The icons, in points of the panel.
+    func draw(in context: CGContext) { cells.forEach { $0.draw(in: context) } }
+
+    private func arrange(moves: Bool = false) {
         guard bounds.width > 0, id != nil else { return }
         // A frame counts only without the transform.
         sheet.layer?.transform = CATransform3DIdentity
         sheet.frame = bounds
         let width = min(bounds.width - 2 * (26 * zoom).rounded(), 400 * zoom), edge = (14 * zoom).rounded()
+        self.edge = edge
         let rows = max(columns == 3 ? 3 : 2, (cells.count + columns - 1) / columns)
         let most = bounds.height * 0.7
         let cell = CGSize(width: (width - 2 * edge) / CGFloat(columns), height: min(icon + 36 * zoom, (most - 2 * edge) / CGFloat(rows)))
+        self.cell = cell
         let height = CGFloat(rows) * cell.height + 2 * edge
         panel.frame = CGRect(x: ((bounds.width - width) / 2).rounded(), y: ((bounds.height - height) / 2).rounded(), width: width, height: height)
         panel.corner = (36 * zoom).rounded()
@@ -129,11 +143,17 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         CATransaction.setDisableActions(true)
         for (index, each) in cells.enumerated() {
             each.show(each.item, style, catalog: catalog, art: art)
-            each.layer.position = CGPoint(x: edge + (CGFloat(index % columns) + 0.5) * cell.width,
-                                          y: height - edge - (CGFloat(index / columns) + 0.5) * cell.height)
+            // The lifted one is where the hand is.
+            if let lifted, each.item == .app(lifted) { continue }
+            each.slide(to: place(index), moves: moves)
         }
         place()
         CATransaction.commit()
+    }
+
+    /// The middle of a cell, on the panel.
+    private func place(_ index: Int) -> CGPoint {
+        CGPoint(x: edge + (CGFloat(index % columns) + 0.5) * cell.width, y: panel.frame.height - edge - (CGFloat(index / columns) + 0.5) * cell.height)
     }
 
     // MARK: - The name
@@ -180,6 +200,8 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        putDown()
+        carries = false
         let point = convert(event.locationInWindow, from: nil)
         guard panel.frame.contains(point) else { return close() }
         guard let index = index(at: point) else { return }
@@ -190,18 +212,25 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if carries { return onCarried(point, event.timestamp) }
-        guard let press, let app = app(press.index), let id, hypot(point.x - press.start.x, point.y - press.start.y) > 8 else { return }
-        if !panel.frame.contains(point) {
-            cells[press.index].press(false)
-            self.press = nil
+        if lifted == nil {
+            guard let press, let app = app(press.index), hypot(point.x - press.start.x, point.y - press.start.y) > 8 else { return }
+            lift(app, press.index)
+        }
+        guard let app = lifted, let id else { return }
+        guard panel.frame.contains(point) else {
+            let cell = cells.first { $0.item == .app(app) }
+            putDown()
             carries = true
             close()
-            onCarry(id, app, point)
-        } else if let target = index(at: point), target != press.index {
-            cells[press.index].press(false)
-            self.press = (target, press.start)
-            catalog.edit { $0.moveInFolder(folderId: id, app: app, to: target) }
+            // Home shows it from here on.
+            cell?.isAway = true
+            return onCarry(app, point)
         }
+        let inside = CGPoint(x: point.x - panel.frame.minX, y: point.y - panel.frame.minY)
+        still { cells.first { $0.item == .app(app) }?.layer.position = inside }
+        let column = min(max(Int((inside.x - edge) / cell.width), 0), columns - 1), row = max(0, Int((panel.frame.height - edge - inside.y) / cell.height))
+        let target = min(row * columns + column, cells.count - 1)
+        if cells[target].item != .app(app) { catalog.edit { $0.moveInFolder(folderId: id, app: app, to: target) } }
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -209,11 +238,41 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
             carries = false
             return onDropped()
         }
+        if lifted != nil { return putDown() }
         guard let press else { return }
         self.press = nil
         if cells.indices.contains(press.index) { cells[press.index].press(false) }
-        let point = convert(event.locationInWindow, from: nil)
-        if hypot(point.x - press.start.x, point.y - press.start.y) <= 8 { launch(press.index) }
+        launch(press.index)
+    }
+
+    // MARK: - An app under the hand
+
+    private func lift(_ app: HomeAppId, _ index: Int) {
+        press = nil
+        lifted = app
+        let cell = cells[index]
+        cell.press(false)
+        still {
+            // Over the others.
+            panel.content.layer?.addSublayer(cell.layer)
+            cell.layer.transform = CATransform3DMakeScale(1.12, 1.12, 1)
+        }
+    }
+
+    /// The app goes to its place in the folder.
+    private func putDown() {
+        guard let app = lifted else { return }
+        lifted = nil
+        guard let index = cells.firstIndex(where: { $0.item == .app(app) }) else { return }
+        still { cells[index].layer.transform = CATransform3DIdentity }
+        cells[index].slide(to: place(index), moves: true)
+    }
+
+    private func still(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
     }
 
     override func rightMouseDown(with event: NSEvent) {

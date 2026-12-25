@@ -2,17 +2,24 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 
-/// Reads and writes `HomeOrder` in the `mirror-home 2` text format from `OrderFile.kt`.
+/// Reads and writes `HomeOrder` in the `mirror-home 2` text format from `OrderFile.kt`. New here: `grid <columns> <rows>`
+/// says for which page the places are, and `at <place>` before an app or a folder of the grid where it is. A reader that
+/// does not know them skips them.
 enum HomeOrderFormat {
     private static let header = "mirror-home 2"
     private static let legacyHeader = "mirror-home 1"
     private static let maxComponent = 512
+    private static let maxSide = 20
+    private static let maxPlace = 10_000
 
     static func write(_ order: HomeOrder) -> String {
         var lines = [header, "dock"]
         for item in order.dock { append(item, to: &lines) }
-        lines.append("grid")
-        for item in order.grid { append(item, to: &lines) }
+        lines.append(order.shape.map { "grid \($0.columns) \($0.rows)" } ?? "grid")
+        for item in order.grid {
+            if order.shape != nil, let place = order.slots[item.key] { lines.append("at \(place)") }
+            append(item, to: &lines)
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -36,6 +43,7 @@ enum HomeOrderFormat {
         var grid: [HomeItem] = []
         var writesToDock = false
         var inFolder = false
+        var (shape, slots, place) = (HomeShape?.none, [String: Int](), Int?.none)
 
         while let raw = lines.next() {
             let parts = raw.trimmingCharacters(in: .whitespaces).split(separator: " ", omittingEmptySubsequences: false).map(String.init)
@@ -48,10 +56,20 @@ enum HomeOrderFormat {
             if kind == "grid" {
                 writesToDock = false
                 inFolder = false
+                if parts.count == 3, let columns = Int(parts[1]), let rows = Int(parts[2]), (1...maxSide).contains(columns), (1...maxSide).contains(rows) {
+                    shape = HomeShape(columns: columns, rows: rows)
+                }
+                continue
+            }
+            if kind == "at" {
+                place = parts.count == 2 ? Int(parts[1]).flatMap { (0..<maxPlace).contains($0) ? $0 : nil } : nil
+                inFolder = false
                 continue
             }
             if kind == "folder", let folder = readFolder(parts) {
                 if writesToDock { dock.append(.folder(folder)) } else { grid.append(.folder(folder)) }
+                if !writesToDock { slots[folder.key] = place }
+                place = nil
                 inFolder = true
                 continue
             }
@@ -72,6 +90,8 @@ enum HomeOrderFormat {
                     dock.append(.app(app))
                 } else {
                     grid.append(.app(app))
+                    slots[app.key] = place
+                    place = nil
                 }
                 inFolder = inFolder && kind == "in"
                 continue
@@ -79,7 +99,7 @@ enum HomeOrderFormat {
             inFolder = inFolder && kind == "in"
         }
 
-        var order = HomeOrder(dock: dock, grid: grid).normalized()
+        var order = HomeOrder(dock: dock, grid: grid, slots: shape == nil ? [:] : slots, shape: shape).normalized()
         if first == legacyHeader {
             order.grid = order.grid.filter { if case .folder = $0 { true } else { false } }
         }
