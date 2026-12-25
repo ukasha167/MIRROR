@@ -108,6 +108,40 @@ public final class ScreenTest {
         Check.equal(new FrontApp(11, "com.example.maps", "Label of com.example.maps", true, true), test.link.last(FrontApp.class));
     }
 
+    /** Seen with an app that took 0.35 s to draw: Android's last event came before it, while Home still counted as in front. */
+    public static void anAppThatDrawsAfterAndroidsLastEventIsToldAllTheSame() {
+        for (int late : new int[] {150, 350, 1_200, 3_500}) {
+            ScreenTest test = new ScreenTest();
+            test.change();
+            test.timers.advance(late);
+            test.run();
+            Check.equal(HOME, test.link.last(FrontApp.class));
+            test.screen.tasks.add(11);
+            test.screen.front = new AppScreen.Front(11, "com.example.jobs", false, false);
+            for (int i = 0; i < 25; i++) {
+                test.timers.advance(100);
+                test.run();
+            }
+            Check.equal(11L, test.link.last(FrontApp.class).task);
+        }
+    }
+
+    public static void afterTheLastEventTheLooksEnd() {
+        ScreenTest test = new ScreenTest();
+        test.timers.advance(60_000);
+        test.run();
+        int pending = test.timers.pending();
+        for (int i = 0; i < 20; i++) test.change();
+        Check.equal(pending + 1, test.timers.pending());
+        test.timers.advance(5_000);
+        test.run();
+        Check.equal(pending, test.timers.pending());
+        test.change();
+        test.session.screen.end();
+        test.run();
+        Check.equal(pending, test.timers.pending());
+    }
+
     public static void manyEventsCostOneLookAndNoMessage() {
         ScreenTest test = new ScreenTest();
         int count = test.link.sent.size();

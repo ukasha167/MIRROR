@@ -28,6 +28,11 @@ final class SessionScreen {
     private static final byte[] NO_ICON = {};
     /** An app that left the display shows on the phone's own screen within this time, or it went elsewhere. */
     static final long MOVE_MS = 5_000;
+    /**
+     * The looks after the last event, each this long after the one before. Android tells that an app comes to the
+     * front, and nothing more when the app has drawn. Until then Home counts as visible.
+     */
+    private static final long[] LATER_MS = {200, 400, 900, 2_500};
 
     interface Work {
         void run();
@@ -55,6 +60,8 @@ final class SessionScreen {
     private final AtomicBoolean looks = new AtomicBoolean();
     private volatile int displayId = -1;
     private volatile boolean ended;
+    /** The next look without an event. Guarded by this. */
+    private Timers.Timer later;
     private Runnable stopWatching = () -> {};
     private FrontApp sent;
     private static final int[] UNSURE = {-1, -1};
@@ -162,6 +169,7 @@ final class SessionScreen {
     void end() {
         if (ended) return;
         ended = true;
+        lookLater(LATER_MS.length);
         worker.execute(() -> {
             guarded("Still watching", stopWatching::run);
             stopWatching = () -> {};
@@ -172,6 +180,20 @@ final class SessionScreen {
 
     /** Something changed, here or on another display. */
     private void look() {
+        lookLater(0);
+        lookOnce();
+    }
+
+    /** Replaces the looks that were planned. After the last number there are no more until the next event. */
+    private synchronized void lookLater(int number) {
+        if (later != null) later.cancel();
+        later = ended || displayId < 0 || number == LATER_MS.length ? null : timers.after(LATER_MS[number], () -> {
+            lookLater(number + 1);
+            lookOnce();
+        });
+    }
+
+    private void lookOnce() {
         if (displayId < 0 || looks.getAndSet(true)) return;
         run("No look at the apps", () -> {
             looks.set(false);
