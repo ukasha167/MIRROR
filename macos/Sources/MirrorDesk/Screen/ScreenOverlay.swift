@@ -60,6 +60,7 @@ final class ScreenOverlay: NSView {
         // The shade over an app in use is dark.
         statusBar.isOnLight = state.glance.topIsLight && state.away == nil
         homeBar.isOnLight = state.glance.bottomIsLight && state.away == nil
+        homeBar.isOnHome = state.isHome
         fade(statusBar, to: state.showsStatusBar)
         fade(homeBar, to: state.showsHomeBar)
         showCard(state.isHidden && state.away == nil ? state.front?.label ?? "" : nil)

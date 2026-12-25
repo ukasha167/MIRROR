@@ -88,9 +88,6 @@ public final class MirrorSurfaceView: NSView {
 
     package func stopAwaitingHome() { frames.stopAwaitingHome() }
 
-    /// The picture on screen, very blurred. Nil before the first one.
-    package var blurredPicture: CGImage? { frames.shown.flatMap { BlurredCopies.of($0).last } }
-
     /// No picture in a new size came.
     public func releasePicture() { frames.releaseNow() }
 

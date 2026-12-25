@@ -6,9 +6,11 @@ import SwiftUI
 final class InUseView: NSView {
     private let still = CALayer(), shade = CALayer()
     private let texts: NSHostingView<InUseTexts>
+    let picture: CGImage?
 
     init(app: String, icon: CGImage?, phone: String, behind picture: CGImage?, useHere: @escaping () -> Void) {
         texts = NSHostingView(rootView: InUseTexts(app: app, icon: icon, phone: phone, useHere: useHere))
+        self.picture = picture
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = true
@@ -68,6 +70,7 @@ struct InUseTexts: View {
     @ViewBuilder private var picture: some View {
         if let icon {
             Image(decorative: icon, scale: 1).resizable().interpolation(.high).frame(width: 68, height: 68)
+                .clipShape(.rect(cornerRadius: 15.5, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: Self.symbol).font(.system(size: 13, weight: .semibold))

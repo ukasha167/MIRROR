@@ -150,24 +150,30 @@ struct ScreenWindowTests {
         #expect(!window.surface.frames.isBlurred)
     }
 
-    @Test("On Home the bar pulls the app list up like a finger, a rest puts it back, and a click is the Home key")
-    func homeOnHome() {
+    @Test("On Home nothing near the bar reaches the phone: a rest opens the switcher, a drag up and a click are the Home key")
+    func homeOnHome() throws {
+        window.received(.screen(Parts.bars))
         window.received(.screen(.front(Parts.home)))
         window.surface.videoSize = CGSize(width: 1080, height: 2340)
-        /// The second byte of a touch: 0 down, 1 up, 2 move.
-        func touches() -> [UInt8] { session.sent.map { $0[1] } }
         let homes = session.homes.count
         window.homeBar(.moved(CGVector(dx: 0, dy: 60)))
-        window.homeBar(.moved(CGVector(dx: 0, dy: 160)))
-        window.homeBar(.ended(.home))
-        #expect(touches().first == 0 && touches().last == 1 && touches().count >= 3)
-        #expect(!window.isAppMoved && window.homeFinger == nil && session.homes.count == homes)
+        window.homeBar(.ended(.nothing))
+        #expect(!window.isAppMoved && window.wall.isHidden && session.homes.count == homes)
         window.homeBar(.moved(CGVector(dx: 0, dy: 160)))
         window.homeBar(.rested)
-        #expect(touches().last == 1 && window.homeFinger == nil && window.switcher?.model.state == .loading)
+        #expect(window.switcher?.model.state == .loading)
         window.switcher?.model.close()
         window.homeBar(.ended(.home))
         #expect(session.homes.count == homes + 1)
+        // A scroll over the bar, and a click in the strip beside it.
+        let scroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -40, wheel2: 0, wheel3: 0))
+        let bar = try #require(window.overlay?.homeBar)
+        bar.onScroll(try #require(NSEvent(cgEvent: scroll)))
+        #expect(session.sent.isEmpty)
+        bar.frame = CGRect(x: 0, y: 0, width: 338, height: 18)
+        #expect(bar.hitTest(CGPoint(x: 5, y: 9)) === bar)
+        window.received(.screen(.front(Parts.app())))
+        #expect(bar.hitTest(CGPoint(x: 5, y: 9)) == nil && bar.hitTest(CGPoint(x: 169, y: 9)) === bar)
     }
 
     @Test("The last app that ends in the switcher is not seen again")
@@ -184,9 +190,14 @@ struct ScreenWindowTests {
     }
 
     @Test("An app that moves to the phone leaves a message, and Use Here brings it back")
-    func inUse() throws {
+    func inUse() async throws {
         try openApp()
+        window.watch?.came(try MirrorFrameSinkTests.picture())
+        #expect(await linkEventually { await window.watch?.blurredPicture != nil })
+        // The display is black as the app leaves it.
+        window.surface.frames.submit(pixelBuffer: try MirrorFrameSinkTests.empty())
         window.received(.screen(.appOnPhone(AppOnPhone(task: 11, app: "com.example.app11", label: "Music", icon: Data()))))
+        #expect(Self.brightness(window.overlay?.inUse?.view.picture) > 20)
         window.received(.screen(.front(Parts.home)))
         let message = try #require(window.overlay?.inUse?.view.content)
         #expect(message.title == "Music in Use" && message.text.contains("Pixel 7 Pro"))
@@ -201,6 +212,15 @@ struct ScreenWindowTests {
         #expect(window.overlay?.inUse?.view.content.title == "App in Use")
         window.homeBar(.ended(.home))
         #expect(window.overlay?.inUse == nil && window.screen.away == nil)
+    }
+
+    /// 0 to 255, of the point in the middle.
+    private static func brightness(_ image: CGImage?) -> Int {
+        guard let image, let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let point = context.data?.assumingMemoryBound(to: UInt8.self) else { return 0 }
+        return max(Int(point[0]), Int(point[1]), Int(point[2]))
     }
 
     // MARK: - Clicks near the edge

@@ -16,8 +16,11 @@ extension MirrorWindowController {
         overlay.onBack = { [weak self] in self?.send(.back) }
         overlay.onOpenOnPhone = { [weak self] in self?.openFrontOnPhone() }
         overlay.onUseHere = { [weak self] in self?.switcher?.model.bringHere($0) }
-        overlay.blurredPicture = { [weak self] in self?.surface.blurredPicture }
-        overlay.homeBar.onScroll = { [weak self] in self?.surface.scrollWheel(with: $0) }
+        overlay.blurredPicture = { [weak self] in self?.watch?.blurredPicture }
+        overlay.homeBar.onScroll = { [weak self] in
+            // On Home it would pull up the app list.
+            if self?.screen.isHome == false { self?.surface.scrollWheel(with: $0) }
+        }
         overlay.homeBar.onGesture = { [weak self] in self?.homeBar($0) }
         surface.onBackSwipe = { [weak self] in self?.backSwipe($0) }
     }

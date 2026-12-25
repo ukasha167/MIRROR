@@ -42,8 +42,6 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Mirror Home opens in about 70 ms. After `longest`, or `pictures` after the phone said that Home is in
     /// front, the picture comes back whatever it shows. In seconds. Tests replace it.
     var homeWait = (longest: 1.0, pictures: 0.4)
-    /// The bar is dragged on Home: how far the finger on the phone has gone.
-    var homeFinger: CGVector?
     /// How the session does, for the connect screen.
     var onSession: (ConnectFacts.Session) -> Void = { _ in }
     /// False: `restartIfLost` waits. The Dock app gives up after a few failures.

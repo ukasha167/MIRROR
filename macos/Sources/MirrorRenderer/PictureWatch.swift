@@ -1,3 +1,4 @@
+import CoreGraphics
 import CoreVideo
 import Foundation
 
@@ -26,6 +27,8 @@ package final class PictureWatch: @unchecked Sendable {
     private var waiting: CVPixelBuffer?
     private var glance: PictureGlance?
     package let home = HomeMemory()
+    /// The last picture with something in it.
+    private var clear: CVPixelBuffer?
 
     /// `onChange` runs on any thread.
     package init(onChange: @escaping @Sendable (PictureGlance) -> Void) { self.onChange = onChange }
@@ -52,6 +55,9 @@ package final class PictureWatch: @unchecked Sendable {
     /// The next look reports in any case: a new session knows nothing.
     package func reset() { lock.withLock { glance = nil } }
 
+    /// The last picture that showed something, very blurred. An app that leaves the display leaves it black.
+    package var blurredPicture: CGImage? { lock.withLock { clear }.flatMap { BlurredCopies.of($0).last } }
+
     private func lookAtWaiting() {
         let picture = lock.withLock {
             defer { waiting = nil }
@@ -66,6 +72,7 @@ package final class PictureWatch: @unchecked Sendable {
         home.looked(picture, sample, at: ProcessInfo.processInfo.systemUptime)
         let isNew = lock.withLock {
             let new = sample.glance(after: glance)
+            if !new.isBlack { clear = picture }
             defer { glance = new }
             return new == glance ? nil : new
         }

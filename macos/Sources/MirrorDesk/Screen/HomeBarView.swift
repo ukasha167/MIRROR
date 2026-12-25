@@ -1,7 +1,6 @@
 import AppKit
 
-/// The bar at the bottom of the picture. A click goes Home, a drag upwards takes the app with it, or on Home
-/// pulls up the app list.
+/// The bar at the bottom of the picture. A click goes Home, a drag upwards takes the app with it.
 final class HomeBarView: NSView {
     enum Gesture: Equatable {
         case moved(CGVector)
@@ -14,6 +13,8 @@ final class HomeBarView: NSView {
     /// Scrolling over the bar is for the app under it.
     var onScroll: (NSEvent) -> Void = { _ in }
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { place() } } }
+    /// Home needs nothing from this strip, and a finger there would pull up the app list. So all of it is the bar.
+    var isOnHome = false
     var isOnLight = false { didSet { if isOnLight != oldValue { colour() } } }
 
     private let bar = CALayer()
@@ -39,8 +40,8 @@ final class HomeBarView: NSView {
         return true
     }
 
-    /// The bar and some room at its sides. The rest of the strip belongs to the app.
-    private var grip: CGRect { bounds.insetBy(dx: (bounds.width - Self.size.width * zoom) / 2 - 16 * zoom, dy: 0) }
+    /// The bar and some room at its sides. The rest of the strip belongs to an app.
+    private var grip: CGRect { isOnHome ? bounds : bounds.insetBy(dx: (bounds.width - Self.size.width * zoom) / 2 - 16 * zoom, dy: 0) }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         !isHidden && alphaValue > 0 && grip.contains(convert(point, from: superview)) ? self : nil

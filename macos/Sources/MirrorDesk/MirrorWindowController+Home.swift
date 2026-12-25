@@ -9,10 +9,10 @@ extension MirrorWindowController {
     // MARK: - The bar at the bottom
 
     func homeBar(_ gesture: HomeBarView.Gesture) {
-        if homeFinger != nil || screen.isHome, screen.away == nil, dragOnHome(gesture) { return }
         switch gesture {
         case .moved(let offset):
-            guard !surface.reducesMotion(), screen.away == nil else { return }
+            // On Home there is no app to take along.
+            guard !surface.reducesMotion(), screen.away == nil, !screen.isHome || isAppMoved else { return }
             isAppMoved = true
             showWall(true)
             let place = HomeDrag.place(offset, in: surface.bounds.size)
@@ -24,38 +24,6 @@ extension MirrorWindowController {
         case .ended(.home):
             send(.home)
         }
-    }
-
-    /// On Home there is no app to take along. The drag is a finger on the phone, and pulls up the app list.
-    /// False for a click.
-    private func dragOnHome(_ gesture: HomeBarView.Gesture) -> Bool {
-        guard let bar = overlay?.homeBar else { return false }
-        let start = bar.convert(CGPoint(x: bar.bounds.midX, y: bar.bounds.midY), to: nil)
-        func move(to offset: CGVector) {
-            let last = homeFinger ?? .zero
-            homeFinger = offset
-            // Upwards is negative here, as for a scroll.
-            surface.scroll(.changed, at: start, by: CGVector(dx: 0, dy: last.dy - offset.dy))
-        }
-        switch gesture {
-        case .moved(let offset):
-            guard !isLeaving else { return true }
-            if homeFinger == nil { surface.scroll(.began, at: start, by: .zero) }
-            move(to: offset)
-        case .ended:
-            guard homeFinger != nil else { return false }
-            homeFinger = nil
-            surface.scroll(.ended, at: start, by: .zero)
-        case .rested:
-            // Back down first, so that the list does not stay open under the switcher.
-            if homeFinger != nil {
-                move(to: .zero)
-                surface.scroll(.ended, at: start, by: .zero)
-                homeFinger = nil
-            }
-            toggleSwitcher()
-        }
-        return true
     }
 
     // MARK: - The app under the hand
