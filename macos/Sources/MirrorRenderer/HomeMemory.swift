@@ -55,6 +55,9 @@ package final class HomeMemory: @unchecked Sendable {
         (kept, still) = (seen, nil)
     }
 
+    /// To compare a picture with. Nil until Home stood still once.
+    var sample: PictureSample? { lock.withLock { kept?.sample } }
+
     /// Nil until Home stood still once. The first call after a change blurs it, which takes a few ms.
     package var last: HomeStill? {
         lock.withLock {

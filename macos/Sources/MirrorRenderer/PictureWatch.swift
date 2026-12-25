@@ -65,12 +65,14 @@ package final class PictureWatch: @unchecked Sendable {
 
     // An app that starts
 
-    /// Until the first picture of the app, each one is compared with what the display showed before.
+    /// Until the first picture of the app, each one is compared with Home and with what the display showed before.
+    /// The video is later than the phone's news: Home may still come after the next app was asked for.
     private var arrival: (before: PictureSample?, least: Double, tell: @Sendable () -> Void)?
 
-    /// `tell` runs once, on any thread, with the first picture that looks different from `before`.
-    package func awaitApp(after before: CVPixelBuffer?, tell: @escaping @Sendable () -> Void) {
-        let sample = before.flatMap { PictureSample($0) }
+    /// `tell` runs once, on any thread, with the first picture that looks like neither Home nor `before`. Nil, or
+    /// `isSameApp`, for an app that was the last one on the display: only Home counts then, once it is known.
+    package func awaitApp(after before: CVPixelBuffer?, isSameApp: Bool = false, tell: @escaping @Sendable () -> Void) {
+        let sample = isSameApp && home.sample != nil ? nil : before.flatMap { PictureSample($0) }
         lock.withLock { arrival = (sample, Self.otherScreen, tell) }
     }
 
@@ -84,7 +86,9 @@ package final class PictureWatch: @unchecked Sendable {
 
     private func checkArrival(_ picture: CVPixelBuffer) {
         guard let waiting = lock.withLock({ arrival }), let sample = PictureSample(picture), !sample.isEmpty else { return }
-        if let before = waiting.before, sample.change(from: before) < waiting.least { return }
+        for other in [waiting.before, home.sample] {
+            if let other, sample.change(from: other) < waiting.least { return }
+        }
         let tell = lock.withLock {
             defer { arrival = nil }
             return arrival?.tell

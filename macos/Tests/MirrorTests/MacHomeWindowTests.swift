@@ -101,6 +101,27 @@ struct MacHomeWindowTests {
         #expect(window.homeScene == .home && window.pending == nil && !home.isHidden && home.blurAmount == 0)
     }
 
+    @Test("An app opened again right after Home waits for its own picture, not for the late one of the phone's Home")
+    func atOnce() async throws {
+        let (homePicture, app) = (try MirrorFrameSinkTests.picture(moved: true), try MirrorFrameSinkTests.picture())
+        let memory = try #require(window.watch?.home)
+        memory.front(isHome: true, at: 0)
+        memory.looked(homePicture, try #require(PictureSample(homePicture)), at: 0)
+        memory.front(isHome: false, at: 1)
+        try openMail()
+        #expect(await mainEventually { window.homeScene == .app })
+        window.homeBar(.ended(.home))
+        window.received(.screen(.front(Parts.home)))
+        // The last picture here is still the app's.
+        try launchMail()
+        window.watch?.came(homePicture)
+        front("Mail", task: 11)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(window.homeScene == .opening && window.surface.isHidden)
+        window.watch?.came(app)
+        #expect(await mainEventually { window.homeScene == .app })
+    }
+
     @Test("On a slow connection the phone's old Home never shows in place of the app")
     func slow() async throws {
         let old = try MirrorFrameSinkTests.picture(moved: true)

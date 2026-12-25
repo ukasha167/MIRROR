@@ -42,6 +42,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var openedApp: HomeAppId?
     /// An app was in front in this session.
     var hadApp = false
+    /// The last app that was in front.
+    var lastFront: String?
     /// When the user last went Home.
     var leftAt = -Double.infinity
     /// Where the hand on the bar has the app.

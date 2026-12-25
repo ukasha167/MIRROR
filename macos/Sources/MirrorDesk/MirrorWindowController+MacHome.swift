@@ -78,7 +78,7 @@ extension MirrorWindowController {
         macHome?.takeBack()
         homeCatalog?.sessionReset()
         homeScene = app == nil ? .home : .app
-        hadApp = false
+        (hadApp, lastFront) = (false, nil)
         macHome?.setCover(app == nil ? 0 : 1)
         showScene()
         guard app != nil else { return }
@@ -169,7 +169,7 @@ extension MirrorWindowController {
         let limit = DispatchWorkItem { [weak self] in self?.launchFailed() }
         pending = Launch(app: app, before: screen.front?.task ?? 0, limit: limit)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.launchLimit, execute: limit)
-        watch?.awaitApp(after: surface.frames.shown) { [weak self] in
+        watch?.awaitApp(after: surface.frames.shown, isSameApp: lastApp != nil && lastApp == lastFront) { [weak self] in
             Task { @MainActor in
                 self?.pending?.hasPicture = true
                 self?.revealIfReady()
@@ -275,19 +275,20 @@ extension MirrorWindowController {
             if switcher?.isShown == true { homeScene = .home } else { goHome(asksPhone: false) }
             return
         }
-        hadApp = true
+        (hadApp, lastFront) = (true, front.app)
         switch homeScene {
         case .opening:
             guard let pending, front.task != pending.before else { return }
             self.pending?.isInFront = true
             revealIfReady()
-            let task = front.task
+            // A timer of an earlier launch must not end the wait of this one.
+            let launch = pending.limit
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureLimit) { [weak self] in
-                guard let self, self.pending?.isInFront == true, screen.front?.task == task else { return }
+                guard let self, self.pending?.limit === launch else { return }
                 watch?.awaitAnyChange(newest: surface.frames.shown)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastPictureLimit) { [weak self] in
-                if let self, self.pending?.isInFront == true, screen.front?.task == task { reveal() }
+                if let self, self.pending?.limit === launch { reveal() }
             }
         case .home:
             let age = ProcessInfo.processInfo.systemUptime - leftAt
