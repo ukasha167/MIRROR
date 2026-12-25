@@ -147,6 +147,57 @@ public final class SoundTest {
         test.expect(true);
     }
 
+    private void openOnPhone(int task) {
+        screen.tasks.remove(Integer.valueOf(task));
+        screen.onPhone = task;
+        show("");
+    }
+
+    public static void musicGoesOnWhenItsAppIsOpenedOnThePhone() {
+        for (boolean plays : new boolean[] {true, false}) {
+            SoundTest test = new SoundTest();
+            test.sound.plays = plays;
+            test.screen.tasks.add(11);
+            test.show(MAPS);
+            test.touchPhone();
+            test.openOnPhone(11);
+            Check.equal(plays ? List.of("pause " + MAPS, "play " + MAPS) : List.of("pause " + MAPS), test.sound.calls);
+        }
+        SoundTest late = new SoundTest();
+        late.screen.tasks.add(11);
+        late.show(MAPS);
+        late.touchPhone();
+        late.pass(6_000);
+        late.pass(6_000);
+        late.openOnPhone(11);
+        Check.equal(List.of("pause " + MAPS), late.sound.calls);
+    }
+
+    public static void anAppOpenedAgainGoesToTheDeviceThatWasTouched() {
+        SoundTest test = new SoundTest();
+        test.screen.tasks.add(11);
+        test.show(MAPS);
+        // From Mirror Home: it stays.
+        test.click();
+        test.screen.opened.accept(11);
+        test.run();
+        Check.equal(List.of(), test.screen.calls);
+        // From the phone's media player.
+        test.touchPhone();
+        test.screen.opened.accept(99);
+        test.run();
+        Check.equal(List.of(), test.screen.calls);
+        test.screen.opened.accept(11);
+        test.run();
+        Check.equal(List.of("phone 11"), test.screen.calls);
+        // A click counts at once, also while the sound still rests.
+        test.screen.tasks.add(12);
+        test.click();
+        test.screen.opened.accept(12);
+        test.run();
+        Check.equal(List.of("phone 11"), test.screen.calls);
+    }
+
     public static void thePointerAloneIsNoUse() {
         SoundTest test = new SoundTest();
         test.touchPhone();

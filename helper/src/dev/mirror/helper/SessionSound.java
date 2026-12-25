@@ -19,9 +19,11 @@ import java.util.concurrent.Executor;
  * The session is its lock, and holds it during each call, except front(). Calls into Android run on the
  * worker without the lock.
  */
-final class SessionSound {
+final class SessionSound implements SessionScreen.Listener {
     /** Two moves are at least this far apart. A touch on a locked phone is also looked at again after this time. */
     static final long REST_MS = 500;
+    /** Somebody who opens the paused app on the phone within this time wants it to go on. */
+    static final long RETURN_MS = 10_000;
     private static final Runnable NOTHING = () -> {};
 
     private final Object lock;
@@ -34,10 +36,15 @@ final class SessionSound {
     private AudioQueue queue;
     private byte[] config;
     private boolean onPhone;
+    /** The same, but without the rest between two moves of the sound. */
+    private volatile boolean phoneUsed;
     private boolean ended;
     private long movedMs;
     /** The app that the Mac shows, or "" for Home. */
     private String front = "";
+    /** The app that paused when the phone took over. */
+    private String paused = "";
+    private long pausedMs;
     private Timers.Timer later;
     private Runnable stopTouch = NOTHING;
     private Runnable stopLock = NOTHING;
@@ -107,6 +114,7 @@ final class SessionSound {
 
     /** Somebody works in the Mac's window. */
     void macUsed() {
+        phoneUsed = false;
         if (!onPhone || ended || later != null) return;
         long rest = movedMs + REST_MS - timers.nowMs();
         if (rest <= 0) toMac();
@@ -139,8 +147,9 @@ final class SessionSound {
         });
     }
 
-    /** Another app is in front of the Mac's display. Comes on the worker, without the lock. */
-    void front(String app) {
+    /** Another app is in front of the Mac's display. Comes without the lock, as the two below. */
+    @Override
+    public void front(String app) {
         synchronized (lock) {
             front = app;
             if (!onPhone || ended) return;
@@ -150,6 +159,21 @@ final class SessionSound {
         synchronized (lock) {
             if (onPhone && !ended) child.send(ControlMessages.setSoundOnPhone(true, silent));
         }
+    }
+
+    @Override
+    public boolean isPhoneUsed() {
+        return phoneUsed;
+    }
+
+    @Override
+    public void movedToPhone(String app) {
+        synchronized (lock) {
+            boolean goesOn = onPhone && !ended && paused.equals(app) && timers.nowMs() - pausedMs <= RETURN_MS;
+            paused = "";
+            if (!goesOn) return;
+        }
+        phone.play(app);
     }
 
     private void toMac() {
@@ -167,7 +191,9 @@ final class SessionSound {
         boolean isLocked = phone.isLocked();
         int[] silent = isLocked ? new int[0] : uids(app);
         synchronized (lock) {
-            if (ended || onPhone) return;
+            if (ended) return;
+            phoneUsed = !isLocked;
+            if (onPhone) return;
             if (isLocked) {
                 later(REST_MS);
                 return;
@@ -176,7 +202,11 @@ final class SessionSound {
             movedMs = timers.nowMs();
             child.send(ControlMessages.setSoundOnPhone(true, silent));
         }
-        if (!app.isEmpty()) phone.pause(app);
+        if (app.isEmpty() || !phone.pause(app)) return;
+        synchronized (lock) {
+            paused = app;
+            pausedMs = timers.nowMs();
+        }
     }
 
     private void lockChanged() {

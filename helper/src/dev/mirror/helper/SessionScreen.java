@@ -1,6 +1,7 @@
 package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.AppOnPhone;
 import dev.mirror.link.LinkMessages.BackResult;
 import dev.mirror.link.LinkMessages.BarsReserved;
 import dev.mirror.link.LinkMessages.FrontApp;
@@ -24,17 +25,32 @@ import java.util.function.Consumer;
  */
 final class SessionScreen {
     private static final int[] NO_BARS = {0, 0};
+    private static final byte[] NO_ICON = {};
+    /** An app that left the display shows on the phone's own screen within this time, or it went elsewhere. */
+    static final long MOVE_MS = 5_000;
 
     interface Work {
         void run();
     }
 
+    /** What the sound needs to know and what it knows. Every call comes on the worker. */
+    interface Listener {
+        /** The package name of the app in front, "" for Home. */
+        void front(String app);
+
+        /** The app in front was opened on the phone's own screen. */
+        void movedToPhone(String app);
+
+        /** True when the phone's own screen was touched last, and not the Mac's window. */
+        boolean isPhoneUsed();
+    }
+
     private final AppScreen screen;
     private final AppTasks tasks;
     private final Executor worker;
+    private final Timers timers;
     private final Consumer<List<LinkMessage>> send;
-    /** Hears the package name of the app in front, "" for Home, on the worker. */
-    private final Consumer<String> frontChanged;
+    private final Listener listener;
     /** One look waits. It will see everything that happens until it runs. */
     private final AtomicBoolean looks = new AtomicBoolean();
     private volatile int displayId = -1;
@@ -44,26 +60,37 @@ final class SessionScreen {
     private int[] bars = NO_BARS;
     /** The space that each task has now. */
     private final Map<Integer, int[]> reserved = new HashMap<>();
+    /** It was in front and has left the display. */
+    private FrontApp left;
+    private long leftMs;
+    /** It was in front, and the phone's own screen shows it now. */
+    private FrontApp away;
+    /** The Mac sent this task to the phone, so its going there is no news. */
+    private long given;
 
-    SessionScreen(AppScreen screen, AppTasks tasks, Executor worker, Consumer<List<LinkMessage>> send,
-            Consumer<String> frontChanged) {
+    SessionScreen(AppScreen screen, AppTasks tasks, Executor worker, Timers timers, Consumer<List<LinkMessage>> send,
+            Listener listener) {
+        this.timers = timers;
         this.screen = screen;
         this.tasks = tasks;
         this.worker = worker;
         this.send = send;
-        this.frontChanged = frontChanged;
+        this.listener = listener;
     }
 
     /** The display exists. */
     void open(int id) {
         displayId = id;
-        run("No news about apps", () -> stopWatching = screen.watch(this::look));
+        run("No news about apps", () -> stopWatching = screen.watch(this::look, this::opened));
         look();
     }
 
     /** Another connection drives the session, and its Mac knows nothing yet. */
     void resume() {
-        run("No resume", () -> sent = null);
+        run("No resume", () -> {
+            sent = null;
+            if (away != null) tellAway();
+        });
         look();
     }
 
@@ -106,6 +133,7 @@ final class SessionScreen {
                     answer(new OpenedOnPhone(TaskOutcome.NOT_ON_DISPLAY, "Task " + task + " is not on this session's display."));
                     return;
                 }
+                given = task;
                 if (reserved.remove((int) task) != null) screen.reserve((int) task, 0, 0);
                 screen.openOnPhone((int) task);
                 answer(new OpenedOnPhone(TaskOutcome.DONE, ""));
@@ -140,8 +168,47 @@ final class SessionScreen {
                 bars = NO_BARS;
                 answer(new BarsReserved(outcome(e), SessionTasks.detail(e)));
             }
+            guarded("No look at the phone's own screen", this::followToPhone);
             tellFront();
         });
+    }
+
+    /**
+     * Somebody opened an app that was open already. A tap on a notification or on the phone's media player
+     * brings it to the front where it is, so here. It belongs to the device that was touched.
+     */
+    private void opened(int task) {
+        run("An app stays here", () -> {
+            if (!listener.isPhoneUsed() || !screen.tasks(displayId).contains(task)) return;
+            if (reserved.remove(task) != null) screen.reserve(task, 0, 0);
+            screen.openOnPhone(task);
+            look();
+        });
+    }
+
+    /** Android has one task for an app, so opening it on the phone takes it away from here. */
+    private void followToPhone() {
+        if (away != null && !screen.isOnPhone((int) away.task)) {
+            away = null;
+            answer(new AppOnPhone(0, "", "", NO_ICON));
+        }
+        if (sent != null && sent.task != 0 && sent.task != given && !screen.tasks(displayId).contains((int) sent.task)) {
+            left = sent;
+            leftMs = timers.nowMs();
+        }
+        if (left == null) return;
+        if (screen.isOnPhone((int) left.task)) {
+            away = left;
+            left = null;
+            tellAway();
+            listener.movedToPhone(away.app);
+        } else if (timers.nowMs() - leftMs > MOVE_MS) {
+            left = null;
+        }
+    }
+
+    private void tellAway() {
+        answer(new AppOnPhone(away.task, away.app, away.label, tasks.icon(away.app)));
     }
 
     private void giveSpace() {
@@ -169,8 +236,9 @@ final class SessionScreen {
         FrontApp message = new FrontApp(front.task, front.packageName, label, front.hidesTop, front.hidesBottom);
         if (message.equals(sent)) return;
         sent = message;
+        if (front.task != given) given = 0;
         answer(message);
-        if (!isSame) frontChanged.accept(message.app);
+        if (!isSame) listener.front(message.app);
     }
 
     private void answer(LinkMessage message) {

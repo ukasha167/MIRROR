@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
@@ -14,6 +15,10 @@ final class AndroidTasks implements AppTasks {
     private static final String SHELL = "com.android.shell";
     private static final ComponentName MIRROR_HOME = ComponentName.unflattenFromString(HomeLauncher.COMPONENT);
     private static final int PHONE_DISPLAY = 0;
+    /** An app that has ended. Android can start it again where it was. */
+    private static final int NO_DISPLAY = -1;
+    private static final int RECENT_IGNORE_UNAVAILABLE = 2;
+    private static final int OWNER = 0;
     /** Home, Recents, the assistant and dreams have higher numbers. */
     private static final int ACTIVITY_TYPE_STANDARD = 1;
     private static final int MOST_TASKS = 200;
@@ -35,9 +40,26 @@ final class AndroidTasks implements AppTasks {
             boolean visible = (boolean) Hidden.field(info, "isVisible");
             // While Home comes up, Android still calls the app under it visible.
             if (app == null) covered |= visible;
-            else apps.add(new App((int) Hidden.field(info, "taskId"), app, visible && !covered));
+            else apps.add(app(info, app, visible && !covered));
         }
         return apps;
+    }
+
+    @Override
+    public List<App> onPhone() {
+        Object recent = Hidden.call(activityTasks(), "getRecentTasks", new Class<?>[] {int.class, int.class, int.class},
+            MOST_TASKS, RECENT_IGNORE_UNAVAILABLE, OWNER);
+        List<App> apps = new ArrayList<>();
+        for (Object info : (List<?>) Hidden.call(recent, "getList")) {
+            int display = (int) Hidden.field(info, "displayId");
+            String app = app(info);
+            if (app != null && (display == PHONE_DISPLAY || display == NO_DISPLAY)) apps.add(app(info, app, false));
+        }
+        return apps;
+    }
+
+    private static App app(Object info, String packageName, boolean visible) {
+        return new App((int) Hidden.field(info, "taskId"), packageName, visible, (long) Hidden.field(info, "lastActiveTime"));
     }
 
     /** The package name of a task's app. Null for launchers, Mirror Home and other parts of the system. */
@@ -112,6 +134,13 @@ final class AndroidTasks implements AppTasks {
         Hidden.call(activityTasks(), "moveTaskToFront",
             new Class<?>[] {Hidden.type("android.app.IApplicationThread"), String.class, int.class, int.class, Bundle.class},
             null, SHELL, task, 0, null);
+    }
+
+    @Override
+    public void bringHere(int task, int displayId) {
+        // As the phone's own Recents do it. It also starts an app that has ended.
+        Bundle options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle();
+        Hidden.call(activityTasks(), "startActivityFromRecents", new Class<?>[] {int.class, Bundle.class}, task, options);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.AppOnPhone;
 import dev.mirror.link.LinkMessages.BackResult;
 import dev.mirror.link.LinkMessages.BarsReserved;
 import dev.mirror.link.LinkMessages.EndReason;
@@ -7,6 +8,7 @@ import dev.mirror.link.LinkMessages.FrontApp;
 import dev.mirror.link.LinkMessages.HiddenResult;
 import dev.mirror.link.LinkMessages.OpenedOnPhone;
 import dev.mirror.link.LinkMessages.PhoneStatus;
+import dev.mirror.link.LinkMessages.PhoneStyle;
 import dev.mirror.link.LinkMessages.ReserveBars;
 import dev.mirror.link.LinkMessages.TaskOutcome;
 import java.util.ArrayDeque;
@@ -170,6 +172,71 @@ public final class ScreenTest {
         test.run();
         Check.equal(TaskOutcome.DONE, test.link.last(OpenedOnPhone.class).outcome);
         Check.equal(List.of("reserve 11 0 0", "phone 11"), test.screen.calls);
+    }
+
+    private void leaveForPhone(int task) {
+        screen.tasks.remove(Integer.valueOf(task));
+        screen.front = AppScreen.Front.HOME;
+        screen.onPhone = task;
+    }
+
+    public static void anAppThatOpensOnThePhoneIsNamed() {
+        ScreenTest test = new ScreenTest();
+        test.show(11, "com.example.music");
+        test.leaveForPhone(11);
+        // Android first takes it away and shows it a moment later.
+        test.screen.onPhone = 0;
+        test.change();
+        Check.equal(null, test.link.last(AppOnPhone.class));
+        test.screen.onPhone = 11;
+        test.change();
+        AppOnPhone away = new AppOnPhone(11, "com.example.music", "Label of com.example.music", new byte[] {7});
+        Check.equal(away, test.link.last(AppOnPhone.class));
+        FakeLink second = new FakeLink();
+        test.registry.open(Samples.request(Samples.ID), second);
+        test.run();
+        Check.equal(away, second.last(AppOnPhone.class));
+        // The phone goes to its own home screen.
+        test.screen.onPhone = 0;
+        test.change();
+        Check.equal(new AppOnPhone(0, "", "", new byte[0]), second.last(AppOnPhone.class));
+    }
+
+    public static void anAppThatLeavesInAnotherWayIsNotNamed() {
+        ScreenTest test = new ScreenTest();
+        test.show(11, "com.example.music");
+        // The Mac sent it there itself.
+        test.session.screen.openOnPhone(11);
+        test.screen.front = AppScreen.Front.HOME;
+        test.run();
+        test.change();
+        // It was not in front.
+        test.show(12, "com.example.maps");
+        test.screen.front = AppScreen.Front.HOME;
+        test.change();
+        test.leaveForPhone(12);
+        test.change();
+        // It ended, and much later the phone opens it again.
+        test.show(13, "com.example.clock");
+        test.leaveForPhone(13);
+        test.screen.onPhone = 0;
+        test.change();
+        test.timers.advance(SessionScreen.MOVE_MS + 1);
+        test.change();
+        test.screen.onPhone = 13;
+        test.change();
+        Check.equal(null, test.link.last(AppOnPhone.class));
+    }
+
+    public static void theLookOfTheBarsComesWithTheStatus() {
+        ScreenTest test = new ScreenTest();
+        Check.equal(test.data.style, test.link.last(PhoneStyle.class));
+        test.data.style = new PhoneStyle(100, false, 0, 0);
+        test.data.changed.run();
+        test.run();
+        Check.equal(test.data.style, test.link.last(PhoneStyle.class));
+        Check.equal(0xff474747L, StatusText.colour("@17171485 -> #ff474747\n"));
+        Check.equal(0L, StatusText.colour("Error: failed to get the resource android:color/x"));
     }
 
     public static void theStatusComesOnceAMinuteAndOnlyWhenItChanged() {

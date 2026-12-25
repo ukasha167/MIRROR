@@ -226,7 +226,9 @@ public final class LinkMessages {
         BACK_RESULT(77, 4, Side.PHONE, Channel.CONTROL),
         OPEN_ON_PHONE(78, 4, Side.MAC, Channel.CONTROL),
         OPENED_ON_PHONE(79, 4, Side.PHONE, Channel.CONTROL),
-        PHONE_STATUS(80, 4, Side.PHONE, Channel.CONTROL);
+        PHONE_STATUS(80, 4, Side.PHONE, Channel.CONTROL),
+        PHONE_STYLE(81, 4, Side.PHONE, Channel.CONTROL),
+        APP_ON_PHONE(82, 4, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -285,6 +287,8 @@ public final class LinkMessages {
                 case 78: return OPEN_ON_PHONE;
                 case 79: return OPENED_ON_PHONE;
                 case 80: return PHONE_STATUS;
+                case 81: return PHONE_STYLE;
+                case 82: return APP_ON_PHONE;
                 default: return null;
             }
         }
@@ -332,6 +336,8 @@ public final class LinkMessages {
             case OPEN_ON_PHONE: return new OpenOnPhone(reader);
             case OPENED_ON_PHONE: return new OpenedOnPhone(reader);
             case PHONE_STATUS: return new PhoneStatus(reader);
+            case PHONE_STYLE: return new PhoneStyle(reader);
+            case APP_ON_PHONE: return new AppOnPhone(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -1873,6 +1879,96 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.PHONE_STATUS, battery, charging, wifi, mobile, clock24, timeZone);
+        }
+    }
+
+    public static final class PhoneStyle implements LinkMessage {
+        public final int textScale;
+        public final boolean batteryPercent;
+        public final long backArrow;
+        public final long backDisc;
+
+        public PhoneStyle(int textScale, boolean batteryPercent, long backArrow, long backDisc) {
+            this.textScale = textScale;
+            this.batteryPercent = batteryPercent;
+            this.backArrow = backArrow;
+            this.backDisc = backDisc;
+        }
+
+        PhoneStyle(PayloadReader reader) throws LinkException {
+            textScale = reader.u16("textScale");
+            batteryPercent = reader.bool("batteryPercent");
+            backArrow = reader.u32("backArrow");
+            backDisc = reader.u32("backDisc");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_STYLE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u16(textScale, "textScale");
+            writer.bool(batteryPercent, "batteryPercent");
+            writer.u32(backArrow, "backArrow");
+            writer.u32(backDisc, "backDisc");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneStyle)) return false;
+            PhoneStyle other = (PhoneStyle) object;
+            return textScale == other.textScale
+                && batteryPercent == other.batteryPercent
+                && backArrow == other.backArrow
+                && backDisc == other.backDisc;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_STYLE, textScale, batteryPercent, backArrow, backDisc);
+        }
+    }
+
+    public static final class AppOnPhone implements LinkMessage {
+        public final long task;
+        public final String app;
+        public final String label;
+        public final byte[] icon;
+
+        public AppOnPhone(long task, String app, String label, byte[] icon) {
+            this.task = task;
+            this.app = app;
+            this.label = label;
+            this.icon = icon;
+        }
+
+        AppOnPhone(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+            app = reader.string("app");
+            label = reader.string("label");
+            icon = reader.bytes("icon");
+        }
+
+        @Override public Type type() {
+            return Type.APP_ON_PHONE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+            writer.string(app, "app");
+            writer.string(label, "label");
+            writer.bytes(icon, "icon");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AppOnPhone)) return false;
+            AppOnPhone other = (AppOnPhone) object;
+            return task == other.task
+                && Objects.equals(app, other.app)
+                && Objects.equals(label, other.label)
+                && Arrays.equals(icon, other.icon);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APP_ON_PHONE, task, app, label, Arrays.hashCode(icon));
         }
     }
 }

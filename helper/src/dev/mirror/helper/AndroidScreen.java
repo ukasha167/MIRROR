@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import android.app.ActivityManager;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.os.Binder;
@@ -7,12 +8,14 @@ import android.os.IBinder;
 import android.view.WindowInsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /** A display through Android's hidden calls, as the shell user. Read and tried on Android 17. */
 final class AndroidScreen implements AppScreen {
     private static final String LISTENER = "android.app.ITaskStackListener";
     private static final String CHANGE = "android.window.WindowContainerTransaction";
     private static final int EVERY_DISPLAY = -1;
+    private static final int PHONE_DISPLAY = 0;
     private static final int TOP = 0;
     private static final int BOTTOM = 1;
 
@@ -92,6 +95,14 @@ final class AndroidScreen implements AppScreen {
     }
 
     @Override
+    public boolean isOnPhone(int task) {
+        for (Object info : on(PHONE_DISPLAY)) {
+            if ((int) Hidden.field(info, "taskId") == task) return (boolean) Hidden.field(info, "isVisible");
+        }
+        return false;
+    }
+
+    @Override
     public void openOnPhone(int task) {
         tasks.openOnPhone(task);
     }
@@ -102,8 +113,11 @@ final class AndroidScreen implements AppScreen {
     }
 
     @Override
-    public Runnable watch(Runnable changed) {
-        Object listener = AndroidEvents.listener(LISTENER, changed);
+    public Runnable watch(Runnable changed, IntConsumer opened) {
+        Object listener = AndroidEvents.listener(LISTENER, changed, "onActivityRestartAttempt", data -> {
+            // Its first value is the task, after a number that is 0 without one.
+            if (data.readInt() != 0) opened.accept(ActivityManager.RunningTaskInfo.CREATOR.createFromParcel(data).taskId);
+        });
         Class<?>[] types = {Hidden.type(LISTENER)};
         Hidden.call(tasks.activityTasks(), "registerTaskStackListener", types, listener);
         return () -> Hidden.call(tasks.activityTasks(), "unregisterTaskStackListener", types, listener);

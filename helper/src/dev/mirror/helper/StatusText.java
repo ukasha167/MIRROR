@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 /** Reads what Android's own commands print. Holds no Android class, so that tests can run anywhere. */
 final class StatusText {
     private static final Pattern SIGNAL = Pattern.compile("\\bRSSI: (-?\\d{1,3})\\b");
+    private static final Pattern COLOUR = Pattern.compile("#([0-9a-fA-F]{8})\\s*$");
     /** Android's own steps, in dBm. */
     private static final int[] STEPS = {-88, -77, -66, -55};
 
@@ -29,6 +30,12 @@ final class StatusText {
     static boolean clock24(String setting, boolean languageHas24) {
         String chosen = setting.trim();
         return chosen.equals("24") || !chosen.equals("12") && languageHas24;
+    }
+
+    /** ARGB from "cmd overlay lookup", which ends with "#ff474747". 0 when it names no colour. */
+    static long colour(String output) {
+        Matcher colour = COLOUR.matcher(output);
+        return colour.find() ? Long.parseLong(colour.group(1), 16) : 0;
     }
 
     /** A number between two others, or PhoneData.NONE. */

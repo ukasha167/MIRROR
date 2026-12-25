@@ -1,6 +1,7 @@
 package dev.mirror.helper;
 
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /**
  * What a display shows, and what the helper changes about it. Every call may take some ms.
@@ -22,14 +23,20 @@ interface AppScreen {
     /** Takes a picture of a visible task. True when its app blocks that. */
     boolean isHidden(int task);
 
+    /** True while the phone's own screen shows this task. Never while the phone is locked. */
+    boolean isOnPhone(int task);
+
     /** Moves a task to the front of the phone's own screen. */
     void openOnPhone(int task);
 
     /** Back, without a key. */
     void goBack(int displayId);
 
-    /** Calls changed on any thread, often, after something about any app changed. The result ends that. */
-    Runnable watch(Runnable changed);
+    /**
+     * Calls changed on any thread, often, after something about any app changed. Calls opened with a task that
+     * was open already and that somebody opened again, on any display. The result ends both.
+     */
+    Runnable watch(Runnable changed, IntConsumer opened);
 
     final class Front {
         static final Front HOME = new Front(0, "", false, false);

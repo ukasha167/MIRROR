@@ -88,6 +88,10 @@
       ["outcome", "TaskOutcome"], ["detail", "string"] ] },
     { "name": "PhoneStatus", "type": 80, "since": 4, "channel": "control", "from": "phone", "fields": [
       ["battery", "u8"], ["charging", "bool"], ["wifi", "u8"], ["mobile", "u8"], ["clock24", "bool"],
-      ["timeZone", "string"] ] }
+      ["timeZone", "string"] ] },
+    { "name": "PhoneStyle", "type": 81, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["textScale", "u16"], ["batteryPercent", "bool"], ["backArrow", "u32"], ["backDisc", "u32"] ] },
+    { "name": "AppOnPhone", "type": 82, "since": 4, "channel": "control", "from": "phone", "fields": [
+      ["task", "u32"], ["app", "string"], ["label", "string"], ["icon", "bytes"] ] }
   ]
 }

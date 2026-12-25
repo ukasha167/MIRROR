@@ -7,11 +7,14 @@ import java.util.List;
  *
  * Each call throws UnsupportedOperationException when this Android version lacks what it needs, and
  * another RuntimeException when Android refuses. Whoever calls checks first that the task is on the
- * session's own display, because Android itself does not.
+ * session's own display or on the phone's screen, because Android itself does not.
  */
 interface AppTasks {
     /** The apps on this display, front first, without launchers and other parts of the system. */
     List<App> on(int displayId);
+
+    /** The apps used on the phone's own screen, the last one first. Some of them may have ended since. */
+    List<App> onPhone();
 
     /** The app's name for the user, or its package name when Android has none. */
     String label(String packageName);
@@ -30,6 +33,9 @@ interface AppTasks {
 
     void bringToFront(int task);
 
+    /** Moves a task from the phone's own screen to the front of this display. */
+    void bringHere(int task, int displayId);
+
     void end(int task);
 
     /** Moves a task from this display to the phone's own one, behind everything there. It keeps running. */
@@ -39,11 +45,14 @@ interface AppTasks {
         final int task;
         final String packageName;
         final boolean visible;
+        /** When it was used last. Only good for comparing. */
+        final long used;
 
-        App(int task, String packageName, boolean visible) {
+        App(int task, String packageName, boolean visible, long used) {
             this.task = task;
             this.packageName = packageName;
             this.visible = visible;
+            this.used = used;
         }
     }
 }

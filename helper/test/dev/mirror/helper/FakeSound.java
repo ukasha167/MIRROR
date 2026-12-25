@@ -9,6 +9,7 @@ final class FakeSound implements PhoneSound {
     final List<String> calls = new ArrayList<>();
     boolean canSwitch = true;
     boolean locked;
+    boolean plays = true;
     Runnable lockChanged;
     /** Null while nobody waits for a touch. */
     Runnable touched;
@@ -38,8 +39,14 @@ final class FakeSound implements PhoneSound {
     }
 
     @Override
-    public void pause(String packageName) {
+    public boolean pause(String packageName) {
         calls.add("pause " + (packageName == null ? "all" : packageName));
+        return plays;
+    }
+
+    @Override
+    public void play(String packageName) {
+        calls.add("play " + packageName);
     }
 
     @Override

@@ -110,18 +110,18 @@ New in 1.3. Sizes are in pixels. `dpi` is Android's density: 160 means one pixel
 
 ## App Switcher
 
-New in 1.2. A task is an app that is open on the session's display. Mirror Home is not in the list. The Mac chooses each `request` number and the answer repeats it, so an answer that comes late is known as such.
+New in 1.2. A task is an app that is open on the session's display, or one that was used on the phone's own screen. Mirror Home is not in the list. `bringToFront` moves an app from the phone's screen to this display, and `end` ends it wherever it is. The Mac chooses each `request` number and the answer repeats it, so an answer that comes late is known as such.
 
 | The Mac sends | The phone answers |
 | --- | --- |
-| `ListTasks` | One `TaskInfo` for each app, front first, then `TaskList` with their `count` |
+| `ListTasks` | One `TaskInfo` for each app, the one in front and then the one used last first, then `TaskList` with their `count` |
 | `GetTaskPicture` | `TaskPicture`, or `TaskResult` when it cannot |
 | `TaskCommand` | `TaskResult` |
 
 | `outcome` | Meaning | What the Mac does |
 | --- | --- | --- |
 | `done` | Android did it | Nothing |
-| `notOnDisplay` | The task is not on this session's display now. The phone's owner has other apps open, and the Mac may not reach them. | Takes the card away |
+| `notOnDisplay` | The task is gone, or it belongs to another program's display. The Mac may not reach those. | Takes the card away |
 | `notSupported` | This Android version lacks the calls | Shows its own list of apps over adb |
 | `failed` | Android refused. `detail` says why. | Asks for the list again |
 
@@ -140,6 +140,8 @@ New in 1.4. These messages are about the session's display. A helper of version 
 - **`CheckHidden`** asks whether the app in front blocks screenshots. Android draws such a screen black on this display. The Mac asks when the picture turns black, because Android reports no change. The answer is `HiddenResult`, with `task` 0 and `hidden` false on Mirror Home.
 - **`GoBack`** goes back without a key press. Android drops keys and touches on a hidden screen, and this works there too. On other screens the Mac sends the Back key. The answer is `BackResult`.
 - **`OpenOnPhone`** moves an app from this display to the front of the phone's own screen, with its state. The answer is `OpenedOnPhone`. A locked phone shows it after the unlock.
+- **`AppOnPhone`** says that the app in front of this display was opened on the phone's own screen. An app has one task, so Android takes it away from here. `icon` is a PNG of at most 20 KiB and may be empty. `task` 0 with empty texts says that the phone does not show it any more. It is not sent for an app that the Mac itself sent there with `OpenOnPhone`.
+- **`PhoneStyle`** is how the phone's own bars and its back arrow look. The helper sends it when the session opens or resumes, and after a change, at most a minute late.
 - **`PhoneStatus`** is for the status bar. The helper sends it when the session opens or resumes, and after a change. It looks for one when Android reports the battery, and once a minute.
 
 | Field of `PhoneStatus` | Meaning |
@@ -148,6 +150,12 @@ New in 1.4. These messages are about the session's display. A helper of version 
 | `wifi`, `mobile` | 0 to 4, or 255 without a connection of this kind |
 | `clock24` | True for 16:42, false for 4:42 |
 | `timeZone` | The phone's time zone, such as `Europe/Berlin`. Empty when it is not known. |
+
+| Field of `PhoneStyle` | Meaning |
+| --- | --- |
+| `textScale` | The size of text that the user chose, in per cent. 100 is Android's own, and 0 means not known. |
+| `batteryPercent` | The battery has its number in it |
+| `backArrow`, `backDisc` | The colours of the back arrow and of the disc under it, from the phone's theme, as ARGB. 0 means not known. |
 
 ## Rate control
 

@@ -121,6 +121,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case openOnPhone = 78
     case openedOnPhone = 79
     case phoneStatus = 80
+    case phoneStyle = 81
+    case appOnPhone = 82
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -146,6 +148,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .openOnPhone: 4
         case .openedOnPhone: 4
         case .phoneStatus: 4
+        case .phoneStyle: 4
+        case .appOnPhone: 4
         default: 0
         }
     }
@@ -192,6 +196,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .openOnPhone: .mac
         case .openedOnPhone: .phone
         case .phoneStatus: .phone
+        case .phoneStyle: .phone
+        case .appOnPhone: .phone
         }
     }
 
@@ -238,6 +244,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .openOnPhone: .control
         case .openedOnPhone: .control
         case .phoneStatus: .control
+        case .phoneStyle: .control
+        case .appOnPhone: .control
         }
     }
 }
@@ -283,6 +291,8 @@ public enum LinkMessage: Sendable, Equatable {
     case openOnPhone(OpenOnPhone)
     case openedOnPhone(OpenedOnPhone)
     case phoneStatus(PhoneStatus)
+    case phoneStyle(PhoneStyle)
+    case appOnPhone(AppOnPhone)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -326,6 +336,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .openOnPhone: self = .openOnPhone(try OpenOnPhone(from: &reader))
         case .openedOnPhone: self = .openedOnPhone(try OpenedOnPhone(from: &reader))
         case .phoneStatus: self = .phoneStatus(try PhoneStatus(from: &reader))
+        case .phoneStyle: self = .phoneStyle(try PhoneStyle(from: &reader))
+        case .appOnPhone: self = .appOnPhone(try AppOnPhone(from: &reader))
         }
     }
 
@@ -371,6 +383,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .openOnPhone(let payload): payload
         case .openedOnPhone(let payload): payload
         case .phoneStatus(let payload): payload
+        case .phoneStyle(let payload): payload
+        case .appOnPhone(let payload): payload
         }
     }
 }
@@ -1328,5 +1342,63 @@ public struct PhoneStatus: LinkPayload {
         try writer.u8(mobile, "mobile")
         try writer.bool(clock24, "clock24")
         try writer.string(timeZone, "timeZone")
+    }
+}
+
+public struct PhoneStyle: LinkPayload {
+    public static let type = LinkMessageType.phoneStyle
+    public var textScale: UInt16
+    public var batteryPercent: Bool
+    public var backArrow: UInt32
+    public var backDisc: UInt32
+
+    public init(textScale: UInt16, batteryPercent: Bool, backArrow: UInt32, backDisc: UInt32) {
+        self.textScale = textScale
+        self.batteryPercent = batteryPercent
+        self.backArrow = backArrow
+        self.backDisc = backDisc
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        textScale = try reader.u16("textScale")
+        batteryPercent = try reader.bool("batteryPercent")
+        backArrow = try reader.u32("backArrow")
+        backDisc = try reader.u32("backDisc")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u16(textScale, "textScale")
+        try writer.bool(batteryPercent, "batteryPercent")
+        try writer.u32(backArrow, "backArrow")
+        try writer.u32(backDisc, "backDisc")
+    }
+}
+
+public struct AppOnPhone: LinkPayload {
+    public static let type = LinkMessageType.appOnPhone
+    public var task: UInt32
+    public var app: String
+    public var label: String
+    public var icon: Data
+
+    public init(task: UInt32, app: String, label: String, icon: Data) {
+        self.task = task
+        self.app = app
+        self.label = label
+        self.icon = icon
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+        app = try reader.string("app")
+        label = try reader.string("label")
+        icon = try reader.bytes("icon")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+        try writer.string(app, "app")
+        try writer.string(label, "label")
+        try writer.bytes(icon, "icon")
     }
 }

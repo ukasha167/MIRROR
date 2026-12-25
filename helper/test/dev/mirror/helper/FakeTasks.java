@@ -10,6 +10,7 @@ import java.util.Set;
 /** Android's tasks on several displays. Writes down each change and each picture. */
 final class FakeTasks implements AppTasks {
     private final Map<Integer, List<App>> displays = new HashMap<>();
+    private final List<App> phone = new ArrayList<>();
     final List<String> calls = new ArrayList<>();
     /** Tasks with a real picture. */
     final Set<Integer> pictured = new HashSet<>();
@@ -23,7 +24,11 @@ final class FakeTasks implements AppTasks {
     int refused = -1;
 
     synchronized void open(int display, int task, String packageName, boolean visible) {
-        displays.computeIfAbsent(display, key -> new ArrayList<>()).add(new App(task, packageName, visible));
+        displays.computeIfAbsent(display, key -> new ArrayList<>()).add(new App(task, packageName, visible, 0));
+    }
+
+    synchronized void openOnPhone(int task, String packageName, long used) {
+        phone.add(new App(task, packageName, false, used));
     }
 
     synchronized void clear(int display) {
@@ -45,6 +50,17 @@ final class FakeTasks implements AppTasks {
     public synchronized List<App> on(int displayId) {
         check(0);
         return new ArrayList<>(displays.getOrDefault(displayId, List.of()));
+    }
+
+    @Override
+    public synchronized List<App> onPhone() {
+        check(0);
+        return new ArrayList<>(phone);
+    }
+
+    @Override
+    public void bringHere(int task, int displayId) {
+        call("here " + displayId, task);
     }
 
     @Override

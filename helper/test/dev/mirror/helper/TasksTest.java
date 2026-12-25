@@ -17,8 +17,8 @@ import java.util.List;
 /** The App Switcher: what the Mac may see and change, and when pictures are taken. */
 public final class TasksTest {
     private static final int OURS = 57;
-    private static final int PHONE = 0;
-    /** A task of the phone's owner, on the phone's own display. */
+    private static final int OTHER = 58;
+    /** A task on a display that another program made. */
     private static final int FOREIGN = 99;
 
     private final FakeTimers timers = new FakeTimers();
@@ -38,7 +38,7 @@ public final class TasksTest {
         run();
         tasks.open(OURS, 11, "com.example.front", true);
         tasks.open(OURS, 12, "com.example.hidden", false);
-        tasks.open(PHONE, FOREIGN, "com.example.owner", true);
+        tasks.open(OTHER, FOREIGN, "com.example.other", true);
     }
 
     private void run() {
@@ -63,6 +63,32 @@ public final class TasksTest {
             new TaskList(4, TaskOutcome.DONE, 2, "")), test.link.sent.subList(test.link.sent.size() - 3, test.link.sent.size()));
         // A visible app gets a new picture. A hidden one keeps its last.
         Check.equal(List.of("take 11"), test.tasks.calls);
+    }
+
+    public static void theListHasTheAppsOfThePhoneToo() {
+        TasksTest test = new TasksTest();
+        test.tasks.clear(OURS);
+        test.tasks.open(OURS, 11, "com.example.front", true);
+        test.tasks.openOnPhone(21, "com.example.new", 200);
+        test.tasks.openOnPhone(22, "com.example.old", 100);
+        for (int i = 0; i < 30; i++) test.tasks.openOnPhone(100 + i, "com.example.older", 50 - i);
+        test.session.tasks.list(4);
+        test.run();
+        Check.equal(1L + SessionTasks.MOST_FROM_PHONE, (long) test.link.last(TaskList.class).count);
+        List<Long> order = new java.util.ArrayList<>();
+        for (Object message : test.link.sent) if (message instanceof TaskInfo) order.add(((TaskInfo) message).task);
+        Check.equal(List.of(11L, 21L, 22L, 100L), order.subList(0, 4));
+        // Only what this display shows gets a new picture.
+        Check.equal(List.of("take 11"), test.tasks.calls);
+    }
+
+    public static void anAppOfThePhoneComesHereAndCanEnd() {
+        TasksTest test = new TasksTest();
+        test.tasks.openOnPhone(21, "com.example.music", 200);
+        Check.equal(TaskOutcome.DONE, test.command(21, TaskAction.BRING_TO_FRONT).outcome);
+        Check.equal(List.of("take 11", "here " + OURS + " 21"), test.tasks.calls);
+        Check.equal(TaskOutcome.DONE, test.command(21, TaskAction.END).outcome);
+        Check.equal("end 21", test.tasks.calls.get(2));
     }
 
     public static void aForeignTaskIsRefused() {

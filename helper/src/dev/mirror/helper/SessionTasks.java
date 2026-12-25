@@ -10,16 +10,17 @@ import dev.mirror.link.LinkMessages.TaskOutcome;
 import dev.mirror.link.LinkMessages.TaskPicture;
 import dev.mirror.link.LinkMessages.TaskResult;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
- * The apps on one session's display, for the App Switcher.
+ * The apps for the App Switcher: those on one session's display, and those used on the phone's own screen.
  *
- * The phone's owner has other apps open. So each job reads the list of this display again, and does
- * something with a task only if it is there at that moment.
+ * Another program may have a display of its own. So each job reads the lists again, and does something with
+ * a task only if it is in one of them at that moment.
  *
  * Calls return at once: the work runs on TaskWorkers, without the session's lock.
  *
@@ -29,6 +30,8 @@ import java.util.function.Consumer;
 final class SessionTasks {
     /** More than one window can show at a glance. */
     static final int MOST_APPS = 50;
+    /** Android remembers every app of the last weeks. */
+    static final int MOST_FROM_PHONE = 20;
     /** Jobs that may wait. The Mac asks for one picture at a time, so more is a mistake. */
     static final int MOST_JOBS = 32;
     /** Home and an app that starts wait this long for a picture of what they cover, and no longer. */
@@ -83,6 +86,9 @@ final class SessionTasks {
             if (app == null) return List.of(elsewhere(message.request, message.task));
             if (message.action == TaskAction.END) {
                 tasks.end(app.task);
+            } else if (!isHere(app)) {
+                takePictures();
+                tasks.bringHere(app.task, displayId);
             } else {
                 if (!app.visible) takePictures();
                 tasks.bringToFront(app.task);
@@ -161,9 +167,15 @@ final class SessionTasks {
         List<AppTasks.App> apps = apps();
         takePictures(apps);
         List<LinkMessage> result = new ArrayList<>();
-        for (AppTasks.App app : apps.subList(0, Math.min(apps.size(), MOST_APPS))) {
-            result.add(new TaskInfo(request, app.task, app.packageName, shorten(tasks.label(app.packageName)), app.visible,
-                tasks.hasPicture(app.task)));
+        List<AppTasks.App> all = new ArrayList<>(apps.subList(0, Math.min(apps.size(), MOST_APPS - MOST_FROM_PHONE)));
+        List<AppTasks.App> phone = onPhone();
+        all.addAll(phone.subList(0, Math.min(phone.size(), MOST_FROM_PHONE)));
+        // Stays in order where nothing differs.
+        all.sort(Comparator.comparing((AppTasks.App app) -> !app.visible).thenComparing(app -> -app.used));
+        for (AppTasks.App app : all) {
+            // Android loads a picture to answer this. For the many apps of the phone that takes too long.
+            boolean hasPicture = phone.contains(app) || tasks.hasPicture(app.task);
+            result.add(new TaskInfo(request, app.task, app.packageName, shorten(tasks.label(app.packageName)), app.visible, hasPicture));
         }
         result.add(new TaskList(request, TaskOutcome.DONE, result.size(), ""));
         return result;
@@ -203,14 +215,31 @@ final class SessionTasks {
         return displayId < 0 ? List.of() : tasks.on(displayId);
     }
 
-    /** Null when the task is not on this display now. */
+    /** An older Android without this call still has the apps of the display. */
+    private List<AppTasks.App> onPhone() {
+        if (displayId < 0) return List.of();
+        try {
+            return tasks.onPhone();
+        } catch (RuntimeException e) {
+            Trace.log("No apps from the phone's own screen", e);
+            return List.of();
+        }
+    }
+
+    /** Null when the task is neither on this display nor one of the phone's own screen. */
     private AppTasks.App find(long task) {
         for (AppTasks.App app : apps()) if (app.task == task) return app;
+        for (AppTasks.App app : onPhone()) if (app.task == task) return app;
         return null;
     }
 
+    private boolean isHere(AppTasks.App wanted) {
+        for (AppTasks.App app : apps()) if (app.task == wanted.task) return true;
+        return false;
+    }
+
     private static LinkMessage elsewhere(long request, long task) {
-        return new TaskResult(request, task, TaskOutcome.NOT_ON_DISPLAY, "Task " + task + " is not on this session's display.");
+        return new TaskResult(request, task, TaskOutcome.NOT_ON_DISPLAY, "Task " + task + " is not on this session's display or the phone's screen.");
     }
 
     static String detail(Throwable e) {

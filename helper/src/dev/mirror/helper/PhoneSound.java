@@ -13,8 +13,11 @@ interface PhoneSound {
     /** Calls touched once, on any thread, at the next touch of the phone's own screen. The result ends the wait. */
     Runnable awaitTouch(Runnable touched);
 
-    /** Pauses what plays through this app's media session, or through any when it is null. Returns when that had time to act. */
-    void pause(String packageName);
+    /** Pauses what plays through this app's media session, or through any when it is null. Returns when that had time to act, true if something played. */
+    boolean pause(String packageName);
+
+    /** Lets this app's player go on. */
+    void play(String packageName);
 
     /** The Linux user that the app runs as. */
     int uid(String packageName);

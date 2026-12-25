@@ -62,7 +62,7 @@ final class Session implements ChildListener {
         video = new SessionVideo(this, request, timers);
         tasks = new SessionTasks(phone.tasks, workers, timers, this::answer);
         sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers);
-        screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, this::answer, sound::front);
+        screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
         // Reading it is slow, as pictures are, and must not hold up a command.
         status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
         home = new SessionHome(phone.home, tasks::beforeCovering, this::homeStarted);

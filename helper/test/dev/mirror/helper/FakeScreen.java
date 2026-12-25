@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 /** Displays that show what a test says. Writes down each change. */
 final class FakeScreen implements AppScreen {
@@ -11,9 +12,12 @@ final class FakeScreen implements AppScreen {
     /** The tasks on the session's display. */
     List<Integer> tasks = new ArrayList<>();
     boolean hidden;
+    /** What the phone's own screen shows. */
+    int onPhone;
     /** Thrown by every change when set. */
     RuntimeException problem;
     Runnable changed;
+    IntConsumer opened;
 
     private void call(String line) {
         if (problem != null) throw problem;
@@ -42,8 +46,14 @@ final class FakeScreen implements AppScreen {
     }
 
     @Override
+    public boolean isOnPhone(int task) {
+        return onPhone == task;
+    }
+
+    @Override
     public void openOnPhone(int task) {
         call("phone " + task);
+        onPhone = task;
         tasks.remove(Integer.valueOf(task));
     }
 
@@ -53,7 +63,8 @@ final class FakeScreen implements AppScreen {
     }
 
     @Override
-    public Runnable watch(Runnable onChange) {
+    public Runnable watch(Runnable onChange, IntConsumer onOpened) {
+        opened = onOpened;
         changed = onChange;
         return () -> changed = null;
     }

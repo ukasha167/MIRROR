@@ -2,13 +2,14 @@ package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.PhoneStatus;
+import dev.mirror.link.LinkMessages.PhoneStyle;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Tells the Mac about the battery, the signals and the clock. Android has no event for the signals that a
+ * Tells the Mac about the battery, the signals, the clock and the look of the bars. Android has no event for the signals that a
  * program without a Context can get, so this reads them once a minute while the session is open.
  */
 final class SessionStatus {
@@ -24,6 +25,7 @@ final class SessionStatus {
     private Runnable stopWatching = () -> {};
     private Timers.Timer next;
     private PhoneStatus sent;
+    private PhoneStyle sentStyle;
 
     SessionStatus(PhoneData data, Timers timers, Executor worker, Consumer<List<LinkMessage>> send) {
         this.data = data;
@@ -39,7 +41,10 @@ final class SessionStatus {
 
     /** Another connection drives the session, and its Mac knows nothing yet. */
     void resume() {
-        run(() -> sent = null);
+        run(() -> {
+            sent = null;
+            sentStyle = null;
+        });
         read();
     }
 
@@ -57,10 +62,12 @@ final class SessionStatus {
             waits.set(false);
             if (next != null) next.cancel();
             next = timers.after(EVERY_MS, this::read);
+            PhoneStyle style = data.style();
+            if (!style.equals(sentStyle)) send.accept(List.of(style));
+            sentStyle = style;
             PhoneStatus status = data.read();
-            if (status.equals(sent)) return;
+            if (!status.equals(sent)) send.accept(List.of(status));
             sent = status;
-            send.accept(List.of(status));
         });
     }
 

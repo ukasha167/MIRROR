@@ -1,8 +1,10 @@
 package dev.mirror.helper;
 
+import android.content.res.Configuration;
 import android.os.SystemClock;
 import android.text.format.DateFormat;
 import dev.mirror.link.LinkMessages.PhoneStatus;
+import dev.mirror.link.LinkMessages.PhoneStyle;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -15,17 +17,24 @@ final class AndroidData implements PhoneData {
     private static final String PROPERTY = "android.os.BatteryProperty";
     private static final String TELEPHONY = "com.android.internal.telephony.ITelephony";
     private static final String SIM_CARDS = "com.android.internal.telephony.ISub";
+    private static final String ACTIVITIES = "android.app.IActivityManager";
     private static final int CAPACITY = 4;
     private static final int STATUS = 6;
     private static final int CHARGING = 2;
     private static final int FULL = 5;
     private static final int EVERY_PROPERTY = -1;
-    /** The user changes the clock's look once in years, and a look costs a process. */
+    /** The user changes the look of the clock and the battery once in years, and a look costs a process. */
     private static final long CLOCK_MS = 10 * 60_000;
 
     private final SystemCommand command;
     private boolean clock24;
     private long clockRead = -CLOCK_MS;
+    private boolean percent;
+    private long percentRead = -CLOCK_MS;
+    /** The colours belong to it. */
+    private String theme = "";
+    private long arrow;
+    private long disc;
 
     AndroidData(SystemCommand command) {
         this.command = command;
@@ -43,6 +52,38 @@ final class AndroidData implements PhoneData {
         int mobile = number("mobile signal", AndroidData::mobile);
         String zone = (String) Hidden.callStatic("android.os.SystemProperties", "get", new Class<?>[] {String.class}, "persist.sys.timezone");
         return new PhoneStatus(battery, charge == CHARGING || charge == FULL, wifi, mobile, clock24(), zone);
+    }
+
+    @Override
+    public synchronized PhoneStyle style() {
+        try {
+            Configuration now = (Configuration) Hidden.call(AndroidService.find("activity", ACTIVITIES), "getConfiguration");
+            boolean isDark = (now.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            // Android counts the changes of its colours.
+            String theme = isDark + " " + Hidden.field(now, "assetsSeq");
+            if (!theme.equals(this.theme)) {
+                // What Android's own back arrow uses.
+                arrow = colour(isDark ? "100" : "900");
+                disc = colour(isDark ? "700" : "200");
+                this.theme = theme;
+            }
+            return new PhoneStyle(Math.round(now.fontScale * 100), batteryPercent(), arrow, disc);
+        } catch (IOException | RuntimeException e) {
+            Trace.log("No look of the bars", e);
+            return new PhoneStyle(0, false, 0, 0);
+        }
+    }
+
+    private long colour(String tone) throws IOException {
+        return StatusText.colour(command.run("/system/bin/cmd", "overlay", "lookup", "android", "android:color/system_accent2_" + tone));
+    }
+
+    private boolean batteryPercent() throws IOException {
+        long now = SystemClock.elapsedRealtime();
+        if (now - percentRead < CLOCK_MS) return percent;
+        percentRead = now;
+        percent = command.run("/system/bin/cmd", "settings", "get", "system", "status_bar_show_battery_percent").trim().equals("1");
+        return percent;
     }
 
     private static int number(String what, Number number) {

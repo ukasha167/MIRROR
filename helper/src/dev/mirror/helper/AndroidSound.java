@@ -56,24 +56,36 @@ final class AndroidSound implements PhoneSound {
     }
 
     @Override
-    public void pause(String packageName) {
-        boolean isPaused = false;
+    public boolean pause(String packageName) {
+        boolean isPaused = tell(packageName, true, "pause");
+        if (isPaused) android.os.SystemClock.sleep(PAUSE_MS);
+        return isPaused;
+    }
+
+    @Override
+    public void play(String packageName) {
+        tell(packageName, false, "play");
+    }
+
+    /** Sends a command to the players of an app, or of all when it is null, that play now or do not. True if there was one. */
+    private static boolean tell(String packageName, boolean plays, String command) {
+        boolean isTold = false;
         for (Object token : sessions()) {
             try {
                 Object session = Hidden.call(token, "getBinder");
                 if (packageName != null && !packageName.equals(Hidden.call(session, "getPackageName"))) continue;
                 PlaybackState state = (PlaybackState) Hidden.call(session, "getPlaybackState");
-                if (state == null || !state.isActive()) continue;
+                if (state == null || state.isActive() != plays) continue;
                 Object output = Hidden.call(session, "getVolumeAttributes");
                 if (output != null && (int) Hidden.call(output, "getPlaybackType") != LOCAL) continue;
-                Hidden.call(session, "pause", new Class<?>[] {String.class}, SHELL);
-                isPaused = true;
+                Hidden.call(session, command, new Class<?>[] {String.class}, SHELL);
+                isTold = true;
             } catch (IllegalStateException e) {
-                // It ended a moment ago. The others still have to pause.
-                Trace.log("A player goes on", e);
+                // It ended a moment ago. The others still have to hear it.
+                Trace.log("A player does not " + command, e);
             }
         }
-        if (isPaused) android.os.SystemClock.sleep(PAUSE_MS);
+        return isTold;
     }
 
     private static List<?> sessions() {
