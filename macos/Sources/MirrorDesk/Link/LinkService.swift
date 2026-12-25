@@ -39,7 +39,7 @@ public struct LinkService: Sendable {
     }
 
     /// What the phone on the cable looks like.
-    func look(serial: String) async throws -> PhoneLook { try await pairing.look(serial: serial) }
+    package func look(serial: String) async throws -> PhoneLook { try await pairing.look(serial: serial) }
 
     /// Forgets the phone on this Mac. With a `serial`, also takes Mirror's helper and the pairing off the
     /// phone. The link stays ready for another phone.

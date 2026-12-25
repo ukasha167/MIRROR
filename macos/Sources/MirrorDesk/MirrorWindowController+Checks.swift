@@ -30,6 +30,26 @@ extension MirrorWindowController {
     package func pressRecents() { send(.recents) }
     package func pressHome() { send(.home) }
 
+    // For `screen-check`.
+    package func phoneLearned(_ look: PhoneLook) {
+        phoneLearned(name: nil, size: nil, corner: look.corner.map { CGFloat($0) }, hole: look.hole, resizes: false)
+    }
+    package var frontApp: FrontApp? { screen.front }
+    package var phoneStatus: PhoneStatus? { screen.status }
+    package var hasBars: Bool { screen.hasBars }
+    package var isScreenHidden: Bool { screen.isHidden }
+    /// What the next session would open.
+    package var appToReopen: String? { lastApp }
+    package func pressBack() { send(.back) }
+    /// Without a key, whatever the screen shows.
+    package func goBack() { session.ask(.goBack) }
+    package func pressOpenOnPhone() { overlay?.onOpenOnPhone() }
+    /// The space at the top and the bottom that the apps were asked to keep free, in pixels.
+    package var space: ReserveBars? {
+        guard let overlay, let dpi = wantedDisplay?.dpi else { return nil }
+        return overlay.bars.request(dpi: Int(dpi))
+    }
+
     package var picture: CVPixelBuffer? { surface.frames.shown }
     /// The size that the phone said its pictures have.
     package var pictureSize: CGSize { surface.videoSize }

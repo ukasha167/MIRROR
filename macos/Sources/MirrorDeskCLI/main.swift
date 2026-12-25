@@ -16,7 +16,8 @@ import MirrorRenderer
 //   swift run mirror-desk latency-check link [wifi]  the same over the new link; needs the cable
 //   swift run mirror-desk link-check          the new link: pair, touch, lose and resume, move
 //                                             between USB and Wi-Fi, leave nothing behind
-//                                             (every link check replaces the phone's pairing)
+//                                             (every check over the link puts the phone's pairing aside
+//                                             and back; quit Mirror first and lock the phone)
 //   swift run mirror-desk usb-reset-check     resets the phone's USB port as the Dock app does, and waits until
 //                                             adb lists the phone again. Cuts USB for a second.
 //   swift run mirror-desk home-check [folder] Mirror Home over the new link: open, find and touch
@@ -25,6 +26,9 @@ import MirrorRenderer
 //                                             and Clock: list, pictures, switch, end, close the window
 //   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
 //                                             desktop width, back, smaller. Saves pictures in the folder.
+//   swift run mirror-desk screen-check [folder]  space for the bars, status, app in front, Back on a hidden
+//                                             screen, open on the phone. Uses Settings, Calculator, Clock and,
+//                                             if it is closed, a private tab of Chrome.
 //   swift run mirror-desk frames-check [wifi] [60|120] [seconds]  missed frames while Settings scrolls
 //                                             over the new link, 20 s if not given.
 //                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
@@ -33,7 +37,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | switcher-check [folder] | resize-check [folder] | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -120,32 +124,43 @@ case "usb-reset-check":
     await usbResetCheck(AdbServer(adbPath: makeAdb().adbPath))
 
 case "link-check":
-    do { try await LinkCheck(adb: makeAdb(), server: makeServer())() } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await LinkCheck(adb: adb, server: makeServer())() }
 
 case "home-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
-    do { try await HomeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await HomeCheck(adb: adb, server: makeServer(), folder: folder)() }
 
 case "resize-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
-    do { try await ResizeCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await ResizeCheck(adb: adb, server: makeServer(), folder: folder)() }
+
+case "screen-check":
+    let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await ScreenCheck(adb: adb, server: makeServer(), folder: folder)() }
 
 case "frames-check":
     let numbers = args.dropFirst().filter { $0 != "wifi" }.map { Int($0) ?? 0 }
     let (rate, seconds) = (numbers.first ?? 60, numbers.dropFirst().first ?? 20)
     guard numbers.count <= 2, (1...240).contains(rate), (5...300).contains(seconds) else { fail(usage) }
-    do {
-        try await FramesCheck(adb: makeAdb(), server: makeServer(), wifi: args.contains("wifi"), rate: UInt8(rate), seconds: seconds)()
-    } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around {
+        try await FramesCheck(adb: adb, server: makeServer(), wifi: args.contains("wifi"), rate: UInt8(rate), seconds: seconds)()
+    }
 
 case "switcher-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
-    do { try await SwitcherCheck(adb: makeAdb(), server: makeServer(), folder: folder)() } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await SwitcherCheck(adb: adb, server: makeServer(), folder: folder)() }
 
 case "latency-check" where args.dropFirst().first == "link":
-    do {
-        try await LatencyCheck.overLink(adb: makeAdb(), server: makeServer(), wifi: args.dropFirst(2).first == "wifi")
-    } catch { fail(describe(error)) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around {
+        try await LatencyCheck.overLink(adb: adb, server: makeServer(), wifi: args.dropFirst(2).first == "wifi")
+    }
 
 case "latency-check":
     let adb = makeAdb()

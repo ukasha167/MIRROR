@@ -1,6 +1,8 @@
 import AppKit
+import CoreVideo
 import ImageIO
 import MirrorLink
+import MirrorRenderer
 
 /// Shows each state of the Dock app's window in a real window, and saves a picture of it. For a look by eye
 /// after a change: glass needs a real window. Nothing here reaches a phone.
@@ -28,12 +30,54 @@ public final class ScreenGallery {
             try await Task.sleep(for: .milliseconds(1100))
             try save(window, as: name)
         }
+        try await showBars(window)
         window.chrome.reveal.set(.keyboard, true)
         for time in [40, 60, 300] {
             try await Task.sleep(for: .milliseconds(time))
             try save(window, as: "toolbar-\(time)ms")
         }
         window.close()
+    }
+
+    /// The Mac's own parts over a picture of one colour, light and dark.
+    private func showBars(_ window: MirrorWindowController) async throws {
+        window.show(nil)
+        window.learned(PhoneBars(hole: PhoneLook.Hole(x: 206, y: 0, width: 46, height: 45)))
+        window.received(.bars(BarsReserved(outcome: .done, detail: "")))
+        window.received(.status(PhoneStatus(battery: 80, charging: false, wifi: 3, mobile: 2, clock24: true, timeZone: "")))
+        window.received(.front(FrontApp(task: 1, app: "com.example.app", label: "Example", hidesTopBar: false, hidesBottomBar: false)))
+        for (name, grey) in [("bars-dark", UInt8(40)), ("bars-light", 230)] {
+            if let picture = Self.picture(grey) { window.surface.frames.submit(pixelBuffer: picture) }
+            window.seen(PictureGlance(topIsLight: grey > 125, bottomIsLight: grey > 125))
+            try await Task.sleep(for: .milliseconds(500))
+            try save(window, as: name)
+        }
+        window.backSwipe(.moved(fromLeft: true, distance: 30, y: 300))
+        try save(window, as: "back-begins")
+        window.backSwipe(.moved(fromLeft: true, distance: 70, y: 300))
+        try save(window, as: "back-goes")
+        window.backSwipe(.ended(goesBack: false))
+        window.homeBar(.moved(CGVector(dx: 30, dy: 200)))
+        try save(window, as: "home-drag")
+        window.homeBar(.ended(.nothing))
+        try await Task.sleep(for: .milliseconds(600))
+        if let picture = Self.picture(16) { window.surface.frames.submit(pixelBuffer: picture) }
+        window.seen(PictureGlance(isBlack: true))
+        window.received(.hidden(HiddenResult(task: 1, hidden: true)))
+        try await Task.sleep(for: .milliseconds(500))
+        try save(window, as: "hidden")
+    }
+
+    private static func picture(_ grey: UInt8) -> CVPixelBuffer? {
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 64, 128, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
+        guard let made, CVPixelBufferLockBaseAddress(made, []) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(made, []) }
+        for (plane, value) in [(0, Int32(grey)), (1, 128)] {
+            guard let base = CVPixelBufferGetBaseAddressOfPlane(made, plane) else { return nil }
+            memset(base, value, CVPixelBufferGetBytesPerRowOfPlane(made, plane) * CVPixelBufferGetHeightOfPlane(made, plane))
+        }
+        return made
     }
 
     private static var states: [(String, ConnectFacts)] {

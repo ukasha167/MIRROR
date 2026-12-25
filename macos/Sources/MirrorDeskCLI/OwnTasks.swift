@@ -75,13 +75,12 @@ final class OwnTasks {
     }
 
     /// Starts `component` as a new task on `display`, and returns when it is in front.
-    func start(_ component: String, on display: Int) async throws -> Int {
+    func start(_ component: String, on display: Int, action: String = "android.intent.action.MAIN") async throws -> Int {
         let package = String(component.prefix { $0 != "/" })
         let before = Set(try await places().values.joined())
         starts.append(Start(package: package, display: display, before: before))
         // NEW_TASK and MULTIPLE_TASK: a task of the owner stays where it is.
-        _ = try await shell("am", "start", "--display", "\(display)", "-f", "0x18000000", "-a", "android.intent.action.MAIN",
-                            "-c", "android.intent.category.LAUNCHER", "-n", component)
+        _ = try await shell("am", "start", "--display", "\(display)", "-f", "0x18000000", "-a", action, "-n", component)
         for _ in 0..<50 {
             let dump = try await dump()
             // Also when another app, such as a call, is in front of it: it is ours to end.
@@ -138,6 +137,12 @@ final class OwnTasks {
             _ = try? await ProcessCommandRunner().run(adb.adbPath, DeskTasks.removeArguments(serial: serial, taskId: task.id))
         }
         try? await Task.sleep(for: .milliseconds(500))
+    }
+
+    /// Ends one that the check itself brought to the front of the locked phone, where `endAll` leaves it alone.
+    func end(_ task: Int) async throws {
+        guard started.contains(where: { $0.id == task }) else { throw CheckFailure("task \(task) is not ours") }
+        _ = try await ProcessCommandRunner().run(adb.adbPath, DeskTasks.removeArguments(serial: serial, taskId: task))
     }
 
     /// False when the owner took the task over: it left a display that still exists, or it is what the

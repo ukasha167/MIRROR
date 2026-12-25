@@ -20,7 +20,7 @@ public struct TemporaryLink: Sendable {
     /// Returns when the helper on the phone answered. `before` gets the phone's serial while nothing on the
     /// phone has changed yet, and stops everything when it throws.
     public static func open(
-        adb: AdbClient, server: ScrcpyServer, before: (_ serial: String) async throws -> Void = { _ in }
+        adb: AdbClient, server: ScrcpyServer, before: @Sendable (_ serial: String) async throws -> Void = { _ in }
     ) async throws -> TemporaryLink {
         guard let device = try await adb.devices().first(where: { $0.transport == .usb && $0.isReady }) else {
             throw PairingFailure.adb("no phone on the cable")
