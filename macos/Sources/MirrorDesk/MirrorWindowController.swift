@@ -13,7 +13,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public let mode: MirrorMode
     public var onClose: (() -> Void)?
     public var onStatus: ((String) -> Void)?
-    /// Called on the decoder's thread for each decoded frame.
+    /// Called on any thread for each frame, as it goes on screen.
     public var onFrame: (@Sendable () -> Void)? { didSet { connectFrames() } }
     public var onDropFiles: (([URL]) -> Void)?
     /// The session ended. The owner should look for the phone and call `use(_:)` or
@@ -55,6 +55,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var barHasRested = false
     var screen = ScreenState()
     private(set) var watch: PictureWatch?
+    private var beat: PictureBeat<CVPixelBuffer>?
     /// Behind an app that is dragged up by the bar at the bottom.
     let wall = NSView()
     var isAppMoved = false
@@ -228,12 +229,17 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         firstPicture = first
         let watch = isMain ? PictureWatch { [weak self] glance in Task { @MainActor in self?.seen(glance) } } : nil
         self.watch = watch
-        session.onPicture = { [onFrame] buffer in
+        // All of them see a picture when it goes on screen, so none is ahead of what the user sees.
+        let beat = PictureBeat<CVPixelBuffer> { [onFrame] buffer in
             frames.submit(pixelBuffer: buffer)
             watch?.came(buffer)
             first?.came(buffer)
             onFrame?()
         }
+        beat.follow(chrome)
+        session.onPicture = { beat.came($0) }
+        self.beat?.close()
+        self.beat = beat
     }
 
     private func connectInput() {
@@ -293,6 +299,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         chrome.reveal.hideNow()
         switcher?.model.close()
         session.stop()
+        beat?.close()
         surface.frames.close()
         if isMain { mainClosed() }
         onClose?()
