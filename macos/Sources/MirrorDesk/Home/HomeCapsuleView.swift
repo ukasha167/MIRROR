@@ -11,6 +11,8 @@ final class HomeCapsuleView: NSView {
     private var rest: DispatchWorkItem?
     private(set) var showsDots = false
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { style() } } }
+    var isOnLight = false { didSet { if isOnLight != oldValue { style() } } }
+    private var ink: CGFloat { isOnLight ? 0.1 : 1 }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -47,9 +49,9 @@ final class HomeCapsuleView: NSView {
 
     private func style() {
         label.font = .systemFont(ofSize: max(9, 12 * zoom), weight: .medium)
-        label.textColor = .white
+        label.textColor = NSColor(white: ink, alpha: 1)
         icon.symbolConfiguration = .init(pointSize: max(8, 10.5 * zoom), weight: .semibold)
-        icon.contentTintColor = .white
+        icon.contentTintColor = NSColor(white: ink, alpha: 1)
         needsLayout = true
     }
 
@@ -64,7 +66,7 @@ final class HomeCapsuleView: NSView {
             dotLayers.append(dot)
         }
         while dotLayers.count > count { dotLayers.removeLast().removeFromSuperlayer() }
-        for (index, dot) in dotLayers.enumerated() { dot.backgroundColor = CGColor(gray: 1, alpha: index == page ? 1 : 0.38) }
+        for (index, dot) in dotLayers.enumerated() { dot.backgroundColor = CGColor(gray: ink, alpha: index == page ? 1 : 0.38) }
         placeDots()
         change(toDots: true)
         guard rests else { return }

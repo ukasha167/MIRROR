@@ -9,6 +9,8 @@ struct Backdrop: @unchecked Sendable {
     let isDark: Bool
     /// The same for the lower edge.
     let isDarkBelow: Bool
+    /// White letters on clear glass, where Search is, cannot be read.
+    let isBrightAtSearch: Bool
 
     private static let width = 270.0
     private static let blur = 9.0
@@ -24,6 +26,7 @@ struct Backdrop: @unchecked Sendable {
               let image = context.createCGImage(blurred, from: blurred.extent.integral, format: .BGRA8, colorSpace: space) else { return nil }
         self.image = image
         isDark = Self.brightness(of: image, from: 1 / 3, to: 2 / 3) < 0.42
+        isBrightAtSearch = Self.brightness(of: image, from: 0.8, to: 0.88) > 0.62
         isDarkBelow = Self.brightness(of: image, from: 0.95, to: 1) < 0.42
     }
 
