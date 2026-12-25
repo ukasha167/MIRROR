@@ -7,6 +7,8 @@ struct Backdrop: @unchecked Sendable {
     let image: CGImage
     /// Letters on it have to be light.
     let isDark: Bool
+    /// The same for the lower edge.
+    let isDarkBelow: Bool
 
     private static let width = 270.0
     private static let blur = 9.0
@@ -21,14 +23,16 @@ struct Backdrop: @unchecked Sendable {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let image = context.createCGImage(blurred, from: blurred.extent.integral, format: .BGRA8, colorSpace: space) else { return nil }
         self.image = image
-        isDark = Self.brightness(of: image) < 0.42
+        isDark = Self.brightness(of: image, from: 1 / 3, to: 2 / 3) < 0.42
+        isDarkBelow = Self.brightness(of: image, from: 0.95, to: 1) < 0.42
     }
 
-    /// The text is in the middle, so only the middle third counts.
-    private static func brightness(of image: CGImage) -> Double {
-        let middle = CGRect(x: 0, y: image.height / 3, width: image.width, height: image.height / 3)
+    /// Of a strip, from the top. The text is in the middle, so for that only the middle third counts.
+    private static func brightness(of image: CGImage, from start: Double, to end: Double) -> Double {
+        let height = Double(image.height)
+        let strip = CGRect(x: 0, y: height * start, width: Double(image.width), height: max(1, height * (end - start)))
         var pixel: [UInt8] = [0, 0, 0, 0]
-        guard let part = image.cropping(to: middle), let context = CGContext(
+        guard let part = image.cropping(to: strip), let context = CGContext(
             data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return 1 }
         context.interpolationQuality = .medium

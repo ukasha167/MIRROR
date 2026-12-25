@@ -46,10 +46,8 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         field.delegate = self
         field.setAccessibilityLabel("Search apps")
         scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.scrollerKnobStyle = .light
+        // As on a phone. With a mouse macOS would show a wide bar all the time.
+        scroll.hasVerticalScroller = false
         scroll.verticalScrollElasticity = .allowed
         scroll.documentView = grid
         nothing.textColor = .white.withAlphaComponent(0.7)

@@ -121,6 +121,9 @@ final class HomeView: NSView {
     /// The letters of the status bar have to be dark.
     var isLight: Bool { backdrop?.isDark == false && listShare.target == 0 && cover.target == 0 }
 
+    /// The same for the bar at the bottom.
+    var isLightBelow: Bool { backdrop?.isDarkBelow == false && listShare.target == 0 && cover.target == 0 }
+
     func changed(_ change: HomeCatalog.Change) {
         switch change {
         case .icon(let app):

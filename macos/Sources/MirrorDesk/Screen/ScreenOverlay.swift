@@ -28,6 +28,8 @@ final class ScreenOverlay: NSView {
     /// The Mac's own Home, and whether its wallpaper needs dark letters.
     enum Home { case none, light, dark }
     var home = Home.none
+    /// The lower edge of its wallpaper is light.
+    var homeIsLightBelow = false
     /// The clock goes while the App Switcher is there.
     var hidesStatus = false { didSet { if hidesStatus != oldValue { fade(statusBar, to: !hidesStatus && showsStatus) } } }
     private var showsStatus = false
@@ -69,7 +71,7 @@ final class ScreenOverlay: NSView {
         // The shade over an app in use is dark.
         let onHome = home != .none
         statusBar.isOnLight = (onHome ? home == .light : state.glance.topIsLight) && state.away == nil
-        homeBar.isOnLight = (onHome ? home == .light : state.glance.bottomIsLight) && state.away == nil
+        homeBar.isOnLight = (onHome ? homeIsLightBelow : state.glance.bottomIsLight) && state.away == nil
         homeBar.isOnHome = onHome || state.isHome
         showsStatus = onHome || state.showsStatusBar
         fade(statusBar, to: showsStatus && !hidesStatus)

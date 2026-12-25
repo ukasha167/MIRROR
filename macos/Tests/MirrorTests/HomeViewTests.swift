@@ -162,6 +162,24 @@ struct HomeViewTests {
         #expect(home.blurAmount == 1)
     }
 
+    @Test("The bar at the bottom has the colour for the lower edge of the wallpaper, not for its middle")
+    func barColour() throws {
+        func wallpaper(top: CGFloat, bottom: CGFloat) throws -> CGImage {
+            try #require(NSBitmapImageRep(data: SwitcherSamples.file(.png, width: 270, height: 600) { context in
+                context.setFillColor(gray: top, alpha: 1)
+                context.fill(CGRect(x: 0, y: 150, width: 270, height: 450))
+                context.setFillColor(gray: bottom, alpha: 1)
+                context.fill(CGRect(x: 0, y: 0, width: 270, height: 150))
+            })?.cgImage)
+        }
+        home.setWallpaper(try wallpaper(top: 0.9, bottom: 0.1))
+        #expect(home.isLight && !home.isLightBelow)
+        home.setWallpaper(try wallpaper(top: 0.1, bottom: 0.9))
+        #expect(!home.isLight && home.isLightBelow)
+        home.openList()
+        #expect(!home.isLightBelow)
+    }
+
     /// Set `MIRROR_RENDER` to a folder to look at the pictures. Glass and blur exist only on screen.
     @Test("Draws its parts")
     func renders() throws {

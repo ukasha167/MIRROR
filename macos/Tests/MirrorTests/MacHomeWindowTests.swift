@@ -101,6 +101,20 @@ struct MacHomeWindowTests {
         #expect(window.homeScene == .home && window.pending == nil && !home.isHidden && home.blurAmount == 0)
     }
 
+    @Test("On a slow connection the phone's old Home never shows in place of the app")
+    func slow() async throws {
+        let old = try MirrorFrameSinkTests.picture(moved: true)
+        window.surface.frames.submit(pixelBuffer: old)
+        try launchMail()
+        front("Mail", task: 11)
+        window.watch?.came(old)
+        // Longer than the first limit.
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(window.homeScene == .opening && window.surface.isHidden)
+        window.watch?.came(try MirrorFrameSinkTests.picture())
+        #expect(await mainEventually { window.homeScene == .app })
+    }
+
     @Test("The bar takes the app along. Let go fast it lands in its icon, let go low it goes back")
     func bar() async throws {
         try openMail()

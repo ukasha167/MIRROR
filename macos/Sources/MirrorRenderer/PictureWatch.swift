@@ -21,6 +21,8 @@ package final class PictureWatch: @unchecked Sendable {
     static let pause = 0.2
     /// More than this part of the points changed: an app instead of Home.
     private static let otherScreen = 0.12
+    /// Of an app that looks much like Home.
+    private static let anyChange = 0.01
 
     private let lock = NSLock()
     private let onChange: @Sendable (PictureGlance) -> Void
@@ -64,19 +66,25 @@ package final class PictureWatch: @unchecked Sendable {
     // An app that starts
 
     /// Until the first picture of the app, each one is compared with what the display showed before.
-    private var arrival: (before: PictureSample?, tell: @Sendable () -> Void)?
+    private var arrival: (before: PictureSample?, least: Double, tell: @Sendable () -> Void)?
 
     /// `tell` runs once, on any thread, with the first picture that looks different from `before`.
     package func awaitApp(after before: CVPixelBuffer?, tell: @escaping @Sendable () -> Void) {
         let sample = before.flatMap { PictureSample($0) }
-        lock.withLock { arrival = (sample, tell) }
+        lock.withLock { arrival = (sample, Self.otherScreen, tell) }
+    }
+
+    /// The app is in front, so from now on a small change is enough. `newest` may show it already.
+    package func awaitAnyChange(newest: CVPixelBuffer?) {
+        lock.withLock { arrival?.least = Self.anyChange }
+        if let newest { checkArrival(newest) }
     }
 
     package func stopAwaitingApp() { lock.withLock { arrival = nil } }
 
     private func checkArrival(_ picture: CVPixelBuffer) {
         guard let waiting = lock.withLock({ arrival }), let sample = PictureSample(picture), !sample.isEmpty else { return }
-        if let before = waiting.before, sample.change(from: before) < Self.otherScreen { return }
+        if let before = waiting.before, sample.change(from: before) < waiting.least { return }
         let tell = lock.withLock {
             defer { arrival = nil }
             return arrival?.tell

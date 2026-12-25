@@ -20,8 +20,10 @@ extension MirrorWindowController {
     }
 
     private static let launchLimit = 8.0
-    /// The app is in front, and its picture still looks like what was there before.
+    /// The app is in front, and its picture still looks like what was there before: it may look much like Home.
     private static let pictureLimit = 0.35
+    /// Then it shows whatever comes. Earlier the phone's own Home could show, on a slow connection.
+    private static let lastPictureLimit = 2.0
     /// Until then the phone may still tell about an app that is on its way out.
     private static let leaveLimit = 1.5
 
@@ -279,8 +281,13 @@ extension MirrorWindowController {
             guard let pending, front.task != pending.before else { return }
             self.pending?.isInFront = true
             revealIfReady()
+            let task = front.task
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.pictureLimit) { [weak self] in
-                if self?.pending?.isInFront == true { self?.reveal() }
+                guard let self, self.pending?.isInFront == true, screen.front?.task == task else { return }
+                watch?.awaitAnyChange(newest: surface.frames.shown)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastPictureLimit) { [weak self] in
+                if let self, self.pending?.isInFront == true, screen.front?.task == task { reveal() }
             }
         case .home:
             let age = ProcessInfo.processInfo.systemUptime - leftAt
