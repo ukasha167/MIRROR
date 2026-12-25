@@ -38,6 +38,8 @@ final class AppStageView: NSView {
     /// The icon that the card is or was, for the change between icon and app.
     private var iconPlace: IconPlace?
     private var fade = Spring(1, response: 0.2)
+    /// How dark a card of the App Switcher was. It gets light on its way.
+    private var startDim: CGFloat = 0
     private static let liveFade = 0.12
 
     override init(frame: NSRect) {
@@ -81,7 +83,10 @@ final class AppStageView: NSView {
 
     /// The app grows from a card of the App Switcher, or goes back into the window from under the hand.
     func open(_ card: AppCard, hand: CGVector = .zero) {
+        let dim = card.dim
         take(card)
+        startDim = dim
+        still { card.dim = dim }
         state = .opening
         aimAtWindow(.grow, hand: hand)
     }
@@ -155,6 +160,7 @@ final class AppStageView: NSView {
         card?.layer.removeFromSuperlayer()
         (card, motion, iconPlace, state) = (nil, nil, nil, .empty)
         fade.set(1)
+        startDim = 0
     }
 
     private func still(_ change: () -> Void) {
@@ -208,6 +214,7 @@ final class AppStageView: NSView {
         let share = grown
         card.iconShare = iconPlace?.hasIcon == true && !reducesMotion() ? 1 - ramp(share, from: 0.2, to: 0.45) : 0
         let isLost = state == .closing && iconPlace?.hasIcon != true && !reducesMotion()
+        if startDim > 0 { card.dim = startDim * min(max((1 - share) * 2, 0), 1) }
         card.alpha = isLost ? ramp(share, from: 0.05, to: 0.5) : fade.value
     }
 

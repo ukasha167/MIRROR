@@ -98,6 +98,7 @@ extension MirrorWindowController {
             endLaunch()
             return stage.release()
         }
+        switcher.overStage = { [weak self] in self?.stage?.layer }
         switcher.look = { [weak self] card in
             guard let self else { return AppLook() }
             var look = look(nil, package: card.package, name: card.name, icon: card.icon)

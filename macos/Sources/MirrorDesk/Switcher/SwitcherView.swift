@@ -16,6 +16,10 @@ final class SwitcherView: NSView {
     var onClose: () -> Void = {}
     /// The card of the app in front, from the window. Nil from Home.
     var takeCard: () -> AppCard? = { nil }
+    /// A click beside the cards.
+    var onHome: () -> Void = {}
+    /// Lies over the card that grows into the window.
+    var overStage: () -> CALayer? = { nil }
     /// A card grows into the window. `isNew`: the phone has to bring that app first. False: nobody can do that, and the
     /// cards fade away over the picture.
     var openCard: (AppCard, _ isNew: Bool) -> Bool = { _, _ in false }
@@ -30,7 +34,7 @@ final class SwitcherView: NSView {
     private(set) var cards: [SwitcherCard] = []
     /// Cards on their way out.
     private var leaving: [SwitcherCard] = []
-    private(set) var layout = SwitcherLayout(bounds: .zero)
+    var layout = SwitcherLayout(bounds: .zero)
     /// The number of the card in front.
     var front = Spring(0, response: 0.4)
     /// 0: the cards are outside, on the left. 1: in their places.
@@ -193,9 +197,10 @@ final class SwitcherView: NSView {
         adopted.set(0)
         let own = card.card
         still {
-            own.layer.removeFromSuperlayer()
-            card.layer.removeFromSuperlayer()
+            // The stage may have it already.
+            if own.layer.superlayer === card.layer { own.layer.removeFromSuperlayer() }
         }
+        card.fadeHeader()
         return own
     }
 
@@ -217,6 +222,8 @@ final class SwitcherView: NSView {
             for other in cards where other !== card { other.slot.aim(other.slot.value + (other.slot.value > index ? 1.2 : -1), response: 0.3) }
             if openCard(card.card, wanted != shownBefore) {
                 _ = take(card)
+                // They lay over it, and stay there while they leave.
+                if let over = overStage() { still { for other in cards.reversed() where other.slot.value < index { over.addSublayer(other.layer) } } }
             } else {
                 card.lift.aim(0)
             }
@@ -323,23 +330,5 @@ final class SwitcherView: NSView {
         spot.rect.origin.y += card.lift.value
         card.layer.isHidden = !layout.isSeen(place) && own == 0
         card.move(to: spot, nameShare: layout.nameShare(place), headerShare: header * layout.iconShare(place), dim: layout.dim(place) * (1 - min(max(own, 0), 1)))
-    }
-
-    /// The change shows at once, as for a card that follows the fingers.
-    func still(_ change: () -> Void) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        change()
-        CATransaction.commit()
-    }
-
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        guard !isHidden, newSize != layout.bounds else { return }
-        layout = SwitcherLayout(bounds: newSize)
-        still {
-            for card in cards { card.card.resize(newSize, zoom: zoom) }
-            place()
-        }
     }
 }

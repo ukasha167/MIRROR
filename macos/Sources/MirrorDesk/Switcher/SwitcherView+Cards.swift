@@ -13,6 +13,24 @@ extension SwitcherView {
         }
     }
 
+    /// The change shows at once, as for a card that follows the fingers.
+    func still(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        guard !isHidden, newSize != layout.bounds else { return }
+        layout = SwitcherLayout(bounds: newSize)
+        still {
+            for card in cards { card.card.resize(newSize, zoom: zoom) }
+            place()
+        }
+    }
+
     func pressedKey() {
         usesKeys = true
         showSelection()

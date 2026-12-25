@@ -58,7 +58,7 @@ struct SwitcherViewTests {
         #expect(await mainEventually { view.isHidden && view.cards.isEmpty })
     }
 
-    @Test("A click opens, also on the part of an older card that shows, and a click beside the cards closes", arguments: [size, phoneSize])
+    @Test("A click opens, also on the part of an older card that shows, and a click beside the cards goes Home", arguments: [size, phoneSize])
     func clicks(_ size: CGSize) async {
         window.setContentSize(size)
         var phone = await opened(["Mail", "Maps"])
@@ -69,8 +69,10 @@ struct SwitcherViewTests {
         view.click(at: CGPoint(x: max(2, view.rect(1).minX + 4), y: view.rect(1).midY))
         #expect(phone.commands.map(\.task) == [11] && view.model.state == .closed)
         phone = await opened(["Mail"])
+        var homes = 0
+        view.onHome = { homes += 1 }
         view.click(at: CGPoint(x: 5, y: 5))
-        #expect(phone.commands.isEmpty && view.model.state == .closed)
+        #expect(phone.commands.isEmpty && homes == 1)
     }
 
     @Test("Up ends the app. A little up, down and sideways do not")

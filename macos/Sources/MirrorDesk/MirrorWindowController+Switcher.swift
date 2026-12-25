@@ -27,6 +27,12 @@ extension MirrorWindowController {
             guard window.firstResponder === switcher || window.firstResponder === window else { return }
             window.makeFirstResponder(surface)
         }
+        view.onHome = { [weak self] in
+            guard let self else { return }
+            if isMacHomeActive { return leaveDeck() }
+            switcher?.close(.home)
+            showHome()
+        }
         let session = self.session
         view.model.ask = { session.ask($0) }
         // A display that the phone makes anew opens this app again.

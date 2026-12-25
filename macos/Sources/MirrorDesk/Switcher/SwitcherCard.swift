@@ -55,6 +55,18 @@ final class SwitcherCard {
     /// Only for somebody who uses the keyboard.
     var isSelected = false { didSet { ring.isHidden = !isSelected } }
 
+    /// The card went to somebody else. Icon and name fade where they are, and then the rest is gone.
+    func fadeHeader() {
+        ring.isHidden = true
+        let fade = CABasicAnimation(keyPath: "opacity")
+        (fade.fromValue, fade.toValue, fade.duration) = (layer.opacity, 0, 0.15)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [layer] in layer.removeFromSuperlayer() }
+        layer.opacity = 0
+        layer.add(fade, forKey: "leave")
+        CATransaction.commit()
+    }
+
     /// `nameShare`: how much of the name shows. `headerShare`: also of the icon, as the app comes from the window.
     func move(to place: CardPlace, nameShare: CGFloat, headerShare: CGFloat, dim: CGFloat) {
         card.move(to: place)

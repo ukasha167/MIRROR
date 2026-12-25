@@ -47,9 +47,9 @@ extension SwitcherView {
         click(at: point(event))
     }
 
-    /// On a card its app comes to the front. Beside the cards all closes.
+    /// On a card its app comes to the front. Beside the cards is Home, as on an iPhone.
     func click(at point: CGPoint) {
-        if let index = index(at: point) { model.choose(index) } else { close(.back) }
+        if let index = index(at: point) { model.choose(index) } else { onHome() }
     }
 
     override func rightMouseDown(with event: NSEvent) {}
