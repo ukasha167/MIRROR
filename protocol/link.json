@@ -99,7 +99,7 @@
       ["request", "u32"], ["component", "string"], ["profile", "u32"], ["label", "string"],
       ["iconHash", "u32"], ["paused", "bool"], ["work", "bool"] ] },
     { "name": "AppList", "type": 85, "since": 5, "channel": "control", "from": "phone", "fields": [
-      ["request", "u32"], ["outcome", "TaskOutcome"], ["count", "u16"], ["detail", "string"] ] },
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["count", "u16"], ["detail", "string"], ["iconCorner", "u16"] ] },
     { "name": "AppsChanged", "type": 86, "since": 5, "channel": "control", "from": "phone", "fields": [] },
     { "name": "GetAppIcon", "type": 87, "since": 5, "channel": "control", "from": "mac", "fields": [
       ["request", "u32"], ["component", "string"], ["profile", "u32"] ] },

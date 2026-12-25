@@ -249,7 +249,7 @@ actor LinkFakePhone {
                 entry.request = list.request
                 socket.send(entry)
             }
-            socket.send(AppList(request: list.request, outcome: .done, count: UInt16(settings.apps.count), detail: ""))
+            socket.send(AppList(request: list.request, outcome: .done, count: UInt16(settings.apps.count), detail: "", iconCorner: 500))
         case .getAppIcon(let get):
             socket.send(AppIcon(request: get.request, component: get.component, profile: get.profile, png: Data([1, 2, 3]), startColor: 0xFF336699))
         case .launchApp(let launch):

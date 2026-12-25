@@ -15,7 +15,10 @@ final class HomeCatalog {
     private let store: HomeStore
     private(set) var apps: [HomeAppId: HomeAppInfo] = [:]
     private(set) var order = HomeOrder()
+    /// Full squares. `HomeIconArt` cuts them.
     private(set) var icons: [HomeAppId: CGImage] = [:]
+    /// The phone's icon shape: the radius of the corners as a part of the side. 0.5 is a circle.
+    private(set) var iconCorner: CGFloat = 0.5
     private(set) var isSupported = true
     private(set) var hasSynced = false
 
@@ -28,9 +31,12 @@ final class HomeCatalog {
     private var listed: [AppEntry] = []
     private var iconQueue: [HomeAppId] = []
     private var iconInFlight: (request: UInt32, id: HomeAppId)?
+    /// What the phone has. An app gets its new hash when the new icon is here, so a break in between loses nothing.
+    private var phoneHashes: [HomeAppId: UInt32] = [:]
+    private var saving: Task<Void, Never>?
     private var launchCallbacks: [UInt32: (LaunchResult) -> Void] = [:]
 
-    init(store: HomeStore = .standard) {
+    init(store: HomeStore) {
         self.store = store
         loadCache()
     }
@@ -39,6 +45,7 @@ final class HomeCatalog {
 
     func loadCache() {
         let cachedApps = store.loadApps()
+        if let corner = store.loadCorner() { iconCorner = corner }
         apps = Dictionary(cachedApps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if let saved = store.loadOrder() {
             order = cachedApps.isEmpty ? saved : saved.reconcile(installed: cachedApps)
@@ -108,6 +115,8 @@ final class HomeCatalog {
 
     /// Wipes in-memory and disk state when the user forgets the phone.
     func forget() {
+        saving?.cancel()
+        saving = nil
         store.forget()
         apps = [:]
         order = HomeOrder()
@@ -163,27 +172,27 @@ final class HomeCatalog {
             return
         }
 
+        // The phone sends thousandths, and nothing above a circle makes sense.
+        iconCorner = min(CGFloat(list.iconCorner) / 1000, 0.5)
+        store.saveCorner(iconCorner)
         let oldApps = apps
         var updated: [HomeAppId: HomeAppInfo] = [:]
         var staleIcons: Set<HomeAppId> = []
         for entry in entries {
             let id = HomeAppId(component: entry.component, profile: entry.profile)
             let previous = oldApps[id]
-            let sameIcon = previous?.iconHash == entry.iconHash
-            let startColor = sameIcon ? (previous?.startColor ?? 0) : 0
+            let sameIcon = previous?.iconHash == entry.iconHash && store.hasIcon(for: id)
+            phoneHashes[id] = entry.iconHash
             let info = HomeAppInfo(
                 id: id,
                 label: entry.label.isEmpty ? id.packageName : entry.label,
-                iconHash: entry.iconHash,
-                startColor: startColor,
+                iconHash: sameIcon ? entry.iconHash : 0,
+                startColor: previous?.startColor ?? 0,
                 paused: entry.paused,
                 isWork: entry.work
             )
             updated[id] = info
-            if !sameIcon || !store.hasIcon(for: id) {
-                staleIcons.insert(id)
-                if !sameIcon { icons[id] = nil }
-            }
+            if !sameIcon { staleIcons.insert(id) }
         }
         apps = updated
         let installedList = Array(updated.values)
@@ -245,13 +254,25 @@ final class HomeCatalog {
             }.value
             guard let self else { return }
             if let image { self.icons[id] = image }
-            if startColor != 0, var info = self.apps[id], info.startColor != startColor {
-                info.startColor = startColor
+            if var info = self.apps[id], let hash = self.phoneHashes[id] {
+                info.iconHash = hash
+                if startColor != 0 { info.startColor = startColor }
                 self.apps[id] = info
-                self.store.saveApps(Array(self.apps.values))
+                self.saveSoon()
             }
             if image != nil { self.onChange(.icon(id)) }
             self.requestNextIcon()
+        }
+    }
+
+    /// Icons come one after the other, and one file holds all apps.
+    private func saveSoon() {
+        guard saving == nil else { return }
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard let self, !Task.isCancelled else { return }
+            saving = nil
+            store.saveApps(Array(apps.values))
         }
     }
 

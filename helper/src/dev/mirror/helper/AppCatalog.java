@@ -18,7 +18,13 @@ interface AppCatalog {
     /** Every launchable app across allowed profiles (owner, work, clone). Private Space is excluded. */
     List<Entry> list();
 
-    /** Icon PNG and ARGB start colour for one launchable component, or an empty icon when missing. */
+    /** The radius of an icon's corners in thousandths of its side. 500 is a circle. */
+    int iconCorner();
+
+    /**
+     * A square PNG without the phone's icon shape, and the ARGB colour of the app's start screen, for one
+     * launchable component. An empty icon when it is missing.
+     */
     Icon icon(String component, int profile);
 
     /** Launches (component, profile) onto displayId. Throws RuntimeException when Android refuses. */

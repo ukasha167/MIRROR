@@ -154,7 +154,7 @@ struct MacHomeTests {
         let notes = AppEntry(request: listReq.request, component: "com.example.notes/.Main", profile: 0, label: "Notes", iconHash: 22, paused: false, work: false)
         catalog.received(.entry(dialer))
         catalog.received(.entry(notes))
-        catalog.received(.list(AppList(request: listReq.request, outcome: .done, count: 2, detail: "")))
+        catalog.received(.list(AppList(request: listReq.request, outcome: .done, count: 2, detail: "", iconCorner: 500)))
 
         #expect(catalog.apps.count == 2)
         #expect(catalog.order.dock.count == 1)
@@ -170,9 +170,8 @@ struct MacHomeTests {
         let png = Self.samplePng()
         catalog.received(.icon(MirrorLink.AppIcon(request: firstIconReq.request, component: dialer.component, profile: 0, png: png, startColor: 0xFF224488)))
         let dialerId = HomeAppId(component: dialer.component, profile: 0)
-        try await Task.sleep(for: .milliseconds(80))
+        #expect(await mainEventually { catalog.info(for: dialerId)?.startColor == 0xFF224488 })
         #expect(catalog.icon(for: dialerId) != nil)
-        #expect(catalog.info(for: dialerId)?.startColor == 0xFF224488)
 
         // Reloading from disk keeps apps, order, and icon before any phone connects.
         let reloaded = HomeCatalog(store: store)

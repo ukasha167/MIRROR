@@ -114,12 +114,19 @@ struct HomeStore: Sendable {
 
     private var orderFile: URL { folder.appendingPathComponent("order.txt") }
     private var appsFile: URL { folder.appendingPathComponent("apps.json") }
+    private var cornerFile: URL { folder.appendingPathComponent("icon-corner.txt") }
     private var iconsFolder: URL { folder.appendingPathComponent("icons", isDirectory: true) }
 
     private static let maxOrderBytes = 1 << 20
     private static let maxAppsBytes = 4 << 20
     private static let maxIconBytes = 64 * 1024
 
+    /// An empty folder that nobody else uses.
+    static func throwaway() -> HomeStore {
+        HomeStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("mirror-home-\(UUID().uuidString)", isDirectory: true))
+    }
+
+    /// The user's. Only the real app may use it (see `MirrorWindowController.homeStore`).
     static let standard = HomeStore(folder: SavedLook.standard.folder.appendingPathComponent("home", isDirectory: true))
 
     func loadOrder() -> HomeOrder? {
@@ -144,6 +151,17 @@ struct HomeStore: Sendable {
         if let data = try? JSONEncoder().encode(apps) {
             try? data.write(to: appsFile, options: .atomic)
         }
+    }
+
+    /// The shape of the icons, as `HomeCatalog.iconCorner`.
+    func loadCorner() -> CGFloat? {
+        guard let text = try? String(contentsOf: cornerFile, encoding: .utf8), let value = Double(text), (0...0.5).contains(value) else { return nil }
+        return value
+    }
+
+    func saveCorner(_ corner: CGFloat) {
+        try? prepare()
+        try? Data("\(corner)".utf8).write(to: cornerFile, options: .atomic)
     }
 
     func loadIcon(for id: HomeAppId) -> CGImage? {

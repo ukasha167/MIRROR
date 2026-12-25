@@ -2091,12 +2091,14 @@ public final class LinkMessages {
         public final TaskOutcome outcome;
         public final int count;
         public final String detail;
+        public final int iconCorner;
 
-        public AppList(long request, TaskOutcome outcome, int count, String detail) {
+        public AppList(long request, TaskOutcome outcome, int count, String detail, int iconCorner) {
             this.request = request;
             this.outcome = outcome;
             this.count = count;
             this.detail = detail;
+            this.iconCorner = iconCorner;
         }
 
         AppList(PayloadReader reader) throws LinkException {
@@ -2104,6 +2106,7 @@ public final class LinkMessages {
             outcome = TaskOutcome.read(reader, "outcome");
             count = reader.u16("count");
             detail = reader.string("detail");
+            iconCorner = reader.u16("iconCorner");
         }
 
         @Override public Type type() {
@@ -2115,6 +2118,7 @@ public final class LinkMessages {
             writer.u8(outcome.value, "outcome");
             writer.u16(count, "count");
             writer.string(detail, "detail");
+            writer.u16(iconCorner, "iconCorner");
         }
 
         @Override public boolean equals(Object object) {
@@ -2123,11 +2127,12 @@ public final class LinkMessages {
             return request == other.request
                 && Objects.equals(outcome, other.outcome)
                 && count == other.count
-                && Objects.equals(detail, other.detail);
+                && Objects.equals(detail, other.detail)
+                && iconCorner == other.iconCorner;
         }
 
         @Override public int hashCode() {
-            return Objects.hash(Type.APP_LIST, request, outcome, count, detail);
+            return Objects.hash(Type.APP_LIST, request, outcome, count, detail, iconCorner);
         }
     }
 

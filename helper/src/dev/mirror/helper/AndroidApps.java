@@ -9,13 +9,8 @@ import android.content.pm.ChangedPackages;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.AdaptiveIconDrawable;
+import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
-import android.os.UserHandle;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,22 +19,32 @@ import java.util.Set;
 import java.util.zip.CRC32;
 
 /**
- * Lists installed launchable apps, renders icons with start colours, and starts apps on a virtual
- * display as the shell user. Private Space profiles are never included.
+ * Lists the apps that a launcher shows, draws their icons, and starts them on a virtual display as the
+ * shell user. Private Space profiles are never included.
  */
 final class AndroidApps implements AppCatalog {
-    private static final int ICON_LARGE = 128;
-    private static final int ICON_SMALL = 96;
-    private static final int MAX_ICON_BYTES = 48 * 1024;
-    private static final long WATCH_MS = 10_000;
+    /** Pixels, best first. A picture that is small enough holds up pings for a few ms at most. */
+    private static final int[] ICON_SIZES = {144, 112, 80};
+    private static final int MAX_ICON_BYTES = 64 * 1024;
+    /** One update of an app sends several pieces of news. */
+    private static final long REST_MS = 700;
+    /** For an Android version without news about apps. */
+    private static final long WATCH_MS = 60_000;
     private static final String PRIVATE_PROFILE = "android.os.usertype.profile.PRIVATE";
-    /** FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_RESET_TASK_IF_NEEDED, matching Android's launcher. */
-    private static final String LAUNCH_FLAGS = "0x10200000";
+    /**
+     * As Android's launcher: FLAG_ACTIVITY_NEW_TASK and FLAG_ACTIVITY_RESET_TASK_IF_NEEDED. And
+     * FLAG_ACTIVITY_NO_ANIMATION, because the Mac animates the app itself.
+     */
+    private static final String LAUNCH_FLAGS = "0x10210000";
+    /** Goes into each hash, so that the Mac asks again for icons that an older helper drew. */
+    private static final String DRAWN_AS = "square-2";
 
     private final SystemCommand command;
     private final Timers timers;
     private Context context;
     private PackageManager packages;
+    /** Below 0: not read yet. */
+    private int corner = -1;
 
     AndroidApps(SystemCommand command, Timers timers) {
         this.command = command;
@@ -52,6 +57,7 @@ final class AndroidApps implements AppCatalog {
         if (pm == null) throw new UnsupportedOperationException("Android gave no PackageManager.");
         List<Entry> entries = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        boolean dark = isDark();
         for (int userId : allowedProfiles()) {
             Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             List<ResolveInfo> resolved = queryActivities(pm, query, userId);
@@ -65,7 +71,7 @@ final class AndroidApps implements AppCatalog {
                 String label = safeLabel(info, pm, activity.packageName);
                 boolean paused = activity.applicationInfo != null
                     && (activity.applicationInfo.flags & ApplicationInfo.FLAG_SUSPENDED) != 0;
-                long hash = iconHash(pm, activity, userId);
+                long hash = iconHash(pm, activity, userId, dark);
                 entries.add(new Entry(component, userId, label, hash, paused, userId != 0));
             }
         }
@@ -82,13 +88,13 @@ final class AndroidApps implements AppCatalog {
         try {
             ActivityInfo activity = resolveActivity(pm, name, profile);
             if (activity == null) return Icon.EMPTY;
-            Drawable raw = activity.loadIcon(pm);
-            if (raw == null) return Icon.EMPTY;
-            long startColor = extractStartColor(raw);
-            Drawable badged = badge(pm, raw, profile);
-            byte[] png = encodeIcon(badged, ICON_LARGE);
-            if (png.length == 0) png = encodeIcon(badged, ICON_SMALL);
-            return new Icon(png, startColor);
+            Drawable icon = activity.loadIcon(pm);
+            if (icon == null) return Icon.EMPTY;
+            byte[] png = new byte[0];
+            for (int size : ICON_SIZES) {
+                if (png.length == 0) png = IconArt.square(icon, size, MAX_ICON_BYTES);
+            }
+            return new Icon(png, StartScreen.colour(context, activity, isDark()));
         } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
             return Icon.EMPTY;
         }
@@ -122,47 +128,72 @@ final class AndroidApps implements AppCatalog {
     }
 
     @Override
+    public synchronized int iconCorner() {
+        if (corner < 0) corner = IconArt.corner(command);
+        return corner;
+    }
+
+    /** Android tells about each app that comes, goes or changes. */
+    @Override
     public Runnable watch(Runnable changed) {
+        try {
+            Object service = AndroidService.find("package", "android.content.pm.IPackageManager");
+            Class<?> type = Hidden.type("android.os.IRemoteCallback");
+            Rest rest = new Rest(changed);
+            Object listener = AndroidEvents.listener("android.os.IRemoteCallback", rest::news);
+            Hidden.call(service, "registerPackageMonitorCallback", new Class<?>[] {type, int.class}, listener, 0);
+            return () -> {
+                rest.stop();
+                Hidden.call(service, "unregisterPackageMonitorCallback", new Class<?>[] {type}, listener);
+            };
+        } catch (RuntimeException e) {
+            Trace.log("No news about apps, so Mirror looks once a minute", e);
+            return look(changed);
+        }
+    }
+
+    /** Waits until the news stop, and then tells once. */
+    private final class Rest {
+        private final Runnable changed;
+        private Timers.Timer timer;
+        private boolean stopped;
+
+        Rest(Runnable changed) {
+            this.changed = changed;
+        }
+
+        synchronized void news() {
+            if (timer != null) timer.cancel();
+            if (!stopped) timer = timers.after(REST_MS, changed);
+        }
+
+        synchronized void stop() {
+            stopped = true;
+            if (timer != null) timer.cancel();
+        }
+    }
+
+    private Runnable look(Runnable changed) {
         PackageManager pm = packages();
         if (pm == null) return () -> {};
-        final int[] sequence = {currentSequence(pm)};
-        final int[] count = {safeCount()};
-        final Timers.Timer[] timer = new Timers.Timer[1];
-        final boolean[] stopped = {false};
+        int[] sequence = {currentSequence(pm)};
+        boolean[] stopped = {false};
         Runnable[] tick = new Runnable[1];
         tick[0] = () -> {
             if (stopped[0]) return;
             try {
-                boolean updated = false;
-                ChangedPackages diff = pm.getChangedPackages(sequence[0]);
-                if (diff != null) {
-                    sequence[0] = diff.getSequenceNumber();
-                    updated = true;
+                ChangedPackages news = pm.getChangedPackages(sequence[0]);
+                if (news != null) {
+                    sequence[0] = news.getSequenceNumber();
+                    changed.run();
                 }
-                int now = safeCount();
-                if (now >= 0 && now != count[0]) {
-                    count[0] = now;
-                    updated = true;
-                }
-                if (updated) changed.run();
             } catch (RuntimeException e) {
                 Trace.log("App change check failed", e);
             }
-            if (!stopped[0]) timer[0] = timers.after(WATCH_MS, tick[0]);
+            timers.after(WATCH_MS, tick[0]);
         };
-        timer[0] = timers.after(WATCH_MS, tick[0]);
-        return () -> {
-            stopped[0] = true;
-            if (timer[0] != null) timer[0].cancel();
-        };
-    }
-
-    private int safeCount() {
-        try {
-            return list().size();
-        } catch (RuntimeException e) {
-            return -1;
-        }
+        timers.after(WATCH_MS, tick[0]);
+        return () -> stopped[0] = true;
     }
 
     private static int currentSequence(PackageManager pm) {
@@ -171,6 +202,17 @@ final class AndroidApps implements AppCatalog {
             return changed == null ? 0 : changed.getSequenceNumber();
         } catch (RuntimeException e) {
             return 0;
+        }
+    }
+
+    /** The phone's dark mode. The Context of a program without an app does not know it. */
+    private static boolean isDark() {
+        try {
+            Object service = AndroidService.find("activity", "android.app.IActivityManager");
+            Configuration now = (Configuration) Hidden.call(service, "getConfiguration");
+            return (now.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
@@ -230,67 +272,6 @@ final class AndroidApps implements AppCatalog {
         return null;
     }
 
-    private static Drawable badge(PackageManager pm, Drawable icon, int profile) {
-        if (profile == 0) return icon;
-        try {
-            UserHandle handle = (UserHandle) Hidden.callStatic("android.os.UserHandle", "of",
-                new Class<?>[] {int.class}, profile);
-            Drawable badged = pm.getUserBadgedIcon(icon, handle);
-            return badged == null ? icon : badged;
-        } catch (RuntimeException e) {
-            return icon;
-        }
-    }
-
-    private static byte[] encodeIcon(Drawable icon, int pixels) {
-        Bitmap bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
-        try {
-            icon.setBounds(0, 0, pixels, pixels);
-            icon.draw(new Canvas(bitmap));
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return new byte[0];
-            return out.size() <= MAX_ICON_BYTES ? out.toByteArray() : new byte[0];
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
-    /** Samples an opaque background colour for the app's launch card before the first video frame. */
-    private static long extractStartColor(Drawable drawable) {
-        Drawable source = drawable instanceof AdaptiveIconDrawable
-            ? ((AdaptiveIconDrawable) drawable).getBackground()
-            : drawable;
-        if (source == null) source = drawable;
-        Bitmap small = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
-        try {
-            source.setBounds(0, 0, 16, 16);
-            source.draw(new Canvas(small));
-            long r = 0, g = 0, b = 0;
-            int count = 0;
-            int[] coords = {2, 13};
-            for (int y : coords) {
-                for (int x : coords) {
-                    int px = small.getPixel(x, y);
-                    if (Color.alpha(px) < 200) continue;
-                    r += Color.red(px);
-                    g += Color.green(px);
-                    b += Color.blue(px);
-                    count++;
-                }
-            }
-            if (count == 0) {
-                int center = small.getPixel(8, 8);
-                if (Color.alpha(center) < 128) return 0;
-                return (0xFF000000L | (center & 0x00FFFFFFL));
-            }
-            return 0xFF000000L | ((r / count) << 16) | ((g / count) << 8) | (b / count);
-        } catch (RuntimeException e) {
-            return 0;
-        } finally {
-            small.recycle();
-        }
-    }
-
     private static String safeLabel(ResolveInfo info, PackageManager pm, String fallback) {
         try {
             CharSequence raw = info.loadLabel(pm);
@@ -301,14 +282,14 @@ final class AndroidApps implements AppCatalog {
         }
     }
 
-    private static long iconHash(PackageManager pm, ActivityInfo activity, int userId) {
+    private static long iconHash(PackageManager pm, ActivityInfo activity, int userId, boolean dark) {
         long updated = 0;
         try {
             PackageInfo pkg = pm.getPackageInfo(activity.packageName, 0);
             updated = pkg.lastUpdateTime;
         } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {}
         CRC32 crc = new CRC32();
-        crc.update((activity.packageName + "/" + activity.name + ":" + userId + ":"
+        crc.update((DRAWN_AS + ":" + dark + ":" + activity.packageName + "/" + activity.name + ":" + userId + ":"
             + updated + ":" + activity.icon + ":" + (activity.applicationInfo == null ? 0 : activity.applicationInfo.icon)).getBytes());
         return crc.getValue() == 0 ? 1L : crc.getValue();
     }

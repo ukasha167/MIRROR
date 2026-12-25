@@ -54,6 +54,7 @@ public final class AppsTest {
         Check.equal(TaskOutcome.DONE, tail.outcome);
         Check.equal(2, tail.count);
         Check.equal(7L, tail.request);
+        Check.equal(500, tail.iconCorner);
     }
 
     public static void iconReturnsPngAndStartColorAndRejectsBadComponent() {
@@ -108,5 +109,17 @@ public final class AppsTest {
         SessionApps session = make(fake, link, new int[1]);
         session.list(1);
         Check.equal(TaskOutcome.NOT_SUPPORTED, link.last(AppList.class).outcome);
+    }
+
+    public static void cornerOfTheIconShape() {
+        // A shape that covers everything outside of the corners. The corner of a circle ends after 14.6%.
+        Check.equal(500, IconShape.corner((x, y) -> Math.hypot(x - 0.5, y - 0.5) <= 0.5));
+        Check.equal(0, IconShape.corner((x, y) -> true));
+        int quarter = IconShape.corner((x, y) -> {
+            double dx = Math.max(0, Math.abs(x - 0.5) - 0.25), dy = Math.max(0, Math.abs(y - 0.5) - 0.25);
+            return Math.hypot(dx, dy) <= 0.25;
+        });
+        Check.isTrue(quarter >= 240 && quarter <= 260, "a radius of a quarter, got " + quarter);
+        Check.equal(500, IconShape.corner((x, y) -> false));
     }
 }

@@ -1523,12 +1523,14 @@ public struct AppList: LinkPayload {
     public var outcome: TaskOutcome
     public var count: UInt16
     public var detail: String
+    public var iconCorner: UInt16
 
-    public init(request: UInt32, outcome: TaskOutcome, count: UInt16, detail: String) {
+    public init(request: UInt32, outcome: TaskOutcome, count: UInt16, detail: String, iconCorner: UInt16) {
         self.request = request
         self.outcome = outcome
         self.count = count
         self.detail = detail
+        self.iconCorner = iconCorner
     }
 
     public init(from reader: inout PayloadReader) throws(LinkError) {
@@ -1536,6 +1538,7 @@ public struct AppList: LinkPayload {
         outcome = try reader.enumeration("outcome")
         count = try reader.u16("count")
         detail = try reader.string("detail")
+        iconCorner = try reader.u16("iconCorner")
     }
 
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
@@ -1543,6 +1546,7 @@ public struct AppList: LinkPayload {
         try writer.enumeration(outcome, "outcome")
         try writer.u16(count, "count")
         try writer.string(detail, "detail")
+        try writer.u16(iconCorner, "iconCorner")
     }
 }
 

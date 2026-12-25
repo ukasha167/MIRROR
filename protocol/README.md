@@ -163,12 +163,13 @@ New in 1.5. Gives the Mac the phone's launchable apps, their icons, and a way to
 
 | The Mac sends | The phone answers |
 | --- | --- |
-| `ListApps` | One `AppEntry` per launchable app, then `AppList` with their `count` |
-| `GetAppIcon` | `AppIcon` with a PNG up to 48 KiB and an ARGB `startColor` (0 when unknown) |
+| `ListApps` | One `AppEntry` per launchable app, then `AppList` with their `count` and the shape of the phone's icons |
+| `GetAppIcon` | `AppIcon` with a square PNG up to 64 KiB and the ARGB `startColor` of the app's start screen (0 when unknown) |
 | `LaunchApp` | `LaunchResult` after asking Android to start `(component, profile)` on the display |
 
 - `component` is `"package/class"`. `profile` is Android's user id (0 for the owner, higher for a work or clone profile, marked with `work = true`).
-- `iconHash` changes when the app updates or its icon changes, so the Mac downloads only icons it does not already have cached.
+- `iconCorner` is the radius of an icon's corners in thousandths of its side: 500 is a circle. An icon comes as a full square, and the Mac cuts it to this shape.
+- `iconHash` changes when the app updates and when the phone turns dark or light, so the Mac downloads only icons it does not already have cached.
 - `AppsChanged` tells the Mac that apps were installed, removed, updated, or suspended so it can send `ListApps` again.
 
 ## Rate control

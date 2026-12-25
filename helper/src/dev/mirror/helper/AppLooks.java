@@ -3,11 +3,7 @@ package dev.mirror.helper;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.drawable.Drawable;
 import android.os.Looper;
-import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -59,22 +55,15 @@ final class AppLooks {
         return label.isEmpty() ? packageName : label;
     }
 
+    /** A full square, which the Mac cuts to the phone's shape. */
     byte[] icon(String packageName) {
         ApplicationInfo app = app(packageName);
         if (app == null) return NONE;
-        Bitmap bitmap = Bitmap.createBitmap(ICON_PIXELS, ICON_PIXELS, Bitmap.Config.ARGB_8888);
         try {
-            Drawable icon = app.loadIcon(packages);
-            icon.setBounds(0, 0, ICON_PIXELS, ICON_PIXELS);
-            icon.draw(new Canvas(bitmap));
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-            return out.size() <= LARGEST_ICON_BYTES ? out.toByteArray() : NONE;
+            return IconArt.square(app.loadIcon(packages), ICON_PIXELS, LARGEST_ICON_BYTES);
         } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {
             // An app may hold any drawable, also one that fails or is too large.
             return NONE;
-        } finally {
-            bitmap.recycle();
         }
     }
 

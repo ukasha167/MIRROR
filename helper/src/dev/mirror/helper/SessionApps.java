@@ -71,7 +71,7 @@ final class SessionApps {
 
     void list(long request) {
         run(false, () -> listed(request),
-            (outcome, detail) -> new AppList(request, outcome, 0, detail));
+            (outcome, detail) -> new AppList(request, outcome, 0, detail, 0));
     }
 
     void icon(GetAppIcon message) {
@@ -113,7 +113,7 @@ final class SessionApps {
             messages.add(new AppEntry(request, entry.component, entry.profile,
                 SessionTasks.shorten(entry.label), entry.iconHash, entry.paused, entry.work));
         }
-        messages.add(new AppList(request, TaskOutcome.DONE, count, ""));
+        messages.add(new AppList(request, TaskOutcome.DONE, count, "", apps.iconCorner()));
         return messages;
     }
 

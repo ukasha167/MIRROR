@@ -244,7 +244,7 @@ struct LinkWindowSessionTests {
         session.ask(.launch(LaunchApp(request: 3, component: "com.example.app/.Main", profile: 0)))
         let expected: [LinkSession.AppAnswer] = [
             .entry(entry),
-            .list(AppList(request: 1, outcome: .done, count: 1, detail: "")),
+            .list(AppList(request: 1, outcome: .done, count: 1, detail: "", iconCorner: 500)),
             .icon(AppIcon(request: 2, component: "com.example.app/.Main", profile: 0, png: Data([1, 2, 3]), startColor: 0xFF336699)),
             .launched(LaunchResult(request: 3, outcome: .done, detail: "")),
         ]

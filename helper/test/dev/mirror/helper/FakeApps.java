@@ -22,6 +22,11 @@ final class FakeApps implements AppCatalog {
     }
 
     @Override
+    public int iconCorner() {
+        return 500;
+    }
+
+    @Override
     public Icon icon(String component, int profile) {
         return icons.getOrDefault(profile + ":" + component, Icon.EMPTY);
     }
