@@ -105,6 +105,7 @@ extension MirrorWindowController {
         overlay?.phoneName = window.title
         overlay?.home = isOnMacHome ? (macHome?.isLight == true ? .light : .dark) : .none
         overlay?.homeIsLightBelow = macHome?.isLightBelow == true
+        overlay?.homeCoversStatus = macHome?.coversStatus == true
         overlay?.show(screen)
         surface.takesBackSwipes = isMain && screen.takesBackSwipes
         guard wasInUse != (screen.away != nil) else { return }

@@ -56,6 +56,9 @@ struct LaunchCheck {
         guard let facts = window.homeFacts, facts.apps > 0 else { throw CheckFailure("the phone has no apps") }
         print("ok: \(facts.apps) apps after \(listed) ms, all icons after \(ms(.now - start)) ms, \(facts.colours) start colours, corner \(facts.iconCorner)")
         guard facts.iconCorner > 0 else { throw CheckFailure("the phone did not say what shape its icons have") }
+        guard let removable = await window.removableApps(package: Calculator.package) else { throw CheckFailure("the phone did not say which apps can be uninstalled") }
+        guard removable.count > 0, removable.count < facts.apps else { throw CheckFailure("\(removable.count) of \(facts.apps) apps can be uninstalled") }
+        print("ok: \(removable.count) of \(facts.apps) apps can be uninstalled, Calculator \(removable.isRemovable ? "too" : "not"). None was")
         try save(window.drawHome(list: false), "home")
         try save(window.drawHome(list: true), "list")
 

@@ -11,6 +11,8 @@ struct Backdrop: @unchecked Sendable {
     let isDarkBelow: Bool
     /// White letters on clear glass, where Search is, cannot be read.
     let isBrightAtSearch: Bool
+    /// The same where the clock is.
+    let isBrightAtTop: Bool
 
     private static let width = 270.0
     private static let blur = 9.0
@@ -27,6 +29,7 @@ struct Backdrop: @unchecked Sendable {
         self.image = image
         isDark = Self.brightness(of: image, from: 1 / 3, to: 2 / 3) < 0.42
         isBrightAtSearch = Self.brightness(of: image, from: 0.8, to: 0.88) > 0.62
+        isBrightAtTop = Self.brightness(of: image, from: 0.01, to: 0.07) > 0.62
         isDarkBelow = Self.brightness(of: image, from: 0.95, to: 1) < 0.42
     }
 

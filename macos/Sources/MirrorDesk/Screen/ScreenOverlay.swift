@@ -29,6 +29,8 @@ final class ScreenOverlay: NSView {
     var home = Home.none
     /// The lower edge of its wallpaper is light.
     var homeIsLightBelow = false
+    /// Home has buttons where the clock is.
+    var homeCoversStatus = false
     /// The clock goes while the App Switcher is there.
     var hidesStatus = false { didSet { if hidesStatus != oldValue { fade(statusBar, to: !hidesStatus && showsStatus) } } }
     private var showsStatus = false
@@ -74,7 +76,7 @@ final class ScreenOverlay: NSView {
         homeBar.isOnHome = onHome || state.isHome
         homeBar.hidesBar = onHome && !hidesStatus
         showsStatus = onHome || state.showsStatusBar
-        fade(statusBar, to: showsStatus && !hidesStatus)
+        fade(statusBar, to: showsStatus && !hidesStatus && !(onHome && homeCoversStatus))
         fade(homeBar, to: onHome || state.showsHomeBar)
         showCard(state.isHidden && state.away == nil && !onHome ? state.front?.label ?? "" : nil)
         showInUse(state.away)

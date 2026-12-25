@@ -48,4 +48,17 @@ extension MirrorWindowController {
         if list { macHome.closeOverlays() }
         return bitmap.cgImage
     }
+
+    /// How many of the phone's apps the user may uninstall, and whether `package` is one. It only asks. Nil without all answers.
+    package func removableApps(package: String) async -> (count: Int, isRemovable: Bool)? {
+        guard let homeCatalog else { return nil }
+        var answers: [HomeAppId: Bool] = [:]
+        let all = homeCatalog.allApps.map(\.id)
+        for app in all {
+            homeCatalog.checkUninstall(app) { answers[app] = $0 }
+            for _ in 0..<200 where answers[app] == nil { try? await Task.sleep(for: .milliseconds(5)) }
+            guard answers[app] != nil else { return nil }
+        }
+        return (answers.values.filter(\.self).count, answers.contains { $0.key.packageName == package && $0.value })
+    }
 }

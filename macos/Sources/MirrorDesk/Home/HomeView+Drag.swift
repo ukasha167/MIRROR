@@ -13,6 +13,8 @@ struct IconDrag {
     let item: HomeItem
     /// Home without the item. Every movement starts from it, so icons that gave way come back.
     let base: HomeOrder
+    /// Home before the drag.
+    let start: HomeOrder
     /// The item's place on the pages before.
     let origin: Int?
     /// Home as it would be after the drop. The item may be missing: then it goes to a free place.
@@ -51,8 +53,9 @@ extension HomeView {
         let base = if case .app(let app) = item { now.remove(app) } else { now.without(item.key) }
         // The empty place stays until the hand is somewhere else.
         let fixed = base.fixed(in: shape), seen = now.fixed(in: shape)
-        drag = IconDrag(item: item, base: isThere ? seen.without(item.key) : fixed, origin: seen.slots[item.key], order: isThere ? seen : fixed, cell: cell)
+        drag = IconDrag(item: item, base: isThere ? seen.without(item.key) : fixed, start: isThere ? seen : fixed, origin: seen.slots[item.key], order: isThere ? seen : fixed, cell: cell)
         rebuild(moves: true)
+        offerDrops(for: item)
         moveDrag(to: point, at: ProcessInfo.processInfo.systemUptime)
     }
 
@@ -61,8 +64,10 @@ extension HomeView {
         still { now.cell.layer.position = point }
         now.point = point
         let old = (now.order, now.onto)
-        aim(&now, at: point, time)
-        turnPage(&now, at: point, time)
+        if !aimAtDrops(&now, at: point) {
+            aim(&now, at: point, time)
+            turnPage(&now, at: point, time)
+        }
         now.rest?.cancel()
         now.rest = nil
         let waits = [now.onto == nil ? now.over.map { $0.since + Self.folderPause } : nil, now.edgeSince.map { $0 + Self.edgePause }].compactMap(\.self)
@@ -121,8 +126,12 @@ extension HomeView {
         guard let now = drag else { return }
         now.rest?.cancel()
         drag = nil
-        now.cell.layer.removeFromSuperlayer()
-        if drops {
+        let target = drops ? dropBar.aimed : nil
+        showDrops([])
+        if target == .remove { vanish(now.cell) } else { now.cell.layer.removeFromSuperlayer() }
+        if target == .remove {
+            catalog.edit { _ in now.base.withoutEmptyPages(in: shape) }
+        } else if drops, target == nil {
             var order = now.over?.instead ?? now.order
             if let onto = now.onto, case .app(let app) = now.item { order = now.order.without(now.item.key).joining(app, onto: onto) }
             if order.items.flatMap(\.apps).allSatisfy({ !now.item.apps.contains($0) }) {
@@ -132,10 +141,11 @@ extension HomeView {
             catalog.edit { _ in order }
         }
         rebuild(moves: true)
-        let place = drops ? gridPlaces[now.item.key].map { CGFloat($0 / shape.size) } : nil
+        let place = drops && target == nil ? gridPlaces[now.item.key].map { CGFloat($0 / shape.size) } : nil
         page.aim(place ?? min(page.target, CGFloat(pageCount - 1)))
         land(now)
         clock.run()
+        if target == .uninstall, case .app(let app) = now.item { askToUninstall(app) }
     }
 
     /// The icon goes from the hand to its place. It is the one of Home already, so nothing can stay behind.

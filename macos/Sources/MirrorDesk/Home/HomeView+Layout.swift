@@ -36,7 +36,10 @@ extension HomeView {
         super.layout()
         guard bounds.width > 0, bounds.height > 0 else { return }
         still {
-            for view in [scene, dockIcons, blurHost, veilHost, hand] { view.frame = bounds }
+            for view in [scene, dockIcons, blurHost, veilHost, dropBar, hand] { view.frame = bounds }
+            alert?.frame = bounds
+            alert?.zoom = zoom
+            dropBar.show(dropBar.drops, zoom: zoom, moves: false)
             wallpaper.frame = bounds
             blur.layer.frame = bounds
             veilBlur.layer.frame = bounds

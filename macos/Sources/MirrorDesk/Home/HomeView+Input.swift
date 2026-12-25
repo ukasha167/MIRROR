@@ -243,6 +243,7 @@ extension HomeView {
     /// An app covers Home now, so nobody sees it.
     func resetOverlays() {
         swipe = nil
+        endAlert()
         listShare.set(0)
         list.leave()
         folder.leave()

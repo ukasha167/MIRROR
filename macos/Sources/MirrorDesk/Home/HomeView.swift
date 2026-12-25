@@ -32,6 +32,8 @@ final class HomeView: NSView {
     let list: HomeListView
     let folder: HomeFolderView
     private let toast = HomeToast()
+    let dropBar = HomeDropBar()
+    var alert: HomeAlertView?
     /// Holds a carried icon, over everything.
     let hand = NSView()
 
@@ -81,8 +83,8 @@ final class HomeView: NSView {
         for view in [dock, dockIcons, capsule] as [NSView] { scene.addSubview(view) }
         blurHost.layer?.addSublayer(blur.layer)
         veilHost.layer?.addSublayer(veilBlur.layer)
-        for view in [scene, blurHost, list, folder, veilHost, toast, hand] as [NSView] { addSubview(view) }
-        for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.scene = self }
+        for view in [scene, blurHost, list, folder, veilHost, toast, dropBar, hand] as [NSView] { addSubview(view) }
+        for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] + dropBar.glass { glass.scene = self }
 
         blur.draw = { [weak self] in self?.drawing() }
         veilBlur.draw = { [weak self] in self?.drawing(withOverlays: true) }
@@ -109,6 +111,7 @@ final class HomeView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard !isHidden, let superview, bounds.contains(convert(point, from: superview)) else { return nil }
         let inside = convert(point, from: superview)
+        if let alert { return alert.hitTest(inside) ?? alert }
         // macOS looks for the view again for each event of two fingers. The one where they began keeps them.
         if swipe != nil || drag != nil { return self }
         if folder.isOpen { return folder.hitTest(inside) ?? self }
@@ -124,9 +127,10 @@ final class HomeView: NSView {
         backdrop = Backdrop(wallpaper: image)
         wallpaper.contents = image ?? backdrop?.image
         blur.wallpaper = backdrop?.image
-        for glass in [dock, capsule.glass] { glass.show(image ?? backdrop?.image, blurred: backdrop?.image) }
+        for glass in [dock, capsule.glass] + dropBar.glass { glass.show(image ?? backdrop?.image, blurred: backdrop?.image) }
         for glass in [list.fieldGlass, folder.panel] { glass.show(backdrop?.image, blurred: backdrop?.image) }
         capsule.isOnLight = backdrop?.isBrightAtSearch == true
+        dropBar.isOnLight = backdrop?.isBrightAtTop == true
         rebuild()
     }
 

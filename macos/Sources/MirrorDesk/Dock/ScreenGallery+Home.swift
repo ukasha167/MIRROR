@@ -28,6 +28,19 @@ extension ScreenGallery {
         try await shot("folder")
         home.closeOverlays()
         try await shot("folder-closed")
+        if let radio = home.catalog.apps.keys.first(where: { $0.component.contains("books") }) {
+            home.catalog.ask = { [weak catalog = home.catalog] request in
+                guard case .checkUninstall(let check) = request else { return }
+                catalog?.received(.uninstalled(UninstallResult(request: check.request, outcome: .done, detail: "")))
+            }
+            home.beginDrag(.app(radio), at: CGPoint(x: 150, y: 300))
+            try await shot("drag")
+            if let place = home.dropBar.middle(of: .uninstall) { home.moveDrag(to: place, at: 1) }
+            try await shot("drag-uninstall")
+            home.endDrag(drops: true)
+            try await shot("uninstall")
+            home.endAlert()
+        }
         home.openList()
         try await shot("list")
         home.veilUp()
