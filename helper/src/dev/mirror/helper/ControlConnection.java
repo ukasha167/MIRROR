@@ -150,7 +150,7 @@ final class ControlConnection implements ControlLink {
                 if (current.isDrivenBy(this)) current.tasks.picture((GetTaskPicture) message);
                 return true;
             case TASK_COMMAND:
-                if (current.isDrivenBy(this)) current.tasks.command((TaskCommand) message);
+                if (current.isUsedBy(this)) current.tasks.command((TaskCommand) message);
                 return true;
             case RESERVE_BARS:
                 return reserve((ReserveBars) message, current);
@@ -158,7 +158,7 @@ final class ControlConnection implements ControlLink {
                 if (current.isDrivenBy(this)) current.screen.checkHidden();
                 return true;
             case GO_BACK:
-                if (current.isDrivenBy(this)) current.screen.goBack();
+                if (current.isUsedBy(this)) current.screen.goBack();
                 return true;
             case OPEN_ON_PHONE:
                 if (current.isDrivenBy(this)) current.screen.openOnPhone(((OpenOnPhone) message).task);

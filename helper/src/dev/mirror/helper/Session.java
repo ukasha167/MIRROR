@@ -3,8 +3,6 @@ package dev.mirror.helper;
 import dev.mirror.link.LinkException;
 import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.AudioCodec;
-import dev.mirror.link.LinkMessages.AudioConfig;
-import dev.mirror.link.LinkMessages.AudioPacket;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.HomeResult;
@@ -41,6 +39,7 @@ final class Session implements ChildListener {
     private final Timers timers;
     private final Consumer<Session> onEnded;
     private final SessionVideo video;
+    private final SessionSound sound;
     private final SessionHome home;
     final SessionTasks tasks;
     final SessionScreen screen;
@@ -49,9 +48,6 @@ final class Session implements ChildListener {
     private Child child;
     private ControlLink control;
     private boolean resumed;
-    private AudioQueue audio;
-    private final SilenceFilter silentSound = new SilenceFilter();
-    private byte[] audioConfig;
     private int displayId = -1;
     private long lastHeardMs;
     private Timers.Timer silence;
@@ -65,7 +61,8 @@ final class Session implements ChildListener {
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
         tasks = new SessionTasks(phone.tasks, workers, timers, this::answer);
-        screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, this::answer);
+        sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers);
+        screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, this::answer, sound::front);
         // Reading it is slow, as pictures are, and must not hold up a command.
         status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
         home = new SessionHome(phone.home, tasks::beforeCovering, this::homeStarted);
@@ -110,6 +107,7 @@ final class Session implements ChildListener {
 
     synchronized void sendToChild(ControlLink link, byte[] scrcpyMessage) {
         if (link != control || state == State.ENDED) return;
+        if (ControlMessages.showsUse(scrcpyMessage)) sound.macUsed();
         if (ControlMessages.startsApp(scrcpyMessage)) tasks.beforeCovering(() -> child.send(scrcpyMessage));
         else child.send(scrcpyMessage);
     }
@@ -129,7 +127,9 @@ final class Session implements ChildListener {
 
     /** Brings Mirror Home to the front of the display, once there is one. */
     synchronized void openHome(ControlLink link) {
-        if (link == control && state != State.ENDED) home.request();
+        if (link != control || state == State.ENDED) return;
+        sound.macUsed();
+        home.request();
     }
 
     private synchronized void homeStarted(HomeResult result) {
@@ -140,6 +140,13 @@ final class Session implements ChildListener {
     /** True while requests of this connection count. */
     synchronized boolean isDrivenBy(ControlLink link) {
         return link == control && state != State.ENDED;
+    }
+
+    /** The same, for a request that shows that somebody works in the window. */
+    synchronized boolean isUsedBy(ControlLink link) {
+        if (!isDrivenBy(link)) return false;
+        sound.macUsed();
+        return true;
     }
 
     /** The messages stay together on one connection. */
@@ -162,16 +169,14 @@ final class Session implements ChildListener {
 
     /** The queue for a new sound connection, or null when the session has ended or has no sound. */
     synchronized AudioQueue attachAudio(Runnable onClose) {
-        if (state == State.ENDED || request.audioCodec == AudioCodec.NONE) return null;
-        if (audio != null) audio.close();
-        audio = new AudioQueue(timers, onClose);
-        if (audioConfig != null) audio.config(audioConfig);
-        video.heardAgain();
-        return audio;
+        if (state == State.ENDED) return null;
+        AudioQueue queue = sound.attach(onClose);
+        if (queue != null) video.heardAgain();
+        return queue;
     }
 
     synchronized void detachAudio(AudioQueue queue) {
-        if (audio == queue) audio = null;
+        sound.detach(queue);
     }
 
     void end(EndReason reason) {
@@ -213,17 +218,12 @@ final class Session implements ChildListener {
 
     @Override
     public synchronized void audioConfig(AudioCodec codec, byte[] setup) {
-        boolean none = codec == AudioCodec.NONE;
-        audioConfig = frame(new AudioConfig(codec, none ? 0 : ScrcpyAudioReader.SAMPLE_RATE,
-            none ? 0 : ScrcpyAudioReader.CHANNELS, setup));
-        if (audio != null) audio.config(audioConfig);
+        sound.config(codec, setup);
     }
 
     @Override
     public synchronized void audioPacket(long timeUs, byte[] data) {
-        // Only PCM shows whether it is silent.
-        if (request.audioCodec == AudioCodec.PCM && !silentSound.passes(data)) return;
-        if (audio != null) audio.packet(frame(new AudioPacket(timeUs, data)));
+        sound.packet(timeUs, data);
     }
 
     @Override
@@ -268,6 +268,7 @@ final class Session implements ChildListener {
             sendOpened();
             video.reportTo(control);
         }
+        sound.open(child);
         screen.open(displayId);
         status.open();
         home.open(displayId);
@@ -292,6 +293,7 @@ final class Session implements ChildListener {
                 if (quietMs >= SILENT_MS) {
                     closeConnections();
                     video.unheard();
+                    sound.unheard();
                 }
                 long next = quietMs < SILENT_MS ? SILENT_MS : HOLD_MS;
                 silence = timers.after(next - quietMs, this::checkSilence);
@@ -312,8 +314,7 @@ final class Session implements ChildListener {
         if (control != null) control.close();
         control = null;
         video.closeConnections();
-        if (audio != null) audio.close();
-        audio = null;
+        sound.close();
     }
 
     private void release() {
@@ -325,6 +326,7 @@ final class Session implements ChildListener {
         control = null;
         closeConnections();
         screen.end();
+        sound.end();
         status.end();
         tasks.end(child::stop);
     }

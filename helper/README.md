@@ -76,6 +76,8 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 - When a session ends, its apps move to the phone's own display, behind everything there, and keep running. Then the display closes. Without this, Android would put them in front. The display waits for it 1 s at most. A session whose scrcpy-server died has no display left, and Android puts its apps in front.
 - The screen messages use hidden calls too (`AndroidScreen.java`, `AndroidBack.java`, `AndroidData.java`), tried on Android 17 only. The space for bars belongs to each app's task, and Android takes it back when the helper ends. The helper listens to Android's news about tasks only while a session is open.
 - The status costs two short processes a minute while a session is open, and none without one.
+- The sound follows the device in use (`SessionSound.java`): the Mac from the start and after a click, a key or a scroll, the phone after a touch on its own unlocked screen. The helper waits for that touch at the touch screen's device file, where it learns that a finger is there and not where. Alarms, ringtones and calls never leave the phone. Before Android 15 the sound stays on the Mac.
+- When a session ends or its Mac is silent for 10 s, the helper pauses what the Mac played. A sound without a media session cannot be paused and goes on, on the phone.
 - `CloseSession` for an id the helper does not hold is answered with `SessionEnded`.
 - `parameterSets` and `data` are H.264 or H.265 in Annex B format. PCM is 48 kHz stereo, signed 16-bit, little-endian. `setup` for Opus is its `OpusHead`.
 - `VideoFrame.timeUs`, `AudioPacket.timeUs` and `Pong.phoneTimeUs` are the same clock.

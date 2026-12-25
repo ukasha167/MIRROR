@@ -45,7 +45,12 @@ final class ScrcpyArguments {
             // The clean-up process restores settings that a virtual display never changes.
             "cleanup=false",
             "client_timeout=" + CLIENT_TIMEOUT));
-        if (audio) command.add("audio_codec=" + (request.audioCodec == AudioCodec.OPUS ? "opus" : "raw"));
+        if (audio) {
+            command.add("audio_codec=" + (request.audioCodec == AudioCodec.OPUS ? "opus" : "raw"));
+            // Alarms, ringtones and calls stay on the phone, and the rest can go back to it. See SessionSound.
+            command.add("audio_source=playback");
+            command.add("audio_switch=true");
+        }
         return command;
     }
 

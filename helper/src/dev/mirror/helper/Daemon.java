@@ -42,7 +42,9 @@ final class Daemon {
         children = new ScrcpyStarter(files, timers);
         home = new HomeLauncher(timers);
         AndroidTasks tasks = new AndroidTasks();
-        PhoneParts phone = new PhoneParts(home, tasks, new AndroidScreen(tasks), new AndroidData(timers));
+        SystemCommand command = new SystemCommand(timers);
+        PhoneParts phone = new PhoneParts(home, tasks, new AndroidScreen(tasks), new AndroidData(command),
+            new AndroidSound(command));
         helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
     }

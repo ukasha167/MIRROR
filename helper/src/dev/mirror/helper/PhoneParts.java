@@ -6,11 +6,13 @@ final class PhoneParts {
     final AppTasks tasks;
     final AppScreen screen;
     final PhoneData data;
+    final PhoneSound sound;
 
-    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data) {
+    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound) {
         this.home = home;
         this.tasks = tasks;
         this.screen = screen;
         this.data = data;
+        this.sound = sound;
     }
 }

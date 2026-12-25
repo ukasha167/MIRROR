@@ -154,7 +154,7 @@ public final class ScrcpyTest {
     public static void commandAndDisplayLine() {
         List<String> command = ScrcpyArguments.command(
             SessionRequest.of(Samples.open(Samples.ID, 1080, 2340, "com.google.android.calculator")), "4d520001");
-        for (String part : new String[] {"scid=4d520001", "new_display=1080x2340/420", "audio=true", "audio_codec=raw",
+        for (String part : new String[] {"scid=4d520001", "new_display=1080x2340/420", "audio=true", "audio_codec=raw", "audio_source=playback", "audio_switch=true",
                 "video_codec=h265", "client_timeout=10", "vd_system_decorations=false", "vd_home=true"}) {
             Check.isTrue(command.contains(part), part);
         }

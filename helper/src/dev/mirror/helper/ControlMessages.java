@@ -34,7 +34,8 @@ import java.nio.charset.StandardCharsets;
 final class ControlMessages {
     private static final int LARGEST = 1 << 18;
     private static final int START_APP = 16;
-    /** 123 to 127 exist only in our fork. The helper alone sends 123 to 126, so the Mac may not. */
+    /** 122 to 127 exist only in our fork. The helper alone sends 122 to 126, so the Mac may not. */
+    private static final byte SOUND_ON_PHONE = 122;
     private static final byte RESIZE_DISPLAY = 123;
     private static final byte SET_VIDEO_BIT_RATE = 124;
     private static final byte REQUEST_KEY_FRAME = 125;
@@ -69,6 +70,27 @@ final class ControlMessages {
      */
     static byte[] setCapturePaused(boolean picture, boolean sound) {
         return new byte[] {SET_CAPTURE_PAUSED, (byte) ((picture ? 1 : 0) + (sound ? 2 : 0))};
+    }
+
+    /** The phone plays the sound itself, except that of these apps. Or the Mac plays it. Byte 1 is 1 or 0, then a u16 count and u32 uids. */
+    static byte[] setSoundOnPhone(boolean on, int... silentUids) {
+        ByteBuffer message = ByteBuffer.allocate(4 + 4 * silentUids.length).put(SOUND_ON_PHONE).put((byte) (on ? 1 : 0))
+            .putShort((short) silentUids.length);
+        for (int uid : silentUids) message.putInt(uid);
+        return message.array();
+    }
+
+    /**
+     * True when somebody clicked, scrolled or typed. A pointer that only moves over the window does not
+     * count. For a message that problem() lets pass.
+     */
+    static boolean showsUse(byte[] message) {
+        switch (message[0]) {
+            case 0: case 1: case 3: case 4: case START_APP: return true;
+            // Byte 1 is the action. 0 is a finger that goes down.
+            case 2: return message[1] == 0;
+            default: return false;
+        }
     }
 
     static byte[] startApp(String packageName) {

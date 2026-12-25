@@ -25,7 +25,7 @@ import java.util.function.Consumer;
 final class SessionScreen {
     private static final int[] NO_BARS = {0, 0};
 
-    private interface Work {
+    interface Work {
         void run();
     }
 
@@ -33,6 +33,8 @@ final class SessionScreen {
     private final AppTasks tasks;
     private final Executor worker;
     private final Consumer<List<LinkMessage>> send;
+    /** Hears the package name of the app in front, "" for Home, on the worker. */
+    private final Consumer<String> frontChanged;
     /** One look waits. It will see everything that happens until it runs. */
     private final AtomicBoolean looks = new AtomicBoolean();
     private volatile int displayId = -1;
@@ -43,11 +45,13 @@ final class SessionScreen {
     /** The space that each task has now. */
     private final Map<Integer, int[]> reserved = new HashMap<>();
 
-    SessionScreen(AppScreen screen, AppTasks tasks, Executor worker, Consumer<List<LinkMessage>> send) {
+    SessionScreen(AppScreen screen, AppTasks tasks, Executor worker, Consumer<List<LinkMessage>> send,
+            Consumer<String> frontChanged) {
         this.screen = screen;
         this.tasks = tasks;
         this.worker = worker;
         this.send = send;
+        this.frontChanged = frontChanged;
     }
 
     /** The display exists. */
@@ -166,6 +170,7 @@ final class SessionScreen {
         if (message.equals(sent)) return;
         sent = message;
         answer(message);
+        if (!isSame) frontChanged.accept(message.app);
     }
 
     private void answer(LinkMessage message) {
@@ -179,7 +184,7 @@ final class SessionScreen {
     }
 
     /** An Error on this thread would end the helper, and with it every session. See SessionTasks. */
-    private static void guarded(String problem, Work work) {
+    static void guarded(String problem, Work work) {
         try {
             work.run();
         } catch (RuntimeException | OutOfMemoryError | StackOverflowError e) {

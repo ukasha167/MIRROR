@@ -24,7 +24,7 @@ public final class ScreenTest {
     private final ArrayDeque<Runnable> jobs = new ArrayDeque<>();
     private final FakeChild.Starter starter = new FakeChild.Starter();
     private final SessionRegistry registry = new SessionRegistry(timers, starter,
-        new PhoneParts(new FakeHome(), tasks, screen, data), new TaskWorkers(jobs::add, jobs::add));
+        new PhoneParts(new FakeHome(), tasks, screen, data, new FakeSound()), new TaskWorkers(jobs::add, jobs::add));
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);
 

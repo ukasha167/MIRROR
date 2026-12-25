@@ -1,0 +1,216 @@
+package dev.mirror.helper;
+
+import dev.mirror.link.LinkMessages.AudioCodec;
+import dev.mirror.link.LinkMessages.AudioConfig;
+import dev.mirror.link.LinkMessages.AudioPacket;
+import java.util.concurrent.Executor;
+
+/**
+ * The sound of a session. It comes from the device that is in use: the one touched last.
+ *
+ * <pre>
+ * MAC    from the start. Also after a click, a key or a scroll in the window, and when the phone gets locked.
+ * PHONE  after a touch on the phone's own screen while it is unlocked. The app that the Mac shows is
+ *        paused, and stays silent on the phone if it cannot be paused.
+ * </pre>
+ *
+ * When the Mac goes away, what it played is paused: the phone must not start to play out loud by itself.
+ *
+ * The session is its lock, and holds it during each call, except front(). Calls into Android run on the
+ * worker without the lock.
+ */
+final class SessionSound {
+    /** Two moves are at least this far apart. A touch on a locked phone is also looked at again after this time. */
+    static final long REST_MS = 500;
+    private static final Runnable NOTHING = () -> {};
+
+    private final Object lock;
+    private final AudioCodec codec;
+    private final PhoneSound phone;
+    private final Executor worker;
+    private final Timers timers;
+    private final SilenceFilter silence = new SilenceFilter();
+    private Child child;
+    private AudioQueue queue;
+    private byte[] config;
+    private boolean onPhone;
+    private boolean ended;
+    private long movedMs;
+    /** The app that the Mac shows, or "" for Home. */
+    private String front = "";
+    private Timers.Timer later;
+    private Runnable stopTouch = NOTHING;
+    private Runnable stopLock = NOTHING;
+
+    SessionSound(Object lock, AudioCodec codec, PhoneSound phone, Executor worker, Timers timers) {
+        this.lock = lock;
+        this.codec = codec;
+        this.phone = phone;
+        this.worker = worker;
+        this.timers = timers;
+    }
+
+    // What the Mac hears
+
+    void config(AudioCodec sent, byte[] setup) {
+        boolean none = sent == AudioCodec.NONE;
+        config = Session.frame(new AudioConfig(sent, none ? 0 : ScrcpyAudioReader.SAMPLE_RATE,
+            none ? 0 : ScrcpyAudioReader.CHANNELS, setup));
+        if (queue != null) queue.config(config);
+    }
+
+    void packet(long timeUs, byte[] data) {
+        // While the phone plays, only an app that has to stay silent is recorded.
+        if (onPhone || queue == null) return;
+        // Only PCM shows whether it is silent.
+        if (codec == AudioCodec.PCM && !silence.passes(data)) return;
+        queue.packet(Session.frame(new AudioPacket(timeUs, data)));
+    }
+
+    /** Null when the session has no sound. */
+    AudioQueue attach(Runnable onClose) {
+        if (codec == AudioCodec.NONE) return null;
+        close();
+        queue = new AudioQueue(timers, onClose);
+        if (config != null) queue.config(config);
+        return queue;
+    }
+
+    void detach(AudioQueue old) {
+        if (queue == old) queue = null;
+    }
+
+    void close() {
+        if (queue != null) queue.close();
+        queue = null;
+    }
+
+    // Who plays it
+
+    /** The display exists. */
+    void open(Child newChild) {
+        child = newChild;
+        if (codec == AudioCodec.NONE) return;
+        run("The sound stays on the Mac", () -> {
+            if (!phone.canSwitch()) return;
+            Runnable stop = phone.watchLock(() -> run("No look at the lock", this::lockChanged));
+            synchronized (lock) {
+                if (!ended) {
+                    stopLock = stop;
+                    awaitTouch();
+                    return;
+                }
+            }
+            stop.run();
+        });
+    }
+
+    /** Somebody works in the Mac's window. */
+    void macUsed() {
+        if (!onPhone || ended || later != null) return;
+        long rest = movedMs + REST_MS - timers.nowMs();
+        if (rest <= 0) toMac();
+        else later = timers.after(rest, () -> {
+            synchronized (lock) {
+                later = null;
+                if (onPhone && !ended) toMac();
+            }
+        });
+    }
+
+    /** Nobody listens on the Mac. */
+    void unheard() {
+        if (codec != AudioCodec.NONE && !onPhone) run("The phone plays on", () -> phone.pause(null));
+    }
+
+    /** Before the child stops: from then on the phone plays everything. */
+    void end() {
+        close();
+        if (ended) return;
+        ended = true;
+        if (later != null) later.cancel();
+        Runnable touch = stopTouch;
+        Runnable watch = stopLock;
+        boolean pauses = child != null && codec != AudioCodec.NONE && !onPhone;
+        worker.execute(() -> {
+            SessionScreen.guarded("Still waiting for a touch", touch::run);
+            SessionScreen.guarded("Still watching the lock", watch::run);
+            if (pauses) SessionScreen.guarded("The phone plays on", () -> phone.pause(null));
+        });
+    }
+
+    /** Another app is in front of the Mac's display. Comes on the worker, without the lock. */
+    void front(String app) {
+        synchronized (lock) {
+            front = app;
+            if (!onPhone || ended) return;
+        }
+        // The one before may play again: it has left the display, for the phone's own screen perhaps.
+        int[] silent = uids(app);
+        synchronized (lock) {
+            if (onPhone && !ended) child.send(ControlMessages.setSoundOnPhone(true, silent));
+        }
+    }
+
+    private void toMac() {
+        onPhone = false;
+        movedMs = timers.nowMs();
+        child.send(ControlMessages.setSoundOnPhone(false));
+        later(REST_MS);
+    }
+
+    private void toPhone() {
+        String app;
+        synchronized (lock) {
+            app = front;
+        }
+        boolean isLocked = phone.isLocked();
+        int[] silent = isLocked ? new int[0] : uids(app);
+        synchronized (lock) {
+            if (ended || onPhone) return;
+            if (isLocked) {
+                later(REST_MS);
+                return;
+            }
+            onPhone = true;
+            movedMs = timers.nowMs();
+            child.send(ControlMessages.setSoundOnPhone(true, silent));
+        }
+        if (!app.isEmpty()) phone.pause(app);
+    }
+
+    private void lockChanged() {
+        if (!phone.isLocked()) return;
+        synchronized (lock) {
+            macUsed();
+        }
+    }
+
+    /** Waits for a touch again after this time. */
+    private void later(long ms) {
+        timers.after(ms, () -> run("No news about touches", () -> {
+            synchronized (lock) {
+                if (!ended && !onPhone) awaitTouch();
+            }
+        }));
+    }
+
+    private void awaitTouch() {
+        stopTouch.run();
+        stopTouch = phone.awaitTouch(() -> run("The sound stays on the Mac", this::toPhone));
+    }
+
+    private int[] uids(String app) {
+        if (app.isEmpty()) return new int[0];
+        try {
+            return new int[] {phone.uid(app)};
+        } catch (RuntimeException e) {
+            Trace.log("An app cannot be kept silent", e);
+            return new int[0];
+        }
+    }
+
+    private void run(String problem, SessionScreen.Work work) {
+        worker.execute(() -> SessionScreen.guarded(problem, work));
+    }
+}
