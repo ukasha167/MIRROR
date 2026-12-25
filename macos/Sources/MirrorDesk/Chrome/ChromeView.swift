@@ -8,6 +8,7 @@ final class ChromeView: NSView {
     let reveal: ToolbarReveal
     let edges: ChromeEdges
     private let hover = HoverZone()
+    let resizer = ResizeRing()
 
     /// The corner radius of the phone's screen, in points of this window.
     var phoneCorner = ChromeLayout.corner { didSet { if phoneCorner != oldValue { place() } } }
@@ -38,7 +39,7 @@ final class ChromeView: NSView {
         picture.wantsLayer = true
         picture.layer?.masksToBounds = true
         picture.layer?.cornerCurve = .continuous
-        for view in [toolbar, picture, hover] { addSubview(view) }
+        for view in [toolbar, picture, hover, resizer] { addSubview(view) }
         hover.onChange = { [weak self] in self?.reveal.set(.pointer, $0) }
         toolbar.onFocus = { [weak self] in self?.reveal.set(.keyboard, $0) }
         reveal.onChange = { [weak self] in
@@ -61,7 +62,11 @@ final class ChromeView: NSView {
             view.frame = frame
         }
         picture.layer?.cornerRadius = layout.corner
-        if toolbar.isSheet { toolbar.corner = layout.corner + edges.side }
+        // The sheet is the window, so it has a window's corners. Rounder ones would cut the buttons.
+        if toolbar.isSheet { toolbar.corner = ChromeLayout.windowCorner }
+        resizer.isHidden = edges != .sheet || isFullScreen
+        resizer.frame = bounds
+        resizer.follow(layout.picture, corner: layout.corner)
         picture.layer?.borderWidth = isFullScreen ? 0 : ChromeLayout.edge
     }
 

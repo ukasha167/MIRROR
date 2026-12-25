@@ -24,6 +24,10 @@ extension ScreenGallery {
             try save(home, as: name)
         }
         try await shot("home")
+        window.chrome.reveal.set(.notice, true)
+        try await Task.sleep(for: .milliseconds(700))
+        try save(window.chrome, as: "toolbar", sheet: ChromeLayout.windowCorner)
+        window.chrome.reveal.set(.notice, false)
         if let folder = home.catalog.order.items.first(where: { if case .folder = $0 { true } else { false } }) { home.open(folder) }
         try await shot("folder")
         home.closeOverlays()
@@ -50,14 +54,20 @@ extension ScreenGallery {
         window.close()
     }
 
-    /// Home alone, drawn into a file. This works behind other windows and on a locked Mac.
-    private func save(_ home: HomeView, as name: String) throws {
+    /// A view alone, drawn into a file. macOS's glass exists only on screen: a dark `sheet` with this corner stands in for it.
+    /// This works behind other windows and on a locked Mac.
+    private func save(_ home: NSView, as name: String, sheet corner: CGFloat? = nil) throws {
         let scale: CGFloat = 2
         guard let layer = home.layer, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
             data: nil, width: Int(home.bounds.width * scale), height: Int(home.bounds.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
         context.scaleBy(x: scale, y: scale)
         home.layoutSubtreeIfNeeded()
+        if let corner {
+            context.addPath(CGPath(roundedRect: home.bounds, cornerWidth: corner, cornerHeight: corner, transform: nil))
+            context.setFillColor(gray: 0.13, alpha: 1)
+            context.fillPath()
+        }
         layer.render(in: context)
         guard let image = context.makeImage() else { return }
         try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))

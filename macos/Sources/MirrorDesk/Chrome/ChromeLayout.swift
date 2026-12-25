@@ -25,7 +25,7 @@ struct ChromeEdges: Equatable {
 ///     pill     clear, `bar` + `gap` high, then the picture. The toolbar slides out above the picture.
 ///     sheet    the picture inside the edges. The toolbar is the whole window, behind the picture.
 ///
-/// Clicks on the empty edges go to whatever is behind the window.
+/// Clicks on the empty edges go to whatever is behind the window, except on `ResizeRing`.
 struct ChromeLayout: Equatable {
     static let bar: CGFloat = 44
     static let gap: CGFloat = 8
@@ -34,6 +34,8 @@ struct ChromeLayout: Equatable {
     /// macOS gives a window, which would cut the edge line. Inside a sheet's edges a smaller one is safe.
     static let corner: CGFloat = 26
     static let edge: CGFloat = 1
+    /// What macOS gives a window with a title bar.
+    static let windowCorner: CGFloat = 16
     /// The pointer shows the toolbar from this far below the top of the picture.
     static let nearTop: CGFloat = 28
     /// In full screen the toolbar covers the picture, so the pointer has to go to the very top.
