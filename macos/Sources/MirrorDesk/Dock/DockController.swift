@@ -51,7 +51,11 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     // MARK: - NSApplicationDelegate
 
-    public func applicationWillFinishLaunching(_ notification: Notification) { NSApp.mainMenu = MainMenu.make(for: self) }
+    public func applicationWillFinishLaunching(_ notification: Notification) {
+        // The View menu has its own command for it, and AppKit would add a second one.
+        UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
+        NSApp.mainMenu = MainMenu.make(for: self)
+    }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         showWindow()
