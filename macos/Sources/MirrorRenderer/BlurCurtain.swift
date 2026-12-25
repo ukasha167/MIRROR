@@ -1,9 +1,9 @@
 import CoreVideo
 import QuartzCore
 
-/// The blur over the picture while the phone's display takes another size. It copies what iPhone
-/// Mirroring shows when it connects, measured frame by frame: the old picture gives way to the new one,
-/// both blurred, and the blur shrinks to nothing in 0.6 s.
+/// The blur over the picture while the phone's display takes another size, and before and after a session.
+/// It copies what iPhone Mirroring shows when it connects, measured frame by frame: the old picture gives
+/// way to the new one, both blurred, and the blur shrinks to nothing in 0.6 s.
 ///
 /// Each layer holds a more blurred copy than the one under it. Fading them one after the other looks
 /// like one blur that grows or shrinks. Core Animation does that alone, without a timer here.
@@ -15,14 +15,18 @@ final class BlurCurtain {
 
     let layer = CALayer()
     private let copies: [CALayer]
+    /// The most blurred copy of the picture that goes, over all others. So they can already follow the new one.
+    private let old = CALayer()
+    /// `old` covers everything.
+    private var keepsOld = false
 
     init() {
         copies = (0..<BlurredCopies.count).map { _ in CALayer() }
-        for copy in copies {
-            copy.opacity = 0
-            layer.addSublayer(copy)
+        for each in copies + [old] {
+            each.opacity = 0
+            layer.addSublayer(each)
         }
-        for each in [layer] + copies {
+        for each in [layer, old] + copies {
             each.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
             each.contentsGravity = .resize
             // Otherwise each step of a dragged edge would start an animation of its own.
@@ -35,47 +39,62 @@ final class BlurCurtain {
         show(picture)
         let step = Self.closingTime / Double(copies.count)
         for (index, copy) in copies.enumerated() {
-            fade(copy, to: 1, after: Double(index) * step, during: step)
+            fade(copy, from: strength(copy), to: 1, after: Double(index) * step, during: step)
         }
     }
 
     /// Covers everything with a blurred `picture` at once. `open` takes it away.
     func cover(with picture: CVPixelBuffer) {
         show(picture)
-        for copy in copies {
-            copy.removeAllAnimations()
-            copy.opacity = 1
+        for each in copies + [old] {
+            each.removeAllAnimations()
+            each.opacity = 0
         }
+        copies.last?.opacity = 1
+        old.contents = copies.last?.contents
+        old.opacity = 1
+        keepsOld = true
     }
 
-    /// Changes to `picture` and takes the blur away.
-    func open(on picture: CVPixelBuffer) {
-        let old = copies.map(\.contents)
+    /// The blurred picture stays as it is, whatever comes under it, until `open`.
+    func keep() {
+        guard !keepsOld, let top = copies.last else { return }
+        old.contents = top.contents
+        // The blur may still be growing.
+        fade(old, from: strength(top), to: 1, after: 0, during: Self.closingTime / Double(copies.count))
+        keepsOld = true
+    }
+
+    /// Changes to `picture` and takes the blur away. `delay`: the time that something else still covers it.
+    func open(on picture: CVPixelBuffer, after delay: Double = 0) {
+        let covers = keepsOld
+        let start = copies.last.map(strength) ?? 0
+        if !covers { old.contents = copies.last?.contents }
         show(picture)
-        for (copy, old) in zip(copies, old) {
-            guard let old, let new = copy.contents else { continue }
-            let change = CABasicAnimation(keyPath: "contents")
-            (change.fromValue, change.toValue, change.duration) = (old, new, Self.changeTime)
-            copy.add(change, forKey: "contents")
-        }
+        fade(old, from: covers ? 1 : start, to: 0, after: delay, during: Self.changeTime)
         // The blur shrinks at an even speed, and each copy has half the blur of the one above it.
-        var start = 0.0, left = Self.openingTime
+        var begin = delay, left = Self.openingTime
         for (index, copy) in copies.enumerated().reversed() {
             let time = index == 0 ? left : left / 2
-            fade(copy, to: 0, after: start, during: time)
-            start += time
+            fade(copy, from: covers ? 1 : strength(copy), to: 0, after: begin, during: time)
+            begin += time
             left -= time
         }
+        keepsOld = false
     }
 
-    private func show(_ picture: CVPixelBuffer) {
+    /// Blurs `picture` instead of the one before, as much as now.
+    func show(_ picture: CVPixelBuffer) {
         let images = BlurredCopies.of(picture)
         for (index, copy) in copies.enumerated() { copy.contents = index < images.count ? images[index] : nil }
     }
 
-    private func fade(_ copy: CALayer, to opacity: Float, after delay: Double, during time: Double) {
+    /// How much of a copy is on screen now.
+    private func strength(_ copy: CALayer) -> Float { copy.presentation()?.opacity ?? copy.opacity }
+
+    private func fade(_ copy: CALayer, from start: Float, to opacity: Float, after delay: Double, during time: Double) {
         let fade = CABasicAnimation(keyPath: "opacity")
-        fade.fromValue = copy.presentation()?.opacity ?? copy.opacity
+        fade.fromValue = start
         fade.toValue = opacity
         fade.beginTime = copy.convertTime(CACurrentMediaTime(), from: nil) + delay
         fade.duration = time

@@ -14,8 +14,16 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private var visible = true
     private var closed = false
 
-    private enum Blur { case none, held, untilNewSize }
+    private enum Blur { case none, held, untilNewSize, untilRest }
     private var blur = Blur.none
+    /// While `untilRest`.
+    private var rest: LayoutRest?
+    /// Until this time the blur gets less, and follows the pictures.
+    private var opensUntil = 0.0
+    /// What the blurred copies show.
+    private var blurred: PictureSample?
+    /// Tests replace it.
+    var now: () -> Double = CACurrentMediaTime
     /// Made for the first change of size, since many windows never have one.
     private lazy var curtain: BlurCurtain = {
         let curtain = BlurCurtain()
@@ -25,6 +33,10 @@ public final class MirrorFrameSink: @unchecked Sendable {
     }()
 
     private static let fadeTime = 0.15
+    /// The time in which the connect screen gives way to the first picture.
+    private static let coveredTime = 0.2
+    /// A smaller part of the points is noise, or nothing that a blur would show.
+    private static let leastChange = 0.002
 
     init(layer: CALayer) { self.layer = layer }
 
@@ -58,7 +70,8 @@ public final class MirrorFrameSink: @unchecked Sendable {
         }
     }
 
-    /// The phone was asked for `wanted`. The first picture in another size than now ends the blur.
+    /// The phone was asked for `wanted`. The first picture in another size than now begins the end of the
+    /// blur: Android still moves the apps around in it, so the blur stays until they are in their places.
     func release(at wanted: CGSize) {
         lock.withLock {
             guard blur != .none else { return }
@@ -71,14 +84,13 @@ public final class MirrorFrameSink: @unchecked Sendable {
         lock.withLock { if blur != .none { endBlur() } }
     }
 
-    /// The first picture of a session: blurred, and sharp after 0.6 s.
+    /// The picture comes out from behind the connect screen: blurred at first, then sharp.
     func sharpen() {
         lock.withLock {
             guard let newest, !closed else { return }
-            blur = .none
             change {
                 curtain.cover(with: newest)
-                curtain.open(on: newest)
+                open(on: newest, after: Self.coveredTime)
             }
         }
     }
@@ -88,7 +100,23 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private func endBlur() {
         blur = .none
         guard let newest, !closed else { return }
-        change { curtain.open(on: newest) }
+        change { open(on: newest) }
+    }
+
+    private func open(on picture: CVPixelBuffer, after delay: Double = 0) {
+        (blur, rest) = (.none, nil)
+        curtain.open(on: picture, after: delay)
+        opensUntil = now() + delay + BlurCurtain.openingTime
+        blurred = PictureSample(picture)
+    }
+
+    /// The blurred copies show what the sharp picture under them shows. Otherwise something that moves
+    /// meanwhile would jump at the end.
+    private func follow(_ picture: CVPixelBuffer) {
+        guard let sample = PictureSample(picture) else { return }
+        if let blurred, sample.change(from: blurred) < Self.leastChange { return }
+        blurred = sample
+        curtain.show(picture)
     }
 
     private func change(_ work: () -> Void) {
@@ -116,9 +144,11 @@ public final class MirrorFrameSink: @unchecked Sendable {
         size = CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if size != old, blur == .untilNewSize {
-            blur = .none
-            curtain.open(on: picture)
+        if size != old, blur == .untilNewSize || blur == .untilRest {
+            (blur, rest) = (.untilRest, LayoutRest(picture, at: now()))
+            curtain.keep()
+        } else if blur == .untilRest {
+            if rest?.came(picture, at: now()) != false { open(on: picture) }
         } else if size != old, old != .zero, blur == .none {
             // The display has another size and the apps another layout. Reduce Motion allows a fade.
             let fade = CATransition()
@@ -126,6 +156,7 @@ public final class MirrorFrameSink: @unchecked Sendable {
             fade.duration = Self.fadeTime
             layer.add(fade, forKey: kCATransition)
         }
+        if blur == .none, now() < opensUntil { follow(picture) }
         layer.contents = surface
         CATransaction.commit()
         // A thread without a run loop has nothing else that sends the change to the screen.

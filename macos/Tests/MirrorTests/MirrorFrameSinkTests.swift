@@ -8,8 +8,8 @@ import Testing
 /// What the picture layer shows. No window goes on screen.
 @MainActor
 struct MirrorFrameSinkTests {
-    /// Red above blue, in BT.709 video range.
-    static func picture(width: Int = 64) throws -> CVPixelBuffer {
+    /// Red above blue, in BT.709 video range. `moved`: blue above red.
+    static func picture(width: Int = 64, moved: Bool = false) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
         CVPixelBufferCreate(nil, width, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
@@ -23,8 +23,20 @@ struct MirrorFrameSinkTests {
             let base = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, plane))
             let (rows, stride) = (CVPixelBufferGetHeightOfPlane(buffer, plane), CVPixelBufferGetBytesPerRowOfPlane(buffer, plane))
             for row in 0..<rows {
-                for x in 0..<64 { base.storeBytes(of: (row < rows / 2 ? top : bottom)[x % 2], toByteOffset: row * stride + x, as: UInt8.self) }
+                for x in 0..<64 { base.storeBytes(of: ((row < rows / 2) != moved ? top : bottom)[x % 2], toByteOffset: row * stride + x, as: UInt8.self) }
             }
+        }
+        return buffer
+    }
+
+    /// What a new display shows until its first app has drawn.
+    static func empty() throws -> CVPixelBuffer {
+        let buffer = try picture()
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        for (plane, value) in [(0, Int32(16)), (1, 128)] {
+            memset(try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, plane)), value,
+                   CVPixelBufferGetBytesPerRowOfPlane(buffer, plane) * CVPixelBufferGetHeightOfPlane(buffer, plane))
         }
         return buffer
     }

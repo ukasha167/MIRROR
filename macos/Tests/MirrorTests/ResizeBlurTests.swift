@@ -13,7 +13,13 @@ struct ResizeBlurTests {
     private func picture(_ width: Int = 64) throws -> CVPixelBuffer { try MirrorFrameSinkTests.picture(width: width) }
 
     /// How strong each copy over `layer` is once its animation ended. Empty before the first blur.
-    private func blur(over layer: CALayer?) -> [Float] { layer?.sublayers?.first?.sublayers?.map(\.opacity) ?? [] }
+    private func blur(over layer: CALayer?) -> [Float] { layer?.sublayers?.first?.sublayers?.prefix(BlurredCopies.count).map(\.opacity) ?? [] }
+
+    /// The least blurred copy.
+    private func copy(over layer: CALayer?) -> CGImage? {
+        guard let contents = layer?.sublayers?.first?.sublayers?.first?.contents else { return nil }
+        return (contents as! CGImage)
+    }
 
     private func colour(_ image: CGImage, x: Int, y: Int) throws -> (red: Int, green: Int, blue: Int) {
         let data = try #require(image.dataProvider?.data as Data?)
@@ -41,7 +47,7 @@ struct ResizeBlurTests {
         #expect(made.map { BlurredCopies.of($0).isEmpty } == true)
     }
 
-    @Test("Pictures in the old size stay behind the blur, and the first one in a new size ends it")
+    @Test("Pictures in the old size stay behind the blur. It ends when nothing large moves in the new size")
     func newSize() throws {
         let layer = CALayer()
         let frames = MirrorFrameSink(layer: layer)
@@ -56,8 +62,52 @@ struct ResizeBlurTests {
         frames.release(at: CGSize(width: 128, height: 64))
         frames.submit(pixelBuffer: try picture(96))
         #expect(frames.isBlurred && blur(over: layer) == [1, 1, 1, 1])
-        frames.submit(pixelBuffer: try picture(128))
+        // Android still moves its apps to their new places.
+        for moved in [false, true, false, true] {
+            frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(width: 128, moved: moved))
+            #expect(frames.isBlurred && blur(over: layer) == [1, 1, 1, 1])
+        }
+        frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(width: 128, moved: true))
+        #expect(frames.isBlurred, "one calm picture may be a repeated one")
+        frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(width: 128, moved: true))
         #expect(!frames.isBlurred && blur(over: layer) == [0, 0, 0, 0])
+    }
+
+    @Test("A film never rests, so the blur ends after a time")
+    func film() throws {
+        let frames = MirrorFrameSink(layer: CALayer())
+        var time = 10.0
+        frames.now = { time }
+        frames.submit(pixelBuffer: try picture())
+        frames.hold()
+        frames.release(at: CGSize(width: 128, height: 64))
+        for number in 0..<4 {
+            frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(width: 128, moved: number % 2 == 1))
+            #expect(frames.isBlurred)
+            time += 0.1
+        }
+        time += 0.05
+        frames.submit(pixelBuffer: try picture(128))
+        #expect(!frames.isBlurred)
+    }
+
+    @Test("While the blur goes, it shows what the picture under it shows, and costs nothing afterwards")
+    func follows() throws {
+        let layer = CALayer()
+        let frames = MirrorFrameSink(layer: layer)
+        var time = 10.0
+        frames.now = { time }
+        frames.submit(pixelBuffer: try picture())
+        frames.sharpen()
+        let first = try #require(copy(over: layer))
+        frames.submit(pixelBuffer: try picture())
+        #expect(copy(over: layer) === first, "the same picture needs no new copies")
+        frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(moved: true))
+        let second = try #require(copy(over: layer))
+        #expect(try colour(first, x: 8, y: 0).red > 200 && colour(second, x: 8, y: 0).blue > 200)
+        time += 1
+        frames.submit(pixelBuffer: try picture())
+        #expect(copy(over: layer) === second)
     }
 
     @Test("A drag back to the size of the picture ends it at once, and so does a phone that sends nothing")
