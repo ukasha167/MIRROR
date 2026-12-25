@@ -31,8 +31,8 @@ final class SwitcherModel {
         case picture(Int)
         case selected
         case removed(Int)
-        /// `chosen` is the card whose app comes to the front.
-        case closed(chosen: Int?)
+        /// `chosen` is the task that comes to the front.
+        case closed(chosen: UInt32?)
     }
 
     private(set) var state = State.closed
@@ -68,7 +68,7 @@ final class SwitcherModel {
 
     func close() { close(chosen: nil) }
 
-    private func close(chosen: Int?) {
+    private func close(chosen: UInt32?) {
         guard state != .closed else { return }
         state = .closed
         limit?.cancel()
@@ -97,7 +97,7 @@ final class SwitcherModel {
         let card = cards[index]
         bringHere(card.id)
         onChoose(card)
-        close(chosen: index)
+        close(chosen: card.id)
     }
 
     /// The app comes to the front of this display, also from the phone's own screen.

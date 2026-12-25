@@ -162,6 +162,8 @@ struct ScreenWindowTests {
         window.homeBar(.moved(CGVector(dx: 0, dy: 160)))
         window.homeBar(.rested)
         #expect(window.switcher?.model.state == .loading)
+        window.homeBar(.ended(.recents))
+        #expect(window.switcher?.model.state == .loading && session.homes.count == homes)
         window.switcher?.model.close()
         window.homeBar(.ended(.home))
         #expect(session.homes.count == homes + 1)

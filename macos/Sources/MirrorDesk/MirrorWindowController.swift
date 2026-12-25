@@ -31,6 +31,25 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let shadow: PhoneShadow?
     /// What the Mac draws over the picture (see MirrorWindowController+Screen.swift).
     let overlay: ScreenOverlay?
+    /// The Mac's own Home and the apps on their way (see MirrorWindowController+MacHome.swift and +Bar.swift).
+    let homeCatalog: HomeCatalog?
+    let macHome: HomeView?
+    let stage: AppStageView?
+    let shelf = PictureShelf()
+    var homeScene = HomeScene.home
+    var pending: Launch?
+    /// Which copy of an app is open: a work profile has the same package name.
+    var openedApp: HomeAppId?
+    /// An app was in front in this session.
+    var hadApp = false
+    /// When the user last went Home.
+    var leftAt = -Double.infinity
+    /// Where the hand on the bar has the app.
+    var barPlace: CardPlace?
+    /// The phone cannot tell its apps. Until the next session.
+    var lacksApps = false
+    /// Without the Mac's own Home: the App Switcher opened, and the hand is still down.
+    var barHasRested = false
     var screen = ScreenState()
     private(set) var watch: PictureWatch?
     /// Behind an app that is dragged up by the bar at the bottom.
@@ -114,10 +133,16 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// The phone cannot list its apps for the switcher. Until the next session.
     var lacksTasks = false
 
+    /// Only the real app sets the user's own folder. Tests and the gallery of screens must never write there.
+    static var homeStore: () -> HomeStore = { .throwaway() }
+
     /// Without a `session` the window mirrors over adb. `phoneShape` opens a virtual display in the
     /// phone's shape, not the desk's.
     public init(phone: PhoneEndpoint, adbPath: String, serverPath: String, mode: MirrorMode, app: PhoneApp? = nil,
                 phoneShape: Bool = false, phoneSize: CGSize? = nil, isMain: Bool = false, session: (any WindowSession)? = nil) {
+        homeCatalog = isMain ? HomeCatalog(store: Self.homeStore()) : nil
+        macHome = homeCatalog.map { HomeView(catalog: $0) }
+        stage = isMain ? AppStageView() : nil
         self.isMain = isMain
         connect = isMain ? ConnectView() : nil
         shadow = isMain ? PhoneShadow() : nil
@@ -231,6 +256,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // MARK: - Buttons
 
     func send(_ button: NavigationButtons.Button) {
+        if button == .back, isOnMacHome { return switcher?.isShown == true ? switcher!.close(.back) : macHome!.closeOverlays() }
         if isDesk, deskHandles(button) { return }
         switch button {
         // Android drops keys on a hidden screen.
@@ -271,7 +297,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public func windowDidResize(_ notification: Notification) {
         if isMain { placeShadow() }
         guard isDesk else { return }
-        if !keepsLayout { surface.holdPicture() }
+        if !keepsLayout {
+            surface.holdPicture()
+            macHome?.veilUp()
+        }
         deskWindowResized()
     }
 }

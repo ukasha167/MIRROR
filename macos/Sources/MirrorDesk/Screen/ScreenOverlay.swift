@@ -17,11 +17,20 @@ final class ScreenOverlay: NSView {
     /// What the app in use covers, blurred.
     var blurredPicture: () -> CGImage? = { nil }
     var phoneName = ""
+    /// The phone's icon shape, as `AppLook.iconCorner`.
+    var iconCorner: () -> CGFloat = { 0.5 }
 
     var bars = PhoneBars() { didSet { if bars != oldValue { needsLayout = true } } }
     /// Points for each dp.
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { needsLayout = true } } }
     var corner: CGFloat = 0 { didSet { statusBar.corner = corner } }
+
+    /// The Mac's own Home, and whether its wallpaper needs dark letters.
+    enum Home { case none, light, dark }
+    var home = Home.none
+    /// The clock goes while the App Switcher is there.
+    var hidesStatus = false { didSet { if hidesStatus != oldValue { fade(statusBar, to: !hidesStatus && showsStatus) } } }
+    private var showsStatus = false
 
     private static let fade = 0.2
 
@@ -58,12 +67,14 @@ final class ScreenOverlay: NSView {
         statusBar.style = state.style
         if let style = state.style { arrow.colours = BackArrowView.Colours(style) }
         // The shade over an app in use is dark.
-        statusBar.isOnLight = state.glance.topIsLight && state.away == nil
-        homeBar.isOnLight = state.glance.bottomIsLight && state.away == nil
-        homeBar.isOnHome = state.isHome
-        fade(statusBar, to: state.showsStatusBar)
-        fade(homeBar, to: state.showsHomeBar)
-        showCard(state.isHidden && state.away == nil ? state.front?.label ?? "" : nil)
+        let onHome = home != .none
+        statusBar.isOnLight = (onHome ? home == .light : state.glance.topIsLight) && state.away == nil
+        homeBar.isOnLight = (onHome ? home == .light : state.glance.bottomIsLight) && state.away == nil
+        homeBar.isOnHome = onHome || state.isHome
+        showsStatus = onHome || state.showsStatusBar
+        fade(statusBar, to: showsStatus && !hidesStatus)
+        fade(homeBar, to: onHome || state.showsHomeBar)
+        showCard(state.isHidden && state.away == nil && !onHome ? state.front?.label ?? "" : nil)
         showInUse(state.away)
     }
 
@@ -91,7 +102,7 @@ final class ScreenOverlay: NSView {
         }
         inUse = nil
         guard let app else { return }
-        let view = InUseView(app: app.label, icon: PhonePicture.icon(app.icon), phone: phoneName, behind: blurredPicture()) { [weak self] in
+        let view = InUseView(app: app.label, icon: PhonePicture.icon(app.icon), iconCorner: iconCorner(), phone: phoneName, behind: blurredPicture()) { [weak self] in
             self?.onUseHere(app.task)
         }
         view.frame = bounds

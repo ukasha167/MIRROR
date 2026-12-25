@@ -12,6 +12,7 @@ extension MirrorWindowController {
 
     func prepareMain() {
         guard let connect else { return }
+        prepareMacHome()
         prepareScreen()
         pin(connect, in: chrome.picture)
         chrome.isClear = true
@@ -119,10 +120,16 @@ extension MirrorWindowController {
             onSession(.starting)
         case .live, .weak:
             // Before the first picture there is only the last one of an older session, behind the connect screen.
-            if hasPicture { surface.releasePicture() }
+            if hasPicture {
+                surface.releasePicture()
+                macHome?.veilDown()
+            }
             onSession(hasPicture ? .live : .opened)
         case .reconnecting:
-            let work = DispatchWorkItem { [weak self] in self?.surface.holdPicture() }
+            let work = DispatchWorkItem { [weak self] in
+                self?.surface.holdPicture()
+                self?.macHome?.veilUp()
+            }
             blurWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.blurAfter, execute: work)
             onSession(.broken)
@@ -141,27 +148,44 @@ extension MirrorWindowController {
     /// Nil: only the picture.
     func show(_ screen: ConnectScreen?) {
         guard let connect, !closing else { return }
-        let covered = connect.covers || surface.isHidden
+        let covered = connect.covers || surface.isHidden && macHome?.isHidden != false
         if screen == nil || screen?.background == .picture {
-            surface.isHidden = false
+            surface.isHidden = isMacHomeActive && homeScene != .app
+            if isMacHomeActive { macHome?.isHidden = homeScene == .app }
             chrome.isClear = false
             showScreen(true)
             // It may have come long ago, behind "Ready".
-            if covered, hasPicture { surface.sharpenPicture() }
+            if covered, hasPicture {
+                surface.sharpenPicture()
+                macHome?.veilDown(fromBlur: true)
+            }
         } else if !covered {
             // It blurs, and the connect screen comes in over it. `hidePicture` is the end of that.
             surface.holdPicture()
+            macHome?.veilUp()
         }
         connect.show(screen)
         if screen != nil {
-            if window.firstResponder === surface { window.makeFirstResponder(nil) }
+            if window.firstResponder === surface || (window.firstResponder as? NSView)?.isDescendant(of: chrome.picture) == true {
+                window.makeFirstResponder(nil)
+            }
         } else if window.firstResponder === window {
-            window.makeFirstResponder(surface)
+            focusPicture()
         }
+        if isMacHomeActive { showState() }
+    }
+
+    /// The phone's, behind the connect screen and on the Mac's own Home.
+    func setWallpaper(_ picture: CGImage?) {
+        connect?.setWallpaper(picture)
+        macHome?.setWallpaper(picture)
+        showState()
     }
 
     private func hidePicture() {
         surface.isHidden = true
+        macHome?.isHidden = true
+        stage?.clear()
         chrome.isClear = true
         showScreen(false)
     }

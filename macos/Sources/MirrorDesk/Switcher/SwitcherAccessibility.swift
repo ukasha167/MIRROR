@@ -31,7 +31,7 @@ final class SwitcherCardElement: NSAccessibilityElement {
 extension SwitcherView {
     override func accessibilityChildren() -> [Any]? {
         model.cards.indices.map { index in
-            var frame = layout.frame(index, of: model.cards.count, scroll: scroll)
+            var frame = rect(index)
             frame.size.height += SwitcherLayout.header
             let id = model.cards[index].id
             return SwitcherCardElement(

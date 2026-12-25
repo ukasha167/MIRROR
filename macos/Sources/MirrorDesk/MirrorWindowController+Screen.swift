@@ -11,11 +11,14 @@ extension MirrorWindowController {
         wall.layer?.contentsGravity = .resizeAspectFill
         wall.isHidden = true
         overlay.isHidden = true
+        // Over the App Switcher and an app that moves, too: the bar works all the time.
         pin(overlay, in: chrome.picture, .above)
+        chrome.picture.addSubview(overlay, positioned: .above, relativeTo: stage ?? switcher ?? surface)
         pin(wall, in: chrome.picture, .below)
         overlay.onBack = { [weak self] in self?.send(.back) }
         overlay.onOpenOnPhone = { [weak self] in self?.openFrontOnPhone() }
         overlay.onUseHere = { [weak self] in self?.switcher?.model.bringHere($0) }
+        overlay.iconCorner = { [weak self] in self?.homeCatalog?.iconCorner ?? 0.5 }
         overlay.blurredPicture = { [weak self] in self?.watch?.blurredPicture }
         overlay.homeBar.onScroll = { [weak self] in
             // On Home it would pull up the app list.
@@ -49,6 +52,7 @@ extension MirrorWindowController {
     func placeScreen() {
         overlay?.zoom = scale.zoom
         overlay?.corner = chrome.phoneCorner
+        placeMacHome()
     }
 
     // MARK: - News
@@ -70,6 +74,7 @@ extension MirrorWindowController {
         guard isMain else { return }
         ask(screen.received(news))
         watch?.home.front(isHome: screen.isHome)
+        if case .front(let front) = news { macHomeFrontChanged(front) }
         showState()
         if screen.isHome { homeCame() }
     }
@@ -93,9 +98,10 @@ extension MirrorWindowController {
 
     private func ask(_ request: ScreenRequest?) { if let request { session.ask(request) } }
 
-    private func showState() {
+    func showState() {
         let wasInUse = overlay?.inUse != nil
         overlay?.phoneName = window.title
+        overlay?.home = isOnMacHome ? (macHome?.isLight == true ? .light : .dark) : .none
         overlay?.show(screen)
         surface.takesBackSwipes = isMain && screen.takesBackSwipes
         guard wasInUse != (screen.away != nil) else { return }
@@ -103,7 +109,7 @@ extension MirrorWindowController {
         if !wasInUse, window.firstResponder === surface {
             window.makeFirstResponder(nil)
         } else if wasInUse, window.firstResponder === window {
-            window.makeFirstResponder(surface)
+            focusPicture()
         }
     }
 
@@ -117,6 +123,7 @@ extension MirrorWindowController {
     func learned(_ bars: PhoneBars) {
         guard let overlay, overlay.bars != bars else { return }
         overlay.bars = bars
+        placeMacHome()
         if status == .live || status == .weak { askForBars() }
     }
 

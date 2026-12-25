@@ -33,6 +33,7 @@ extension MirrorWindowController {
         usesHome = soloApp == nil && session.hasHome
         lacksTasks = false
         if isMain { forgetScreen() }
+        startMacHome(reopens: isDesk ? lastApp : nil)
         startMode = currentMode
         let config = NativeMirrorConfig(mode: startMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
@@ -77,8 +78,10 @@ extension MirrorWindowController {
             received(news)
         case .noBars:
             barsAreMissing()
-        case .app, .noApps:
-            break
+        case .app(let answer):
+            homeCatalog?.received(answer)
+        case .noApps:
+            macHomeIsMissing()
         case .note(let text):
             onStatus?(text)
         case .ended(let reason):
@@ -103,12 +106,16 @@ extension MirrorWindowController {
         guard isDesk else { return }
         // The user may have changed the size before there was a session to tell.
         if currentMode != startMode { sendDisplaySize() } else { askForBars() }
+        if isMacHomeActive { homeCatalog?.sync() }
         deskSessionStarted()
     }
 
     /// Repeats what the phone missed while it was away.
     private func catchUp() {
         guard isDesk else { return }
+        // What the phone said meanwhile is lost.
+        homeCatalog?.sessionReset()
+        if isMacHomeActive { homeCatalog?.sync() }
         // First: a new display has the size of the window's start, and an app opens on it next.
         sendDisplaySize()
         if displayIsNew {

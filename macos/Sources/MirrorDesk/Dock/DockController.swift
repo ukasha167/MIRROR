@@ -28,7 +28,10 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
     }
 
-    public override convenience init() { self.init(desk: DeskController(), connector: PhoneConnector(resetUsb: UsbReset.run)) }
+    public override convenience init() {
+        MirrorWindowController.homeStore = { .standard }
+        self.init(desk: DeskController(), connector: PhoneConnector(resetUsb: UsbReset.run))
+    }
 
     /// Tests give parts that touch no phone.
     init(desk: DeskController, connector: PhoneConnector) {
@@ -122,7 +125,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.scale.phoneDpi = phone?.dpi.map { CGFloat($0) }
         window.phoneCorner = phone?.look.corner.map { CGFloat($0) }
         window.learned(PhoneBars(hole: phone?.look.hole))
-        window.connect?.setWallpaper(phone?.look.picture())
+        window.setWallpaper(phone?.look.picture())
         window.keepToolbar(keepsToolbar)
         window.show(connector.screen)
         return window
@@ -150,7 +153,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     }
 
     private func phoneChanged(_ phone: SavedPhone?) {
-        window?.connect?.setWallpaper(phone?.look.picture())
+        window?.setWallpaper(phone?.look.picture())
         window?.phoneLearned(name: phone?.name ?? "Mirror", size: phone?.screen, dpi: phone?.dpi, corner: phone?.look.corner.map { CGFloat($0) },
                              hole: phone?.look.hole, resizes: WindowPlace.load() == nil)
     }
@@ -216,6 +219,8 @@ public final class DockController: NSObject, NSApplicationDelegate {
     func forget() {
         lastApp = nil
         window?.lastApp = nil
+        window?.homeCatalog?.forget()
+        window?.shelf.clear()
         WindowPlace.forget()
         Task {
             do { try await connector.forget { window?.endSession() } } catch {

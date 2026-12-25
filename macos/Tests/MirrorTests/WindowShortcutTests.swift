@@ -14,7 +14,7 @@ struct WindowShortcutTests {
 
     @Test("The keys of iPhone Mirroring work, and the older ones still do")
     func keys() throws {
-        #expect(try shortcut("1", 18) == .button(.home) && shortcut("2", 19) == .button(.recents))
+        #expect(try shortcut("1", 18) == .button(.home) && shortcut("2", 19) == .button(.recents) && shortcut("3", 20) == .search)
         #expect(try shortcut("h") == .button(.home) && shortcut("s") == .button(.recents) && shortcut("b") == .button(.back))
         #expect(try shortcut("k") == .button(.apps) && shortcut("n") == nil)
         #expect(try shortcut("n", desk: false) == .button(.notifications) && shortcut("k", desk: false) == nil)
@@ -31,7 +31,7 @@ struct WindowShortcutTests {
 
     @Test("Everything else is for the phone or the main menu")
     func others() throws {
-        for key in ["v", "c", "3", "8", "q"] { #expect(try shortcut(key) == nil) }
+        for key in ["v", "c", "8", "q"] { #expect(try shortcut(key) == nil) }
         for flags in [[], .shift, .control, [.command, .shift], [.command, .option]] as [NSEvent.ModifierFlags] {
             #expect(try shortcut("1", 18, flags) == nil && shortcut("h", 4, flags) == nil)
         }

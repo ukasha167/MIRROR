@@ -1,12 +1,13 @@
 import AppKit
 
-/// The bar at the bottom of the picture. A click goes Home, a drag upwards takes the app with it.
+/// The bar at the bottom of the picture. A click goes Home. A drag upwards, or two fingers, take the app with them.
 final class HomeBarView: NSView {
     enum Gesture: Equatable {
         case moved(CGVector)
-        case ended(HomeDrag.End)
-        /// The hand rests up there.
+        /// The hand stands still up there. It may move on.
         case rested
+        /// `speed`: of the hand, in points a second.
+        case ended(HomeDrag.End, speed: CGVector = .zero)
     }
 
     var onGesture: (Gesture) -> Void = { _ in }
@@ -70,30 +71,73 @@ final class HomeBarView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        guard let drag else { return }
+        move(to: CGVector(dx: event.locationInWindow.x - drag.start.x, dy: event.locationInWindow.y - drag.start.y), at: event.timestamp)
+    }
+
+    override func mouseUp(with event: NSEvent) { end(at: event.timestamp) }
+
+    private func move(to offset: CGVector, at timestamp: Double) {
         guard var drag else { return }
-        let offset = CGVector(dx: event.locationInWindow.x - drag.start.x, dy: event.locationInWindow.y - drag.start.y)
-        drag.model.move(to: offset, at: event.timestamp - drag.time)
+        let time = timestamp - drag.time
+        drag.model.move(to: offset, at: time)
         self.drag = drag
         guard drag.model.isDrag else { return }
         onGesture(.moved(offset))
         // A hand that rests sends no more events.
         restCheck?.cancel()
-        let due = event.timestamp - drag.time + HomeDrag.rest
         let check = DispatchWorkItem { [weak self] in
-            guard let self, self.drag?.model.rests(at: due) == true else { return }
-            self.drag = nil
+            guard let self, self.drag?.model.rests(at: time + HomeDrag.rest) == true else { return }
             onGesture(.rested)
         }
         restCheck = check
         DispatchQueue.main.asyncAfter(deadline: .now() + HomeDrag.rest, execute: check)
     }
 
-    override func mouseUp(with event: NSEvent) {
+    private func end(at timestamp: Double) {
         restCheck?.cancel()
         guard let drag else { return }
         self.drag = nil
-        onGesture(.ended(drag.model.end(at: event.timestamp - drag.time)))
+        let time = timestamp - drag.time
+        onGesture(.ended(drag.model.end(at: time), speed: drag.model.speed(at: time)))
     }
 
-    override func scrollWheel(with event: NSEvent) { onScroll(event) }
+    // MARK: - Two fingers
+
+    private enum Swipe { case undecided(CGVector), bar(CGVector), app }
+    private var swipe: Swipe?
+
+    /// Up belongs to the bar. Every other way is for the app under it.
+    override func scrollWheel(with event: NSEvent) {
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        let delta = CGVector(dx: event.scrollingDeltaX * sign, dy: -event.scrollingDeltaY * sign)
+        if event.phase.contains(.began) { swipe = .undecided(.zero) }
+        let isOver = !event.phase.isDisjoint(with: [.ended, .cancelled])
+        switch swipe {
+        case .undecided(let old):
+            let moved = CGVector(dx: old.dx + delta.dx, dy: old.dy + delta.dy)
+            swipe = .undecided(moved)
+            guard max(abs(moved.dx), abs(moved.dy)) >= 3 else { break }
+            if moved.dy > abs(moved.dx) {
+                swipe = .bar(moved)
+                drag = (.zero, event.timestamp, HomeDrag())
+                move(to: moved, at: event.timestamp)
+            } else {
+                swipe = .app
+                onScroll(event)
+            }
+        case .bar(let old):
+            if delta != .zero, event.momentumPhase.isEmpty {
+                let moved = CGVector(dx: old.dx + delta.dx, dy: old.dy + delta.dy)
+                swipe = .bar(moved)
+                move(to: moved, at: event.timestamp)
+            }
+            if isOver { end(at: event.timestamp) }
+        case .app, nil:
+            onScroll(event)
+        }
+        // What the trackpad sends after a swipe of the bar is for nobody.
+        if isOver, case .undecided = swipe { swipe = nil }
+        if event.momentumPhase.contains(.ended) { swipe = nil }
+    }
 }

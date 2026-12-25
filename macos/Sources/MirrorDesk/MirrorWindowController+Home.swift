@@ -9,6 +9,10 @@ extension MirrorWindowController {
     // MARK: - The bar at the bottom
 
     func homeBar(_ gesture: HomeBarView.Gesture) {
+        if isMacHomeActive { return macHomeBar(gesture) }
+        // The hand has done its work when the App Switcher opens.
+        if case .moved = gesture {} else if case .rested = gesture {} else if barHasRested { return barHasRested = false }
+        if barHasRested { return }
         switch gesture {
         case .moved(let offset):
             // On Home there is no app to take along.
@@ -16,12 +20,16 @@ extension MirrorWindowController {
             isAppMoved = true
             showWall(true)
             let place = HomeDrag.place(offset, in: surface.bounds.size)
-            moveApp(place.scale, place.move)
-        case .ended(.nothing): returnApp()
+            moveApp(place.width / max(1, surface.bounds.width), CGVector(dx: place.minX, dy: place.minY))
+        case .ended(.nothing, _): returnApp()
         case .rested:
+            barHasRested = true
             returnApp()
             toggleSwitcher()
-        case .ended(.home):
+        case .ended(.recents, _):
+            returnApp()
+            toggleSwitcher()
+        case .ended(.home, _):
             send(.home)
         }
     }

@@ -55,12 +55,12 @@ extension MirrorWindowController {
             }
             // Mirror Home needs no list, so it is loaded for the first look at this launcher.
             if shown, self?.displayID != nil { self?.loadApps() }
-            if !shown, let self { self.window.makeFirstResponder(self.surface) }
+            if !shown { self?.focusPicture() }
         }
         overviewObserver = apps.$overview.sink { [weak self, weak overview] tasks in
             overview?.isHidden = tasks == nil
             if tasks != nil { self?.apps.launcherShown = false }
-            if tasks == nil, let self { self.window.makeFirstResponder(self.surface) }
+            if tasks == nil { self?.focusPicture() }
         }
     }
 
@@ -106,7 +106,7 @@ extension MirrorWindowController {
     func showHome() {
         apps.launcherShown = false
         apps.overview = nil
-        switcher?.model.close()
+        if !isMacHomeActive { switcher?.model.close() }
         session.openHome()
     }
 
@@ -161,6 +161,10 @@ extension MirrorWindowController {
                 showMacHome()
                 return true
             }
+            if isMacHomeActive {
+                macHomePressed()
+                return true
+            }
             lastApp = nil
             if isMain { leaveForHome() }
             showHome()
@@ -199,6 +203,7 @@ extension MirrorWindowController {
     }
 
     func sendDisplaySize() {
+        macHome?.veilDown()
         guard case .desk(let width, let height, let dpi) = currentMode else { return }
         session.resize(ResizeDisplay(width: UInt16(width), height: UInt16(height), dpi: UInt16(dpi)))
         askForBars()

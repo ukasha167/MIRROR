@@ -72,7 +72,9 @@ enum MainMenu {
             CommandItem(title, key, if: hasPicture) { [weak dock] in dock?.perform(.button(button)) }
         }
         return [
-            button("Home", "1", .home), button("App Switcher", "2", .recents), button("Back", "[", .back),
+            button("Home", "1", .home), button("App Switcher", "2", .recents),
+            CommandItem("Search", "3", if: hasPicture) { [weak dock] in dock?.perform(.search) },
+            button("Back", "[", .back),
             .separator(),
             CommandItem("Connect Again", "r", if: { [weak dock] in !(dock?.hasPicture ?? true) }) { [weak dock] in dock?.tryAgain() },
             CommandItem("Use Wi-Fi on This Network", if: { [weak dock] in dock?.desk.canApproveNetwork ?? false }) { [weak dock] in dock?.desk.approveNetwork() },

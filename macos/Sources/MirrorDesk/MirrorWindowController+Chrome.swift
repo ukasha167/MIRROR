@@ -25,7 +25,7 @@ extension MirrorWindowController {
     private func leaveToolbar() {
         guard connect?.screen == nil else { return }
         let isCovered = switcher?.model.state == .open
-        window.makeFirstResponder(isCovered ? switcher : surface)
+        if isCovered { window.makeFirstResponder(switcher) } else { focusPicture() }
     }
 
     /// "Weak signal" stood in the title bar. The toolbar stays out while there is something to tell.
@@ -46,6 +46,7 @@ extension MirrorWindowController {
     func perform(_ shortcut: WindowShortcut) {
         switch shortcut {
         case .button(let button): send(button)
+        case .search: openSearch()
         case .larger: scale(by: Self.sizeStep)
         case .smaller: scale(by: 1 / Self.sizeStep)
         case .defaultSize: returnToDefaultSize()

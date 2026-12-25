@@ -78,7 +78,7 @@ struct ScreenPartsTests {
         #expect(outwards.move(CGVector(dx: -9, dy: 0)) == .pass)
     }
 
-    @Test("The bar: a click and a drag up go Home, a short drag does not, and a resting hand opens the switcher")
+    @Test("The bar: a click and a quick hand go Home, a slow one opens the App Switcher, a short way goes back")
     func homeDrag() {
         func drag(_ steps: [(Double, CGFloat)], end: Double) -> HomeDrag.End {
             var drag = HomeDrag()
@@ -86,28 +86,40 @@ struct ScreenPartsTests {
             return drag.end(at: end)
         }
         #expect(drag([], end: 0.1) == .home && drag([(0.05, 2)], end: 0.1) == .home)
-        #expect(drag([(0.1, 20), (0.5, 40), (0.6, 40)], end: 0.65) == .nothing)
-        #expect(drag([(0.1, 60), (0.5, 120), (0.6, 121)], end: 0.65) == .home)
+        #expect(drag([(0.1, 15), (0.5, 25), (0.6, 25)], end: 0.65) == .nothing)
+        #expect(drag([(0.1, 60), (0.5, 120), (0.6, 121)], end: 0.65) == .recents)
         // Quick and short.
-        #expect(drag([(0.02, 20), (0.04, 40), (0.06, 60)], end: 0.07) == .home)
+        #expect(drag([(0.02, 8), (0.04, 18), (0.06, 30)], end: 0.07) == .home)
         // Thrown back down.
         #expect(drag([(0.1, 60), (0.4, 200), (0.42, 160), (0.44, 100)], end: 0.45) == .nothing)
         var rests = HomeDrag()
         rests.move(to: CGVector(dx: 0, dy: 150), at: 0.2)
-        rests.move(to: CGVector(dx: 1, dy: 151), at: 0.4)
-        #expect(!rests.rests(at: 0.4) && rests.rests(at: 0.51))
-        rests.move(to: CGVector(dx: 0, dy: 30), at: 0.6)
-        #expect(!rests.rests(at: 1))
+        rests.move(to: CGVector(dx: 1, dy: 151), at: 0.3)
+        let early = rests.rests(at: 0.3), then = rests.rests(at: 0.37), again = rests.rests(at: 0.4)
+        #expect(!early && then && !again)
+        #expect(rests.end(at: 0.5) == .recents)
+        // From there a quick hand still goes Home.
+        for step in 1...4 { rests.move(to: CGVector(dx: 0, dy: 150 + 15 * CGFloat(step)), at: 0.5 + 0.016 * Double(step)) }
+        #expect(rests.end(at: 0.565) == .home)
+        var low = HomeDrag()
+        low.move(to: CGVector(dx: 0, dy: 20), at: 0.1)
+        let isUp = low.rests(at: 1)
+        #expect(!isUp)
     }
 
-    @Test("The app under the hand gets smaller and stays in the middle")
+    @Test("The app under the hand gets smaller, stays under it, and is where the App Switcher shows it a quarter up")
     func place() {
-        let size = CGSize(width: 400, height: 800)
-        #expect(HomeDrag.place(CGVector(dx: 30, dy: 0), in: size) == (1, .zero))
-        #expect(HomeDrag.place(CGVector(dx: 0, dy: -50), in: size) == (1, .zero))
-        let (scale, move) = HomeDrag.place(CGVector(dx: 0, dy: 400), in: size)
-        #expect(abs(scale - 0.65) < 0.001 && abs(move.dx - 70) < 0.001 && move.dy == 240)
-        #expect(HomeDrag.place(CGVector(dx: 0, dy: 5000), in: size).scale == 0.35)
+        let size = CGSize(width: 400, height: 800), whole = CGRect(origin: .zero, size: size)
+        #expect(HomeDrag.place(CGVector(dx: 0, dy: 0), in: size) == whole && HomeDrag.place(CGVector(dx: 0, dy: -50), in: size) == whole)
+        var last = whole
+        for up in stride(from: CGFloat(1), through: 800, by: 1) {
+            let rect = HomeDrag.place(CGVector(dx: 0, dy: up), in: size)
+            #expect(rect.width < last.width && last.width - rect.width < 1.1 && abs(rect.midX - 200) < 0.001 && rect.minY > last.minY)
+            last = rect
+        }
+        let quarter = HomeDrag.place(CGVector(dx: 0, dy: 200), in: size), card = SwitcherLayout(bounds: size).rect(0)
+        #expect(abs(quarter.width - card.width) < 4 && abs(quarter.minY - card.minY) < 4)
+        #expect(HomeDrag.place(CGVector(dx: 30, dy: 200), in: size).midX == 230)
     }
 
     @Test("The message about an app in use goes when the app is back or another one opens here")

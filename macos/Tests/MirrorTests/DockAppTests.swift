@@ -31,6 +31,11 @@ struct DockAppTests {
         return DockController(desk: desk, connector: PhoneConnector(looks: looks, clock: LinkTestClock()))
     }
 
+    @Test("A window that the real app did not make never opens the user's saved Home")
+    func ownHome() {
+        #expect(MirrorWindowController.homeStore().folder.path.hasPrefix(FileManager.default.temporaryDirectory.path))
+    }
+
     @Test("The sheet is the whole window, and the picture keeps its place and the phone's corners")
     func sheet() {
         let bounds = CGRect(x: 0, y: 0, width: 352, height: 782)
