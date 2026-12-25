@@ -6,7 +6,7 @@ import QuartzCore
 @MainActor
 final class HomeListView: NSView, NSTextFieldDelegate {
     private let catalog: HomeCatalog
-    let fieldGlass = GlassPanel()
+    let fieldGlass = GlassPanel(dim: 0.3)
     private let glassIcon = NSImageView()
     let field = NSTextField()
     let scroll = ListScrollView()

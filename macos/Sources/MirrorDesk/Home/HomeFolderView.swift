@@ -5,7 +5,7 @@ import QuartzCore
 @MainActor
 final class HomeFolderView: NSView, NSTextFieldDelegate {
     private let catalog: HomeCatalog, art: HomeIconArt
-    let panel = GlassPanel()
+    let panel = GlassPanel(dim: 0.34)
     private let name = NSTextField()
     /// Everything that grows.
     private let sheet = NSView()

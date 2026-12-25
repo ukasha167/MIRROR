@@ -1,7 +1,7 @@
 import AppKit
 import MirrorLink
 
-/// Home with invented apps, in a real window: glass needs one.
+/// Home with invented apps.
 extension ScreenGallery {
     private static let names = ["Phone", "Mail", "Maps", "Camera", "Bank", "Music", "Notes", "Clock", "Radio", "Weather", "Books", "Files"]
 
@@ -21,7 +21,7 @@ extension ScreenGallery {
         }
         func shot(_ name: String, after time: Int = 900) async throws {
             try await Task.sleep(for: .milliseconds(time))
-            try save(window, as: name)
+            try save(home, as: name)
         }
         try await shot("home")
         if let folder = home.catalog.order.items.first(where: { if case .folder = $0 { true } else { false } }) { home.open(folder) }
@@ -35,6 +35,19 @@ extension ScreenGallery {
         home.veilDown()
         try await shot("list-again", after: 1500)
         window.close()
+    }
+
+    /// Home alone, drawn into a file. This works behind other windows and on a locked Mac.
+    private func save(_ home: HomeView, as name: String) throws {
+        let scale: CGFloat = 2
+        guard let layer = home.layer, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: Int(home.bounds.width * scale), height: Int(home.bounds.height * scale), bitsPerComponent: 8, bytesPerRow: 0, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        context.scaleBy(x: scale, y: scale)
+        home.layoutSubtreeIfNeeded()
+        layer.render(in: context)
+        guard let image = context.makeImage() else { return }
+        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
     private static func app(_ name: String) -> HomeAppId { HomeAppId(component: "com.example.\(name.lowercased())/.Main", profile: 0) }

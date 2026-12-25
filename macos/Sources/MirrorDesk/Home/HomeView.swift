@@ -124,7 +124,8 @@ final class HomeView: NSView {
         backdrop = Backdrop(wallpaper: image)
         wallpaper.contents = image ?? backdrop?.image
         blur.wallpaper = backdrop?.image
-        for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.behind = backdrop?.image }
+        for glass in [dock, capsule.glass] { glass.show(image ?? backdrop?.image, blurred: backdrop?.image) }
+        for glass in [list.fieldGlass, folder.panel] { glass.show(backdrop?.image, blurred: backdrop?.image) }
         capsule.isOnLight = backdrop?.isBrightAtSearch == true
         rebuild()
     }

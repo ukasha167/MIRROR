@@ -42,6 +42,7 @@ extension HomeView {
             veilBlur.layer.frame = bounds
             measure()
             capsule.zoom = zoom
+            for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.zoom = zoom }
             capsule.frame = spots.capsule
             dock.frame = spots.dock
             dock.corner = min(max(phoneCorner - spots.dock.minY, spots.icon * 0.3), spots.dock.height / 2)
