@@ -7,12 +7,25 @@ final class PhoneParts {
     final AppScreen screen;
     final PhoneData data;
     final PhoneSound sound;
+    final AppCatalog apps;
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound) {
+        this(home, tasks, screen, data, sound, new AppCatalog() {
+            @Override public java.util.List<Entry> list() { throw new UnsupportedOperationException("No app catalog."); }
+            @Override public Icon icon(String component, int profile) { return Icon.EMPTY; }
+            @Override public void launch(int displayId, String component, int profile) {
+                throw new UnsupportedOperationException("No app catalog.");
+            }
+            @Override public Runnable watch(Runnable changed) { return () -> {}; }
+        });
+    }
+
+    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps) {
         this.home = home;
         this.tasks = tasks;
         this.screen = screen;
         this.data = data;
         this.sound = sound;
+        this.apps = apps;
     }
 }

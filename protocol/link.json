@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 4 },
+  "version": { "major": 1, "minor": 5 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -92,6 +92,22 @@
     { "name": "PhoneStyle", "type": 81, "since": 4, "channel": "control", "from": "phone", "fields": [
       ["textScale", "u16"], ["batteryPercent", "bool"], ["backArrow", "u32"], ["backDisc", "u32"] ] },
     { "name": "AppOnPhone", "type": 82, "since": 4, "channel": "control", "from": "phone", "fields": [
-      ["task", "u32"], ["app", "string"], ["label", "string"], ["icon", "bytes"] ] }
+      ["task", "u32"], ["app", "string"], ["label", "string"], ["icon", "bytes"] ] },
+    { "name": "ListApps", "type": 83, "since": 5, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"] ] },
+    { "name": "AppEntry", "type": 84, "since": 5, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["component", "string"], ["profile", "u32"], ["label", "string"],
+      ["iconHash", "u32"], ["paused", "bool"], ["work", "bool"] ] },
+    { "name": "AppList", "type": 85, "since": 5, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["count", "u16"], ["detail", "string"] ] },
+    { "name": "AppsChanged", "type": 86, "since": 5, "channel": "control", "from": "phone", "fields": [] },
+    { "name": "GetAppIcon", "type": 87, "since": 5, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["component", "string"], ["profile", "u32"] ] },
+    { "name": "AppIcon", "type": 88, "since": 5, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["component", "string"], ["profile", "u32"], ["png", "bytes"], ["startColor", "u32"] ] },
+    { "name": "LaunchApp", "type": 89, "since": 5, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["component", "string"], ["profile", "u32"] ] },
+    { "name": "LaunchResult", "type": 90, "since": 5, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] }
   ]
 }

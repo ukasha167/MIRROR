@@ -77,6 +77,8 @@ extension MirrorWindowController {
             received(news)
         case .noBars:
             barsAreMissing()
+        case .app, .noApps:
+            break
         case .note(let text):
             onStatus?(text)
         case .ended(let reason):

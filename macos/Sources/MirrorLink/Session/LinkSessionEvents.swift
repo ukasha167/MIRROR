@@ -15,6 +15,13 @@ public enum ScreenRequest: Equatable, Sendable {
     case openOnPhone(OpenOnPhone)
 }
 
+/// What the Mac may ask about installed apps, icons, and launching them for Mac Home.
+public enum AppRequest: Equatable, Sendable {
+    case list(ListApps)
+    case icon(GetAppIcon)
+    case launch(LaunchApp)
+}
+
 extension LinkSession {
     /// Session ids of Mirror start with `4d52`, "MR", so that nobody takes them for another program's.
     static func newID() -> UUID {
@@ -35,6 +42,8 @@ extension LinkSession {
         case task(TaskAnswer)
         /// News about the display or the phone, or an answer to a `ScreenRequest`.
         case screen(ScreenNews)
+        /// Answers and updates for installed apps, icons, and launches.
+        case app(AppAnswer)
         /// The picture goes on without sound.
         case soundFailed(LinkFailure)
         /// Comes with each change. A session starts out `good`.
@@ -84,6 +93,26 @@ extension LinkSession {
             case .openedOnPhone(let opened): self = .openedOnPhone(opened)
             case .phoneStyle(let style): self = .style(style)
             case .appOnPhone(let app): self = .appOnPhone(app)
+            default: return nil
+            }
+        }
+    }
+
+    public enum AppAnswer: Equatable, Sendable {
+        case entry(AppEntry)
+        case list(AppList)
+        case changed
+        case icon(AppIcon)
+        case launched(LaunchResult)
+
+        /// Nil for every other message.
+        init?(_ message: LinkMessage) {
+            switch message {
+            case .appEntry(let entry): self = .entry(entry)
+            case .appList(let list): self = .list(list)
+            case .appsChanged: self = .changed
+            case .appIcon(let icon): self = .icon(icon)
+            case .launchResult(let result): self = .launched(result)
             default: return nil
             }
         }

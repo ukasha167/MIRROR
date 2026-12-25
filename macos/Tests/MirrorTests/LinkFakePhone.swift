@@ -14,6 +14,8 @@ actor LinkFakePhone {
         var home = HomeResult(outcome: .opened, detail: "")
         /// The apps on the display. Any other task belongs to the phone's owner.
         var tasks: [TaskInfo] = []
+        /// Installed launchable apps for link 1.5 tests.
+        var apps: [AppEntry] = []
         /// False: the phone takes the connection and says nothing.
         var answersHello = true
         /// Sent right after Welcome on each control connection, as the helper does since 1.3.
@@ -242,6 +244,16 @@ actor LinkFakePhone {
         case .taskCommand(let command):
             let isHere = settings.tasks.contains { $0.task == command.task }
             socket.send(TaskResult(request: command.request, task: command.task, outcome: isHere ? .done : .notOnDisplay, detail: ""))
+        case .listApps(let list):
+            for var entry in settings.apps {
+                entry.request = list.request
+                socket.send(entry)
+            }
+            socket.send(AppList(request: list.request, outcome: .done, count: UInt16(settings.apps.count), detail: ""))
+        case .getAppIcon(let get):
+            socket.send(AppIcon(request: get.request, component: get.component, profile: get.profile, png: Data([1, 2, 3]), startColor: 0xFF336699))
+        case .launchApp(let launch):
+            socket.send(LaunchResult(request: launch.request, outcome: .done, detail: ""))
         case .requestKeyFrame where settings.keyFrame.timeUs == 0:
             sendFrame(key: true)
         default:

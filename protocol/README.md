@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.4
+# Mirror link protocol, version 1.5
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -156,6 +156,20 @@ New in 1.4. These messages are about the session's display. A helper of version 
 | `textScale` | The size of text that the user chose, in per cent. 100 is Android's own, and 0 means not known. |
 | `batteryPercent` | The battery has its number in it |
 | `backArrow`, `backDisc` | The colours of the back arrow and of the disc under it, from the phone's theme, as ARGB. 0 means not known. |
+
+## Apps and Mac Home
+
+New in 1.5. Gives the Mac the phone's launchable apps, their icons, and a way to launch a specific component and profile onto the session's display. Private Space profiles are excluded. A helper of version 1.4 would skip these messages without an answer, so the Mac reads `Welcome.minor` first and falls back to Mirror Home on the phone.
+
+| The Mac sends | The phone answers |
+| --- | --- |
+| `ListApps` | One `AppEntry` per launchable app, then `AppList` with their `count` |
+| `GetAppIcon` | `AppIcon` with a PNG up to 48 KiB and an ARGB `startColor` (0 when unknown) |
+| `LaunchApp` | `LaunchResult` after asking Android to start `(component, profile)` on the display |
+
+- `component` is `"package/class"`. `profile` is Android's user id (0 for the owner, higher for a work or clone profile, marked with `work = true`).
+- `iconHash` changes when the app updates or its icon changes, so the Mac downloads only icons it does not already have cached.
+- `AppsChanged` tells the Mac that apps were installed, removed, updated, or suspended so it can send `ListApps` again.
 
 ## Rate control
 

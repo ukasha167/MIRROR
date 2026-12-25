@@ -234,6 +234,32 @@ struct LinkWindowSessionTests {
         #expect(await phone.count(.reserveBars) == 0)
     }
 
+    @Test("App catalog requests go out in order and return entries, icons, and launch results")
+    func apps() async throws {
+        let entry = AppEntry(request: 1, component: "com.example.app/.Main", profile: 0, label: "App", iconHash: 42, paused: false, work: false)
+        await phone.change { $0.apps = [entry] }
+        try await start()
+        session.ask(.list(ListApps(request: 1)))
+        session.ask(.icon(GetAppIcon(request: 2, component: "com.example.app/.Main", profile: 0)))
+        session.ask(.launch(LaunchApp(request: 3, component: "com.example.app/.Main", profile: 0)))
+        let expected: [LinkSession.AppAnswer] = [
+            .entry(entry),
+            .list(AppList(request: 1, outcome: .done, count: 1, detail: "")),
+            .icon(AppIcon(request: 2, component: "com.example.app/.Main", profile: 0, png: Data([1, 2, 3]), startColor: 0xFF336699)),
+            .launched(LaunchResult(request: 3, outcome: .done, detail: "")),
+        ]
+        #expect(await linkEventually { events.value.compactMap { if case .app(let answer) = $0 { answer } else { nil } } == expected })
+    }
+
+    @Test("A helper of version 1.4 reports noApps instead of sending link 1.5 app requests")
+    func appsOnOldHelper() async throws {
+        await phone.change { $0.minor = 4 }
+        try await start()
+        session.ask(.list(ListApps(request: 1)))
+        #expect(await linkEventually { events.value.contains(.noApps) })
+        #expect(await phone.count(.listApps) == 0)
+    }
+
     @Test("A move between USB and Wi-Fi keeps the display and shows no gap in the events")
     func moves() async throws {
         try await start()

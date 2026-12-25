@@ -34,7 +34,7 @@ final class AppLooks {
         }
     }
 
-    private static Context systemContext() throws ReflectiveOperationException {
+    static Context systemContext() throws ReflectiveOperationException {
         // ActivityThread makes a Handler, which needs a Looper. Nothing ever waits for its messages.
         if (Looper.myLooper() == null) Looper.prepare();
         Class<?> type = Class.forName("android.app.ActivityThread");

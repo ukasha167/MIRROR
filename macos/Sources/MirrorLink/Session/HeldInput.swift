@@ -11,6 +11,7 @@ struct HeldInput: Sendable {
         case openHome
         case tasks(TaskRequest)
         case screen(ScreenRequest)
+        case apps(AppRequest)
         /// `old` goes to a helper that does not know `ResizeDisplay`.
         case resize(ResizeDisplay, old: Data)
 

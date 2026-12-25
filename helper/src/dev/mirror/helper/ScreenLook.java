@@ -18,8 +18,8 @@ final class ScreenLook {
     private static final String WALLPAPER = "android.app.IWallpaperManager";
     private static final int HOME_WALLPAPER = 1;
     private static final int OWNER = 0;
-    /** The Mac shows it blurred, so half of a phone's pixels are plenty. */
-    private static final int WIDTH = 540;
+    /** Sharp enough for Mac Home on Retina displays. */
+    private static final int WIDTH = 1080;
     private static final int QUALITY = 85;
 
     private ScreenLook() {}

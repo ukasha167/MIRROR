@@ -10,6 +10,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case home
         case tasks(TaskRequest)
         case screen(ScreenRequest)
+        case apps(AppRequest)
         case resize(ResizeDisplay)
     }
 
@@ -28,6 +29,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
     public let followsPhone = true
     public let hasHome = true
     public let hasTasks = true
+    public let hasApps = true
     public var onPicture: (@Sendable (CVPixelBuffer) -> Void)?
     public var onEvent: (@Sendable (WindowSessionEvent) -> Void)?
 
@@ -106,6 +108,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 case .home: await self?.openHome(session, in: number)
                 case .tasks(let request): await self?.ask(request, session, in: number)
                 case .screen(let request): await self?.ask(request, session, in: number)
+                case .apps(let request): await self?.ask(request, session, in: number)
                 case .resize(let size):
                     let old = ScrcpyControlEncoder.resizeDisplay(width: Int(size.width), height: Int(size.height))
                     try? await session.resize(size, old: old)
@@ -154,6 +157,20 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func ask(_ request: ScreenRequest) {
         _ = lock.withLock { run?.input }?.yield(.screen(request))
+    }
+
+    public func ask(_ request: AppRequest) {
+        _ = lock.withLock { run?.input }?.yield(.apps(request))
+    }
+
+    private func ask(_ request: AppRequest, _ session: LinkSession, in number: Int) async {
+        do throws(LinkFailure) {
+            try await session.ask(request)
+        } catch .notSupported {
+            send(.noApps, in: number)
+        } catch {
+            // Without a connection nobody answers. The catalog retries when the phone is back.
+        }
     }
 
     private func ask(_ request: ScreenRequest, _ session: LinkSession, in number: Int) async {
@@ -234,6 +251,8 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
             send(.task(answer), in: number)
         case .screen(let news):
             send(.screen(news), in: number)
+        case .app(let answer):
+            send(.app(answer), in: number)
         case .soundFailed(let failure):
             player?.restSound()
             send(.note("No phone sound: \(failure.localizedDescription)"), in: number)

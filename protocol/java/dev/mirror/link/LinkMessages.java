@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 4;
+    public static final int MINOR = 5;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -228,7 +228,15 @@ public final class LinkMessages {
         OPENED_ON_PHONE(79, 4, Side.PHONE, Channel.CONTROL),
         PHONE_STATUS(80, 4, Side.PHONE, Channel.CONTROL),
         PHONE_STYLE(81, 4, Side.PHONE, Channel.CONTROL),
-        APP_ON_PHONE(82, 4, Side.PHONE, Channel.CONTROL);
+        APP_ON_PHONE(82, 4, Side.PHONE, Channel.CONTROL),
+        LIST_APPS(83, 5, Side.MAC, Channel.CONTROL),
+        APP_ENTRY(84, 5, Side.PHONE, Channel.CONTROL),
+        APP_LIST(85, 5, Side.PHONE, Channel.CONTROL),
+        APPS_CHANGED(86, 5, Side.PHONE, Channel.CONTROL),
+        GET_APP_ICON(87, 5, Side.MAC, Channel.CONTROL),
+        APP_ICON(88, 5, Side.PHONE, Channel.CONTROL),
+        LAUNCH_APP(89, 5, Side.MAC, Channel.CONTROL),
+        LAUNCH_RESULT(90, 5, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -289,6 +297,14 @@ public final class LinkMessages {
                 case 80: return PHONE_STATUS;
                 case 81: return PHONE_STYLE;
                 case 82: return APP_ON_PHONE;
+                case 83: return LIST_APPS;
+                case 84: return APP_ENTRY;
+                case 85: return APP_LIST;
+                case 86: return APPS_CHANGED;
+                case 87: return GET_APP_ICON;
+                case 88: return APP_ICON;
+                case 89: return LAUNCH_APP;
+                case 90: return LAUNCH_RESULT;
                 default: return null;
             }
         }
@@ -338,6 +354,14 @@ public final class LinkMessages {
             case PHONE_STATUS: return new PhoneStatus(reader);
             case PHONE_STYLE: return new PhoneStyle(reader);
             case APP_ON_PHONE: return new AppOnPhone(reader);
+            case LIST_APPS: return new ListApps(reader);
+            case APP_ENTRY: return new AppEntry(reader);
+            case APP_LIST: return new AppList(reader);
+            case APPS_CHANGED: return new AppsChanged();
+            case GET_APP_ICON: return new GetAppIcon(reader);
+            case APP_ICON: return new AppIcon(reader);
+            case LAUNCH_APP: return new LaunchApp(reader);
+            case LAUNCH_RESULT: return new LaunchResult(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -1969,6 +1993,331 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.APP_ON_PHONE, task, app, label, Arrays.hashCode(icon));
+        }
+    }
+
+    public static final class ListApps implements LinkMessage {
+        public final long request;
+
+        public ListApps(long request) {
+            this.request = request;
+        }
+
+        ListApps(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+        }
+
+        @Override public Type type() {
+            return Type.LIST_APPS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ListApps)) return false;
+            ListApps other = (ListApps) object;
+            return request == other.request;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LIST_APPS, request);
+        }
+    }
+
+    public static final class AppEntry implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+        public final String label;
+        public final long iconHash;
+        public final boolean paused;
+        public final boolean work;
+
+        public AppEntry(long request, String component, long profile, String label, long iconHash, boolean paused, boolean work) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+            this.label = label;
+            this.iconHash = iconHash;
+            this.paused = paused;
+            this.work = work;
+        }
+
+        AppEntry(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+            label = reader.string("label");
+            iconHash = reader.u32("iconHash");
+            paused = reader.bool("paused");
+            work = reader.bool("work");
+        }
+
+        @Override public Type type() {
+            return Type.APP_ENTRY;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+            writer.string(label, "label");
+            writer.u32(iconHash, "iconHash");
+            writer.bool(paused, "paused");
+            writer.bool(work, "work");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AppEntry)) return false;
+            AppEntry other = (AppEntry) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile
+                && Objects.equals(label, other.label)
+                && iconHash == other.iconHash
+                && paused == other.paused
+                && work == other.work;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APP_ENTRY, request, component, profile, label, iconHash, paused, work);
+        }
+    }
+
+    public static final class AppList implements LinkMessage {
+        public final long request;
+        public final TaskOutcome outcome;
+        public final int count;
+        public final String detail;
+
+        public AppList(long request, TaskOutcome outcome, int count, String detail) {
+            this.request = request;
+            this.outcome = outcome;
+            this.count = count;
+            this.detail = detail;
+        }
+
+        AppList(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            outcome = TaskOutcome.read(reader, "outcome");
+            count = reader.u16("count");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.APP_LIST;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(outcome.value, "outcome");
+            writer.u16(count, "count");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AppList)) return false;
+            AppList other = (AppList) object;
+            return request == other.request
+                && Objects.equals(outcome, other.outcome)
+                && count == other.count
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APP_LIST, request, outcome, count, detail);
+        }
+    }
+
+    public static final class AppsChanged implements LinkMessage {
+        public AppsChanged() {
+        }
+
+        @Override public Type type() {
+            return Type.APPS_CHANGED;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof AppsChanged;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APPS_CHANGED);
+        }
+    }
+
+    public static final class GetAppIcon implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+
+        public GetAppIcon(long request, String component, long profile) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+        }
+
+        GetAppIcon(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+        }
+
+        @Override public Type type() {
+            return Type.GET_APP_ICON;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof GetAppIcon)) return false;
+            GetAppIcon other = (GetAppIcon) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GET_APP_ICON, request, component, profile);
+        }
+    }
+
+    public static final class AppIcon implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+        public final byte[] png;
+        public final long startColor;
+
+        public AppIcon(long request, String component, long profile, byte[] png, long startColor) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+            this.png = png;
+            this.startColor = startColor;
+        }
+
+        AppIcon(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+            png = reader.bytes("png");
+            startColor = reader.u32("startColor");
+        }
+
+        @Override public Type type() {
+            return Type.APP_ICON;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+            writer.bytes(png, "png");
+            writer.u32(startColor, "startColor");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AppIcon)) return false;
+            AppIcon other = (AppIcon) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile
+                && Arrays.equals(png, other.png)
+                && startColor == other.startColor;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APP_ICON, request, component, profile, Arrays.hashCode(png), startColor);
+        }
+    }
+
+    public static final class LaunchApp implements LinkMessage {
+        public final long request;
+        public final String component;
+        public final long profile;
+
+        public LaunchApp(long request, String component, long profile) {
+            this.request = request;
+            this.component = component;
+            this.profile = profile;
+        }
+
+        LaunchApp(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            component = reader.string("component");
+            profile = reader.u32("profile");
+        }
+
+        @Override public Type type() {
+            return Type.LAUNCH_APP;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.string(component, "component");
+            writer.u32(profile, "profile");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof LaunchApp)) return false;
+            LaunchApp other = (LaunchApp) object;
+            return request == other.request
+                && Objects.equals(component, other.component)
+                && profile == other.profile;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LAUNCH_APP, request, component, profile);
+        }
+    }
+
+    public static final class LaunchResult implements LinkMessage {
+        public final long request;
+        public final TaskOutcome outcome;
+        public final String detail;
+
+        public LaunchResult(long request, TaskOutcome outcome, String detail) {
+            this.request = request;
+            this.outcome = outcome;
+            this.detail = detail;
+        }
+
+        LaunchResult(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            outcome = TaskOutcome.read(reader, "outcome");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.LAUNCH_RESULT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(outcome.value, "outcome");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof LaunchResult)) return false;
+            LaunchResult other = (LaunchResult) object;
+            return request == other.request
+                && Objects.equals(outcome, other.outcome)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LAUNCH_RESULT, request, outcome, detail);
         }
     }
 }

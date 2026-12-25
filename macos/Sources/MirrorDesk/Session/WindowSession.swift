@@ -19,6 +19,8 @@ public protocol WindowSession: AnyObject, Sendable {
     var hasHome: Bool { get }
     /// True when `ask` reaches the apps on the display. `noTasks` may still follow.
     var hasTasks: Bool { get }
+    /// True when `ask(_: AppRequest)` reaches the helper's app catalog. `noApps` may still follow.
+    var hasApps: Bool { get }
 
     /// Ends a session that still runs, then starts one. `app` opens on a virtual display.
     func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws
@@ -38,14 +40,19 @@ public protocol WindowSession: AnyObject, Sendable {
     /// Asks for something about what the display shows, in order with `sendControl`. The answers come as
     /// `screen` events, or as `noBars` when the helper is too old to keep space free.
     func ask(_ request: ScreenRequest)
+    /// Asks for installed apps, icons, or launches, in order with `sendControl`. Answers come as `app`
+    /// events, or `noApps` when the helper is older than 1.5.
+    func ask(_ request: AppRequest)
 }
 
 extension WindowSession {
     public var hasHome: Bool { false }
     public var hasTasks: Bool { false }
+    public var hasApps: Bool { false }
     public func openHome() {}
     public func ask(_ request: TaskRequest) {}
     public func ask(_ request: ScreenRequest) {}
+    public func ask(_ request: AppRequest) {}
 }
 
 public enum WindowSessionEvent: Equatable, Sendable {
@@ -67,6 +74,9 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case screen(LinkSession.ScreenNews)
     /// The helper on the phone is too old for bars drawn by the Mac.
     case noBars
+    case app(LinkSession.AppAnswer)
+    /// The helper on the phone is too old for Mac Home's app catalog.
+    case noApps
     /// Something the user may want to know. The session goes on.
     case note(String)
     /// The session is over.

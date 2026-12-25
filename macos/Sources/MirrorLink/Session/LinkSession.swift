@@ -266,6 +266,8 @@ public actor LinkSession {
             if let answer = TaskAnswer(message) { eventFeed.yield(.task(answer)) }
         case .frontApp, .phoneStatus, .barsReserved, .hiddenResult, .backResult, .openedOnPhone, .phoneStyle, .appOnPhone:
             if let news = ScreenNews(message) { eventFeed.yield(.screen(news)) }
+        case .appEntry, .appList, .appsChanged, .appIcon, .launchResult:
+            if let answer = AppAnswer(message) { eventFeed.yield(.app(answer)) }
         case .sessionEnded(let ended) where ended.session == id && ended.reason == .macSilent:
             // The Mac was away, for example asleep. The user still wants the window: resume.
             closed(.control, number, .phone(.unknownSession, "the phone ended the session because the Mac was silent"))

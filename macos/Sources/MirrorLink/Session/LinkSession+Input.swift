@@ -33,6 +33,11 @@ extension LinkSession {
         try sendInput(.screen(request))
     }
 
+    /// Asks about installed apps, icons, or launching one for Mac Home. Throws `notSupported` on helpers before 1.5.
+    public func ask(_ request: AppRequest) throws(LinkFailure) {
+        try sendInput(.apps(request))
+    }
+
     /// Gives the display another size and density, in order with the other input. A helper that is too
     /// old gets the scrcpy control message `old` instead.
     public func resize(_ size: ResizeDisplay, old: Data) throws(LinkFailure) {
@@ -60,6 +65,9 @@ extension LinkSession {
         case .screen(.checkHidden): try control.send(CheckHidden())
         case .screen(.goBack): try control.send(GoBack())
         case .screen(.openOnPhone(let message)): try control.send(message)
+        case .apps(.list(let message)): try control.send(message)
+        case .apps(.icon(let message)): try control.send(message)
+        case .apps(.launch(let message)): try control.send(message)
         case .resize(let size, let old):
             do throws(LinkFailure) {
                 try control.send(size)

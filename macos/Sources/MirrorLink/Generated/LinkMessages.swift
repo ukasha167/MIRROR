@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 4
+    public static let minor: UInt8 = 5
 }
 
 /// The largest payload in bytes.
@@ -123,6 +123,14 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case phoneStatus = 80
     case phoneStyle = 81
     case appOnPhone = 82
+    case listApps = 83
+    case appEntry = 84
+    case appList = 85
+    case appsChanged = 86
+    case getAppIcon = 87
+    case appIcon = 88
+    case launchApp = 89
+    case launchResult = 90
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -150,6 +158,14 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneStatus: 4
         case .phoneStyle: 4
         case .appOnPhone: 4
+        case .listApps: 5
+        case .appEntry: 5
+        case .appList: 5
+        case .appsChanged: 5
+        case .getAppIcon: 5
+        case .appIcon: 5
+        case .launchApp: 5
+        case .launchResult: 5
         default: 0
         }
     }
@@ -198,6 +214,14 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneStatus: .phone
         case .phoneStyle: .phone
         case .appOnPhone: .phone
+        case .listApps: .mac
+        case .appEntry: .phone
+        case .appList: .phone
+        case .appsChanged: .phone
+        case .getAppIcon: .mac
+        case .appIcon: .phone
+        case .launchApp: .mac
+        case .launchResult: .phone
         }
     }
 
@@ -246,6 +270,14 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneStatus: .control
         case .phoneStyle: .control
         case .appOnPhone: .control
+        case .listApps: .control
+        case .appEntry: .control
+        case .appList: .control
+        case .appsChanged: .control
+        case .getAppIcon: .control
+        case .appIcon: .control
+        case .launchApp: .control
+        case .launchResult: .control
         }
     }
 }
@@ -293,6 +325,14 @@ public enum LinkMessage: Sendable, Equatable {
     case phoneStatus(PhoneStatus)
     case phoneStyle(PhoneStyle)
     case appOnPhone(AppOnPhone)
+    case listApps(ListApps)
+    case appEntry(AppEntry)
+    case appList(AppList)
+    case appsChanged(AppsChanged)
+    case getAppIcon(GetAppIcon)
+    case appIcon(AppIcon)
+    case launchApp(LaunchApp)
+    case launchResult(LaunchResult)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -338,6 +378,14 @@ public enum LinkMessage: Sendable, Equatable {
         case .phoneStatus: self = .phoneStatus(try PhoneStatus(from: &reader))
         case .phoneStyle: self = .phoneStyle(try PhoneStyle(from: &reader))
         case .appOnPhone: self = .appOnPhone(try AppOnPhone(from: &reader))
+        case .listApps: self = .listApps(try ListApps(from: &reader))
+        case .appEntry: self = .appEntry(try AppEntry(from: &reader))
+        case .appList: self = .appList(try AppList(from: &reader))
+        case .appsChanged: self = .appsChanged(AppsChanged(from: &reader))
+        case .getAppIcon: self = .getAppIcon(try GetAppIcon(from: &reader))
+        case .appIcon: self = .appIcon(try AppIcon(from: &reader))
+        case .launchApp: self = .launchApp(try LaunchApp(from: &reader))
+        case .launchResult: self = .launchResult(try LaunchResult(from: &reader))
         }
     }
 
@@ -385,6 +433,14 @@ public enum LinkMessage: Sendable, Equatable {
         case .phoneStatus(let payload): payload
         case .phoneStyle(let payload): payload
         case .appOnPhone(let payload): payload
+        case .listApps(let payload): payload
+        case .appEntry(let payload): payload
+        case .appList(let payload): payload
+        case .appsChanged(let payload): payload
+        case .getAppIcon(let payload): payload
+        case .appIcon(let payload): payload
+        case .launchApp(let payload): payload
+        case .launchResult(let payload): payload
         }
     }
 }
@@ -1400,5 +1456,210 @@ public struct AppOnPhone: LinkPayload {
         try writer.string(app, "app")
         try writer.string(label, "label")
         try writer.bytes(icon, "icon")
+    }
+}
+
+public struct ListApps: LinkPayload {
+    public static let type = LinkMessageType.listApps
+    public var request: UInt32
+
+    public init(request: UInt32) {
+        self.request = request
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+    }
+}
+
+public struct AppEntry: LinkPayload {
+    public static let type = LinkMessageType.appEntry
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+    public var label: String
+    public var iconHash: UInt32
+    public var paused: Bool
+    public var work: Bool
+
+    public init(request: UInt32, component: String, profile: UInt32, label: String, iconHash: UInt32, paused: Bool, work: Bool) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+        self.label = label
+        self.iconHash = iconHash
+        self.paused = paused
+        self.work = work
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+        label = try reader.string("label")
+        iconHash = try reader.u32("iconHash")
+        paused = try reader.bool("paused")
+        work = try reader.bool("work")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+        try writer.string(label, "label")
+        try writer.u32(iconHash, "iconHash")
+        try writer.bool(paused, "paused")
+        try writer.bool(work, "work")
+    }
+}
+
+public struct AppList: LinkPayload {
+    public static let type = LinkMessageType.appList
+    public var request: UInt32
+    public var outcome: TaskOutcome
+    public var count: UInt16
+    public var detail: String
+
+    public init(request: UInt32, outcome: TaskOutcome, count: UInt16, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.count = count
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        count = try reader.u16("count")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.u16(count, "count")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct AppsChanged: LinkPayload {
+    public static let type = LinkMessageType.appsChanged
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct GetAppIcon: LinkPayload {
+    public static let type = LinkMessageType.getAppIcon
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+
+    public init(request: UInt32, component: String, profile: UInt32) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+    }
+}
+
+public struct AppIcon: LinkPayload {
+    public static let type = LinkMessageType.appIcon
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+    public var png: Data
+    public var startColor: UInt32
+
+    public init(request: UInt32, component: String, profile: UInt32, png: Data, startColor: UInt32) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+        self.png = png
+        self.startColor = startColor
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+        png = try reader.bytes("png")
+        startColor = try reader.u32("startColor")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+        try writer.bytes(png, "png")
+        try writer.u32(startColor, "startColor")
+    }
+}
+
+public struct LaunchApp: LinkPayload {
+    public static let type = LinkMessageType.launchApp
+    public var request: UInt32
+    public var component: String
+    public var profile: UInt32
+
+    public init(request: UInt32, component: String, profile: UInt32) {
+        self.request = request
+        self.component = component
+        self.profile = profile
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        component = try reader.string("component")
+        profile = try reader.u32("profile")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(component, "component")
+        try writer.u32(profile, "profile")
+    }
+}
+
+public struct LaunchResult: LinkPayload {
+    public static let type = LinkMessageType.launchResult
+    public var request: UInt32
+    public var outcome: TaskOutcome
+    public var detail: String
+
+    public init(request: UInt32, outcome: TaskOutcome, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
     }
 }

@@ -44,7 +44,7 @@ final class Daemon {
         AndroidTasks tasks = new AndroidTasks();
         SystemCommand command = new SystemCommand(timers);
         PhoneParts phone = new PhoneParts(home, tasks, new AndroidScreen(tasks), new AndroidData(command),
-            new AndroidSound(command));
+            new AndroidSound(command), new AndroidApps(command, timers));
         helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
     }

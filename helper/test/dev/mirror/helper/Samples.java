@@ -29,7 +29,7 @@ final class Samples {
 
     /** A phone that does nothing but open Mirror Home. */
     static PhoneParts phone(HomeScreen home) {
-        return new PhoneParts(home, new FakeTasks(), new FakeScreen(), new FakeData(), new FakeSound());
+        return new PhoneParts(home, new FakeTasks(), new FakeScreen(), new FakeData(), new FakeSound(), new FakeApps());
     }
 
     static KeyPair key() throws Exception {

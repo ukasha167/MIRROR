@@ -6,7 +6,10 @@ import dev.mirror.link.LinkMessages.CloseSession;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
+import dev.mirror.link.LinkMessages.GetAppIcon;
 import dev.mirror.link.LinkMessages.GetTaskPicture;
+import dev.mirror.link.LinkMessages.LaunchApp;
+import dev.mirror.link.LinkMessages.ListApps;
 import dev.mirror.link.LinkMessages.ListTasks;
 import dev.mirror.link.LinkMessages.OpenOnPhone;
 import dev.mirror.link.LinkMessages.OpenSession;
@@ -98,6 +101,9 @@ final class ControlConnection implements ControlLink {
             case CHECK_HIDDEN:
             case GO_BACK:
             case OPEN_ON_PHONE:
+            case LIST_APPS:
+            case GET_APP_ICON:
+            case LAUNCH_APP:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
             default:
@@ -162,6 +168,15 @@ final class ControlConnection implements ControlLink {
                 return true;
             case OPEN_ON_PHONE:
                 if (current.isDrivenBy(this)) current.screen.openOnPhone(((OpenOnPhone) message).task);
+                return true;
+            case LIST_APPS:
+                if (current.isDrivenBy(this)) current.apps.list(((ListApps) message).request);
+                return true;
+            case GET_APP_ICON:
+                if (current.isDrivenBy(this)) current.apps.icon((GetAppIcon) message);
+                return true;
+            case LAUNCH_APP:
+                if (current.isUsedBy(this)) current.apps.launch((LaunchApp) message);
                 return true;
             default: {
                 byte[] control = ((ScrcpyControl) message).message;

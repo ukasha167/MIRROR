@@ -43,6 +43,7 @@ final class Session implements ChildListener {
     private final SessionHome home;
     final SessionTasks tasks;
     final SessionScreen screen;
+    final SessionApps apps;
     private final SessionStatus status;
     private State state = State.STARTING;
     private Child child;
@@ -63,6 +64,7 @@ final class Session implements ChildListener {
         tasks = new SessionTasks(phone.tasks, workers, timers, this::answer);
         sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers);
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
+        apps = new SessionApps(phone.apps, workers, tasks::beforeCovering, this::answer);
         // Reading it is slow, as pictures are, and must not hold up a command.
         status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
         home = new SessionHome(phone.home, tasks::beforeCovering, this::homeStarted);
@@ -270,6 +272,7 @@ final class Session implements ChildListener {
         }
         sound.open(child);
         screen.open(displayId);
+        apps.open(displayId);
         status.open();
         home.open(displayId);
     }
@@ -326,6 +329,7 @@ final class Session implements ChildListener {
         control = null;
         closeConnections();
         screen.end();
+        apps.end();
         sound.end();
         status.end();
         tasks.end(child::stop);
