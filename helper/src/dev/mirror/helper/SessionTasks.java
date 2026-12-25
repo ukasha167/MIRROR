@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
  * The apps for the App Switcher: those on one session's display, and those used on the phone's own screen.
@@ -47,10 +48,12 @@ final class SessionTasks {
     private final Consumer<List<LinkMessage>> answer;
     private final AtomicInteger waiting = new AtomicInteger();
     private volatile int displayId = -1;
+    private final IntConsumer beforeHere;
     private volatile boolean ended;
 
-    /** answer runs on a worker, once for each request. */
-    SessionTasks(AppTasks tasks, TaskWorkers workers, Timers timers, Consumer<List<LinkMessage>> answer) {
+    /** answer runs on a worker, once for each request. beforeHere runs just before a task comes to this display. */
+    SessionTasks(AppTasks tasks, TaskWorkers workers, Timers timers, Consumer<List<LinkMessage>> answer, IntConsumer beforeHere) {
+        this.beforeHere = beforeHere;
         this.tasks = tasks;
         this.workers = workers;
         this.timers = timers;
@@ -88,6 +91,7 @@ final class SessionTasks {
                 tasks.end(app.task);
             } else if (!isHere(app)) {
                 takePictures();
+                beforeHere.accept(app.task);
                 tasks.bringHere(app.task, displayId);
             } else {
                 if (!app.visible) takePictures();

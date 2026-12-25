@@ -61,7 +61,7 @@ final class Session implements ChildListener {
         this.timers = timers;
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
-        tasks = new SessionTasks(phone.tasks, workers, timers, this::answer);
+        tasks = new SessionTasks(phone.tasks, workers, timers, this::answer, this::comesHere);
         sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers);
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
         apps = new SessionApps(phone.apps, workers, tasks::beforeCovering, this::answer);
@@ -132,6 +132,10 @@ final class Session implements ChildListener {
         if (link != control || state == State.ENDED) return;
         sound.macUsed();
         home.request();
+    }
+
+    private void comesHere(int task) {
+        screen.expect(task);
     }
 
     private synchronized void homeStarted(HomeResult result) {

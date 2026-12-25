@@ -57,6 +57,7 @@ final class SessionScreen {
     private volatile boolean ended;
     private Runnable stopWatching = () -> {};
     private FrontApp sent;
+    private static final int[] UNSURE = {-1, -1};
     private int[] bars = NO_BARS;
     /** The space that each task has now. */
     private final Map<Integer, int[]> reserved = new HashMap<>();
@@ -106,6 +107,18 @@ final class SessionScreen {
                 answer(new BarsReserved(outcome(e), SessionTasks.detail(e)));
             }
         });
+    }
+
+    /**
+     * Just before a task comes from the phone's own screen, on the worker that moves it. Without this the app shows
+     * first as on the phone, and then moves down to make room for the bars.
+     */
+    void expect(int task) {
+        if (ended || bars[0] + bars[1] == 0) return;
+        guarded("No space for bars before the move", () -> screen.reserve(task, bars[0], bars[1]));
+        // Not sure yet: Android knows no place of an app that has ended. The next look gives it again, or takes it
+        // back when the task did not come.
+        reserved.put(task, UNSURE);
     }
 
     void checkHidden() {

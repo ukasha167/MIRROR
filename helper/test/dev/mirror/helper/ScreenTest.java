@@ -10,6 +10,8 @@ import dev.mirror.link.LinkMessages.OpenedOnPhone;
 import dev.mirror.link.LinkMessages.PhoneStatus;
 import dev.mirror.link.LinkMessages.PhoneStyle;
 import dev.mirror.link.LinkMessages.ReserveBars;
+import dev.mirror.link.LinkMessages.TaskAction;
+import dev.mirror.link.LinkMessages.TaskCommand;
 import dev.mirror.link.LinkMessages.TaskOutcome;
 import java.util.ArrayDeque;
 import java.util.List;
@@ -119,6 +121,24 @@ public final class ScreenTest {
         Check.equal(List.of("reserve 11 118 63", "reserve 12 118 63"), test.screen.calls);
         test.reserve(100, 50);
         Check.equal(List.of("reserve 11 100 50", "reserve 12 100 50"), test.screen.calls.subList(2, 4));
+    }
+
+    public static void anAppFromThePhoneHasItsSpaceBeforeItComes() {
+        ScreenTest test = new ScreenTest();
+        test.reserve(118, 63);
+        test.tasks.openOnPhone(11, "com.example.maps", 0);
+        test.session.tasks.command(new TaskCommand(1, 11, TaskAction.BRING_TO_FRONT));
+        test.run();
+        Check.equal(List.of("here " + OURS + " 11"), test.tasks.calls);
+        Check.equal(List.of("reserve 11 118 63"), test.screen.calls);
+        // Android refused the move: on the phone it needs no space.
+        test.change();
+        Check.equal(List.of("reserve 11 118 63", "reserve 11 0 0"), test.screen.calls);
+        test.session.tasks.command(new TaskCommand(2, 11, TaskAction.BRING_TO_FRONT));
+        test.run();
+        test.show(11, "com.example.maps");
+        test.change();
+        Check.equal(List.of("reserve 11 118 63", "reserve 11 118 63"), test.screen.calls.subList(2, test.screen.calls.size()));
     }
 
     public static void anAppThatLeavesGivesTheSpaceBack() {
