@@ -52,6 +52,8 @@ public struct UsbPairing: Sendable {
     /// the phone has none or another build.
     func ensureHelper(for phone: PairedPhone) async throws -> UInt16 {
         var answer = try? await startHelper(serial: phone.serial)
+        // A cancelled start has no answer either, and must not install anything.
+        try Task.checkCancellation()
         if answer?.version != files.version {
             try await install(serial: phone.serial)
             answer = try await startHelper(serial: phone.serial)

@@ -169,4 +169,45 @@ struct LinkFinderTests {
         await watching.value
         #expect(await adb.forwards.isEmpty)
     }
+
+    @Test("USB: a search that replaces another one waits for the same start of the helper")
+    func sharedStart() async throws {
+        let certificate = try MacIdentity().certificate
+        let adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(certificate)], localPort: 6001)
+        var phone = phone
+        phone.certificate = certificate
+        let finder = UsbFinder(adb: adb, files: linkHelperFiles, clock: LinkTestClock())
+        let attached = LinkBox(false)
+        let watching = Task { await finder.watch { attached.value = true } }
+        await adb.show("SER1 device usb:1")
+        #expect(await linkEventually { attached.value })
+
+        await adb.hold(true)
+        let first = Task { [phone] in try await all(finder, phone) }
+        #expect(await linkEventually { await adb.log == ["start"] })
+        first.cancel()
+        _ = try? await first.value
+        let second = Task { [phone] in try await all(finder, phone) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(await adb.log == ["start"], "the helper is started once")
+
+        // Paired again meanwhile: the old start would answer for the old pairing.
+        let other = Task { [self] in try await all(finder, self.phone) }
+        #expect(await linkEventually { await adb.log == ["start", "start"] })
+        await adb.hold(false)
+        #expect(try await second.value.count == 1)
+        await #expect(throws: (any Error).self) { try await other.value }
+
+        // "Forget This Phone": nothing goes on that could bring the helper back.
+        await adb.hold(true)
+        let before = await adb.log.count
+        let last = Task { [phone] in try await all(finder, phone) }
+        #expect(await linkEventually { await adb.log.count == before + 1 })
+        await finder.endStarts()
+        await adb.hold(false)
+        _ = try? await last.value
+        #expect(await adb.log.count == before + 1)
+        watching.cancel()
+        await watching.value
+    }
 }

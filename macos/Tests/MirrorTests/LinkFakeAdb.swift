@@ -52,13 +52,18 @@ actor LinkFakeAdb: AdbBridge {
         if let answers { self.answers = answers }
     }
 
-    func run(_ command: String, serial: String) -> String {
+    /// While true, `start` and the like do not return.
+    private var isHeld = false
+    func hold(_ isHeld: Bool) { self.isHeld = isHeld }
+
+    func run(_ command: String, serial: String) async throws -> String {
         if command.hasPrefix("getprop") { return unlocked }
         if command.hasSuffix(" look") {
             log.append("look")
             return look
         }
         log.append(String(command.split(separator: " ").last ?? ""))
+        while isHeld { try await Task.sleep(for: .milliseconds(2)) }
         return answers.count > 1 ? answers.removeFirst() : answers.first ?? ""
     }
 

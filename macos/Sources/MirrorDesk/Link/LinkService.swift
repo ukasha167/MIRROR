@@ -13,6 +13,7 @@ public struct LinkService: Sendable {
 
     public let link: PhoneLink
     private let pairing: UsbPairing
+    private let usb: UsbFinder
     private let store: any PairingStore
 
     /// `addresses` holds the phone's last Wi-Fi address, which adb reads over the cable.
@@ -26,11 +27,13 @@ public struct LinkService: Sendable {
         link = PhoneLink(store: store, finders: [usb, SavedAddressFinder(store: addresses)] + finders,
                          triggers: [usb] + triggers, sleep: sleep, build: build ?? "dev")
         pairing = UsbPairing(adb: adb, files: files)
+        self.usb = usb
         self.store = store
     }
 
     /// Pairs the phone on the cable and starts to use it. Replaces an older pairing on both sides.
     public func pair(serial: String, model: String?, onStep: @Sendable (PairingStep) -> Void = { _ in }) async throws {
+        await usb.endStarts()
         _ = try await pairing.pair(AttachedPhone(serial: serial, model: model), store: store, onStep: onStep)
         try await link.loadPairing()
     }
@@ -42,12 +45,14 @@ public struct LinkService: Sendable {
     /// phone. The link stays ready for another phone.
     func forget(serial: String?) async throws {
         try await link.forget()
+        await usb.endStarts()
         if let serial { try await pairing.remove(serial: serial) }
     }
 
     /// Ends the link for good and deletes the helper, its files and the pairing from the phone.
     public func removeFromPhone(serial: String) async throws {
         await link.stop()
+        await usb.endStarts()
         try await pairing.remove(serial: serial)
     }
 
