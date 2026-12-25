@@ -40,10 +40,11 @@ final class Daemon {
         certificate = Base64.getEncoder().encodeToString(identity.phone.getEncoded());
         Timers timers = new SystemTimers();
         children = new ScrcpyStarter(files, timers);
-        home = new HomeLauncher(timers);
         AndroidTasks tasks = new AndroidTasks();
+        AndroidScreen screen = new AndroidScreen(tasks);
+        home = new HomeLauncher(timers, screen::showHome);
         SystemCommand command = new SystemCommand(timers);
-        PhoneParts phone = new PhoneParts(home, tasks, new AndroidScreen(tasks), new AndroidData(command),
+        PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
             new AndroidSound(command), new AndroidApps(command, timers));
         helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);

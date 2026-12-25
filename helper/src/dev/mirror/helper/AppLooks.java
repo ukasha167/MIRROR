@@ -30,7 +30,15 @@ final class AppLooks {
         }
     }
 
-    static Context systemContext() throws ReflectiveOperationException {
+    private static Context system;
+
+    /** Made once: each new ActivityThread would take the place of the one before. */
+    static synchronized Context systemContext() throws ReflectiveOperationException {
+        if (system == null) system = newSystemContext();
+        return system;
+    }
+
+    private static Context newSystemContext() throws ReflectiveOperationException {
         // ActivityThread makes a Handler, which needs a Looper. Nothing ever waits for its messages.
         if (Looper.myLooper() == null) Looper.prepare();
         Class<?> type = Class.forName("android.app.ActivityThread");

@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
 /** Runs Android's own command for starting an activity, one short process for each call. */
@@ -23,16 +24,23 @@ final class HomeLauncher implements HomeScreen {
 
     private final Timers timers;
     private final IntFunction<List<String>> command;
+    private final IntConsumer reorder;
     private final Set<Process> running = new HashSet<>();
     private boolean stopped;
 
-    HomeLauncher(Timers timers) {
-        this(timers, HomeLauncher::command);
+    /**
+     * reorder puts a Home that runs already in front, at once and without Android's animation. That one takes 0.25 s
+     * and shows the last app sliding away, also over an app that the user opens meanwhile. The command cannot turn
+     * it off: Android ignores FLAG_ACTIVITY_NO_ANIMATION when the wallpaper comes up too.
+     */
+    HomeLauncher(Timers timers, IntConsumer reorder) {
+        this(timers, HomeLauncher::command, reorder);
     }
 
     /** Tests run another command. */
-    HomeLauncher(Timers timers, IntFunction<List<String>> command) {
+    HomeLauncher(Timers timers, IntFunction<List<String>> command, IntConsumer reorder) {
         this.timers = timers;
+        this.reorder = reorder;
         this.command = command;
     }
 
@@ -47,7 +55,15 @@ final class HomeLauncher implements HomeScreen {
 
     @Override
     public void open(int displayId, Consumer<HomeResult> answer) {
-        Threads.start("home", () -> answer.accept(run(command.apply(displayId))));
+        Threads.start("home", () -> {
+            try {
+                reorder.accept(displayId);
+            } catch (RuntimeException e) {
+                Trace.log("Home comes with Android's animation", e);
+            }
+            // Starts Home where there is none. One in front hears that the user pressed Home.
+            answer.accept(run(command.apply(displayId)));
+        });
     }
 
     /** Ends what still runs, for a helper that stops. */

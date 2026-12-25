@@ -110,7 +110,7 @@ public final class HomeTest {
     }
 
     private static HomeLauncher shell(Timers timers, String script) {
-        return new HomeLauncher(timers, display -> Arrays.asList("/bin/sh", "-c", script, "sh", "" + display));
+        return new HomeLauncher(timers, display -> Arrays.asList("/bin/sh", "-c", script, "sh", "" + display), display -> {});
     }
 
     public static void aProcessIsReadToItsEnd() throws Exception {
@@ -119,8 +119,21 @@ public final class HomeTest {
         // More than a pipe holds.
         Check.equal(OPENED, run(shell(timers, "head -c 300000 /dev/zero")));
         Check.equal(HomeOutcome.NOT_INSTALLED, run(shell(timers, "echo Error type 3 >&2; exit 1")).outcome);
-        HomeLauncher none = new HomeLauncher(timers, display -> List.of("/no/such/program"));
+        HomeLauncher none = new HomeLauncher(timers, display -> List.of("/no/such/program"), display -> {});
         Check.equal(HomeOutcome.FAILED, run(none).outcome);
+    }
+
+    public static void aHomeThatRunsComesToTheFrontFirst() throws Exception {
+        List<String> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        HomeLauncher launcher = new HomeLauncher(new SystemTimers(), display -> {
+            order.add("command " + display);
+            return List.of("/bin/sh", "-c", "true");
+        }, display -> {
+            order.add("reorder " + display);
+            throw new UnsupportedOperationException("an older Android");
+        });
+        Check.equal(OPENED, run(launcher));
+        Check.equal(List.of("reorder 57", "command 57"), order);
     }
 
     public static void aProcessThatHangsIsEnded() throws Exception {

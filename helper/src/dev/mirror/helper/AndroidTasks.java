@@ -130,25 +130,44 @@ final class AndroidTasks implements AppTasks {
             task, ANY_SNAPSHOT, ANY_RESOLUTION);
     }
 
+    /**
+     * A change without a transition. moveTaskToFront would slide the app in over the phone's wallpaper, whatever
+     * its options say (seen on Android 17), and the Mac moves the app itself.
+     */
     @Override
     public void bringToFront(int task) {
-        Hidden.call(activityTasks(), "moveTaskToFront",
-            new Class<?>[] {Hidden.type("android.app.IApplicationThread"), String.class, int.class, int.class, Bundle.class},
-            null, SHELL, task, 0, null);
+        for (Object info : tasks(NO_DISPLAY)) {
+            if ((int) Hidden.field(info, "taskId") != task) continue;
+            Object change = Hidden.create(CHANGE);
+            reorder(change, Hidden.field(info, "token"), true);
+            apply(change);
+            return;
+        }
     }
 
     @Override
     public void bringHere(int task, int displayId) {
-        openFromRecents(task, displayId);
+        // An app that runs moves without Android's animation, which would show the phone's wallpaper around it.
+        if (runsOnPhone(task)) {
+            Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, displayId);
+            bringToFront(task);
+        } else {
+            openFromRecents(task, displayId);
+        }
         // Android puts its own launcher under the app, so over Mirror Home. The user would see it after the app.
         Object change = Hidden.create(CHANGE);
         boolean hasLauncher = false;
         for (Object info : tasks(displayId)) {
             if ((int) Hidden.field(info, "displayId") != displayId || app(info) != null || isMirrorHome(info)) continue;
-            toBack(change, Hidden.field(info, "token"));
+            reorder(change, Hidden.field(info, "token"), false);
             hasLauncher = true;
         }
         if (hasLauncher) apply(change);
+    }
+
+    private boolean runsOnPhone(int task) {
+        for (Object info : tasks(PHONE_DISPLAY)) if ((int) Hidden.field(info, "taskId") == task) return true;
+        return false;
     }
 
     /** As the phone's own Recents do it. It also starts an app that has ended. */
@@ -157,8 +176,8 @@ final class AndroidTasks implements AppTasks {
         Hidden.call(activityTasks(), "startActivityFromRecents", new Class<?>[] {int.class, Bundle.class}, task, options);
     }
 
-    private static void toBack(Object change, Object token) {
-        Hidden.call(change, "reorder", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, false);
+    private static void reorder(Object change, Object token, boolean toFront) {
+        Hidden.call(change, "reorder", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, toFront);
     }
 
     @Override
@@ -174,7 +193,7 @@ final class AndroidTasks implements AppTasks {
         if (token == null) return;
         // Both before the move, so that a missing call leaves the task where it is.
         Object change = Hidden.create(CHANGE);
-        toBack(change, token);
+        reorder(change, token, false);
         windowOrganizer();
         Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, PHONE_DISPLAY);
         apply(change);
