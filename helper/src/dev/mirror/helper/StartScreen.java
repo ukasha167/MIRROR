@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 
 /**
  * The colour behind the icon that Android shows while an app starts. The Mac paints the same one until the first
@@ -19,6 +20,8 @@ final class StartScreen {
     private static final int[] WANTED = {android.R.attr.windowSplashScreenBackground, android.R.attr.windowBackground};
     private static final int LIGHT = Color.WHITE;
     private static final int DARK = 0xFF121212;
+    /** Pixels of the small copy of a picture. */
+    private static final int SIDE = 40;
 
     private StartScreen() {}
 
@@ -50,19 +53,26 @@ final class StartScreen {
             int splash = values.getColor(0, 0);
             if (splash != 0) return splash;
             Drawable background = values.getDrawable(1);
-            if (background == null) return 0;
-            return background instanceof ColorDrawable ? ((ColorDrawable) background).getColor() : middle(background);
+            return background == null ? 0 : colour(background);
         } finally {
             values.recycle();
         }
     }
 
-    private static int middle(Drawable picture) {
-        Bitmap small = Bitmap.createBitmap(9, 9, Bitmap.Config.ARGB_8888);
+    /** As SystemUI: the lowest layer counts, because an app may put its logo on top. Of a picture, the colour with the most pixels. */
+    private static int colour(Drawable background) {
+        if (background instanceof LayerDrawable && ((LayerDrawable) background).getNumberOfLayers() > 0) {
+            Drawable lowest = ((LayerDrawable) background).getDrawable(0);
+            return lowest == null ? 0 : colour(lowest);
+        }
+        if (background instanceof ColorDrawable) return ((ColorDrawable) background).getColor();
+        Bitmap small = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888);
         try {
-            picture.setBounds(0, 0, 9, 9);
-            picture.draw(new Canvas(small));
-            return small.getPixel(1, 1);
+            background.setBounds(0, 0, SIDE, SIDE);
+            background.draw(new Canvas(small));
+            int[] pixels = new int[SIDE * SIDE];
+            small.getPixels(pixels, 0, SIDE, 0, 0, SIDE, SIDE);
+            return MainColour.of(pixels);
         } finally {
             small.recycle();
         }

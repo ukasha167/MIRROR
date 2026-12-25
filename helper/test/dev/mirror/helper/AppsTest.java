@@ -111,6 +111,12 @@ public final class AppsTest {
         Check.equal(TaskOutcome.NOT_SUPPORTED, link.last(AppList.class).outcome);
     }
 
+    public static void startColourIsTheOneWithTheMostPixels() {
+        Check.equal(0, MainColour.of(new int[0]));
+        // A logo in the middle of a dark page, and pixels that differ by the noise of a picture.
+        Check.equal(0xFF202124, MainColour.of(new int[] {0xFF202124, 0xFFDB4437, 0xFFDB4437, 0xFF212225, 0xFF202124, 0xFF4285F4}));
+    }
+
     public static void cornerOfTheIconShape() {
         // A shape that covers everything outside of the corners. The corner of a circle ends after 14.6%.
         Check.equal(500, IconShape.corner((x, y) -> Math.hypot(x - 0.5, y - 0.5) <= 0.5));

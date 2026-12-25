@@ -36,8 +36,8 @@ final class AndroidApps implements AppCatalog {
      * FLAG_ACTIVITY_NO_ANIMATION, because the Mac animates the app itself.
      */
     private static final String LAUNCH_FLAGS = "0x10210000";
-    /** Goes into each hash, so that the Mac asks again for icons that an older helper drew. */
-    private static final String DRAWN_AS = "square-2";
+    /** Goes into each hash, so that the Mac asks again for icons and start colours that an older helper read. */
+    private static final String DRAWN_AS = "square-3";
 
     private final SystemCommand command;
     private final Timers timers;
