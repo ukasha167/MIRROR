@@ -128,8 +128,11 @@ struct SwitcherCheck {
         return window.seenCards ?? []
     }
 
-    /// `expected` are the apps, front first. Mirror Home must not be one of them.
-    private func check(_ cards: [MirrorWindowController.SeenCard], _ expected: [Int]) throws {
+    /// `expected` are the apps, front first. The phone's own apps come after them, and are not looked at.
+    /// Mirror Home must not be one of them.
+    private func check(_ all: [MirrorWindowController.SeenCard], _ expected: [Int]) throws {
+        let cards = all.prefix(expected.count)
+        guard !all.contains(where: { $0.package == "dev.mirror.companion" }) else { throw CheckFailure("Mirror Home has a card") }
         guard cards.map(\.task) == expected else { throw CheckFailure("\(cards.count) cards, or in another order. Expected \(expected.count)") }
         for card in cards {
             guard let picture = card.picture else { throw CheckFailure("\(card.name) has no picture") }

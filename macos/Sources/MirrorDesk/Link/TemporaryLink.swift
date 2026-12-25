@@ -56,5 +56,8 @@ public struct TemporaryLink: Sendable {
         return nil
     }
 
+    /// Pixels for each 160 dp of the phone's own screen. After `screen`.
+    public func dpi() async -> Double? { await link.phone?.screen?.dpi }
+
     public func remove() async throws { try await service.removeFromPhone(serial: phone.serial) }
 }

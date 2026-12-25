@@ -31,11 +31,12 @@ extension MirrorWindowController {
     package func pressHome() { send(.home) }
 
     // For `screen-check`.
-    package func phoneLearned(_ look: PhoneLook) {
-        phoneLearned(name: nil, size: nil, corner: look.corner.map { CGFloat($0) }, hole: look.hole, resizes: false)
+    package func phoneLearned(_ look: PhoneLook, dpi: Double?) {
+        phoneLearned(name: nil, size: nil, dpi: dpi, corner: look.corner.map { CGFloat($0) }, hole: look.hole, resizes: false)
     }
     package var frontApp: FrontApp? { screen.front }
     package var phoneStatus: PhoneStatus? { screen.status }
+    package var phoneStyle: PhoneStyle? { screen.style }
     package var hasBars: Bool { screen.hasBars }
     package var isScreenHidden: Bool { screen.isHidden }
     /// What the next session would open.

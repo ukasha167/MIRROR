@@ -94,8 +94,8 @@ struct HomeCheck {
         try await Task.sleep(for: .seconds(1))
         try desk.save("search")
         try await desk.expect(Self.home, "before a touch")
-        // The first result: 130 dp from the top, under the search field.
-        desk.touch(x: Self.size.width / 2, y: 130 * Self.size.dpi / 160)
+        // The first result: the first icon of the grid, under the search field.
+        desk.touch(x: 88 * Self.size.dpi / 160, y: 130 * Self.size.dpi / 160)
         if let display = desk.shownDisplay { try await tasks.note(Calculator.package, on: display) }
         try await desk.expect(Calculator.package + "/", "after a touch on its icon")
         try await Task.sleep(for: .seconds(1))

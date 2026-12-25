@@ -36,7 +36,7 @@ struct ScreenCheck {
             phoneSize: await temporary.screen(), isMain: true, session: LinkWindowSession(link: temporary.link))
         window.onStatus = { print("note: \($0)") }
         do {
-            window.phoneLearned(try await temporary.service.look(serial: temporary.phone.serial))
+            window.phoneLearned(try await temporary.service.look(serial: temporary.phone.serial), dpi: await temporary.dpi())
             try await run(window, tasks)
         } catch {
             // First: the end of the window moves them to the phone's own screen.
@@ -66,6 +66,14 @@ struct ScreenCheck {
             print("ok: battery \(status.battery), charging \(status.charging), Wi-Fi \(status.wifi), mobile \(status.mobile), "
                 + "24 hours \(status.clock24), time zone \(status.timeZone.isEmpty ? "missing" : "known")")
         }
+        try await wait("the phone's text size and colours") { window.phoneStyle != nil }
+        guard let style = window.phoneStyle, style.textScale > 0, style.backArrow != 0, style.backDisc != 0 else {
+            throw CheckFailure("the phone does not know its text size or its colours")
+        }
+        guard let density = window.wantedDisplay?.dpi, try await shell("wm", "density").contains("\(density)") else {
+            throw CheckFailure("the display has not the phone's density")
+        }
+        print("ok: text \(style.textScale)%, number in the battery \(style.batteryPercent), density \(density) as on the phone")
         try await wait("space for the bars") { window.hasBars }
         try await spaces(window, display, "home")
 
@@ -88,6 +96,11 @@ struct ScreenCheck {
         }
         try await wait("Mirror Home after the app left") { window.frontApp?.task == 0 }
         let onPhone = try await sources(on: 0)
+        window.pressRecents()
+        try await wait("the phone's app in the switcher") { window.seenCards?.contains { $0.task == calculator } ?? false }
+        window.chooseCard(task: calculator)
+        try await wait("the app back from the phone") { window.frontApp.map { Int($0.task) == calculator } ?? false }
+        print("ok: the switcher has the phone's app and brings it back")
         try await tasks.end(calculator)
         guard onPhone.isEmpty else { throw CheckFailure("the phone's own screen has space for the Mac's bars") }
         print("ok: an app opened on the phone and gave its space back")
