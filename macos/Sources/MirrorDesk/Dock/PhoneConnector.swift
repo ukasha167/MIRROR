@@ -30,7 +30,10 @@ final class PhoneConnector {
     private var watchers: [Task<Void, Never>] = []
 
     // The cable (see PhoneConnector+Cable.swift).
-    var charging = false
+    var seen = UsbPhones.Seen()
+    /// adb's list. Nil until the adb server has answered.
+    var attached: [AttachedPhone]?
+    var lostCheck: Task<Void, Never>?
     /// The phone on the cable that adb can use.
     var serial: String?
     var model: String?
@@ -81,7 +84,7 @@ final class PhoneConnector {
     }
 
     func stop() {
-        for task in watchers + [alarm, retry, ending, unlockCheck].compactMap({ $0 }) { task.cancel() }
+        for task in watchers + [alarm, retry, ending, unlockCheck, lostCheck].compactMap({ $0 }) { task.cancel() }
     }
 
     // MARK: - Facts

@@ -133,6 +133,25 @@ struct PhoneConnectorTests {
         }
     }
 
+    @Test("adb does not list a phone that macOS sees: the user is asked to plug it in again, not told about Wi-Fi")
+    func lostCable() async throws {
+        try await bench { bench in
+            #expect(await linkEventually { await MainActor.run { bench.connector.attached != nil } })
+            bench.connector.usbChanged(.init(debugging: true))
+            #expect(bench.connector.screen?.title == "Connect your phone", "adb gets a moment first")
+            let end = bench.clock.now + PhoneConnector.listTime
+            #expect(await linkEventually { bench.clock.waits.contains(end) })
+            bench.clock.advance(PhoneConnector.listTime)
+            #expect(await bench.shows("Plug the cable in again"))
+            // Out and in again. macOS tells both later than adb.
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("Setting up your phone"))
+            bench.connector.usbChanged(.init())
+            bench.connector.usbChanged(.init(debugging: true))
+            #expect(bench.connector.facts.cable == .ready)
+        }
+    }
+
     @Test("A failed set-up says why, and the cable or the button starts it again")
     func failure() async throws {
         try await bench { bench in

@@ -53,6 +53,7 @@ public final class ScreenGallery {
             ("other-wifi", away(.notConnected) { $0.network = .other }),
             ("pair-again", away(.helper(.unpaired)) { $0.cable = .ready }),
             ("charging", facts { $0.cable = .chargingOnly }), ("allow", facts { $0.cable = .notAllowed }),
+            ("cable-lost", facts { $0.cable = .lost }),
             ("first-start", ConnectFacts()), ("set-up", facts { $0.setUp = .step(.pairing) }), ("set-up-done", facts { $0.setUp = .done }),
             ("wrong", facts { $0.isReachable = true; $0.failures = 3 }), ("paused", facts { $0.isPaused = true }),
         ]

@@ -15,7 +15,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     private var tools = (adb: "", server: "")
     /// Comes back when the window opens again.
     private var lastApp: String?
-    private var charging: ChargingPhones?
+    private var usb: UsbPhones?
     private var transfers: AnyCancellable?
     private var networks: AnyCancellable?
     private var watchers: [any NSObjectProtocol] = []
@@ -55,9 +55,9 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         showWindow()
-        let charging = ChargingPhones { [weak self] isCharging in Task { @MainActor in self?.connector.chargingChanged(isCharging) } }
-        charging.start()
-        self.charging = charging
+        let usb = UsbPhones { [weak self] seen in Task { @MainActor in self?.connector.usbChanged(seen) } }
+        usb.start()
+        self.usb = usb
         transfers = desk.$transfer.sink { [weak self] _ in
             // The published value changes after this.
             Task { @MainActor in NSApp.dockTile.badgeLabel = self?.desk.transferBadge }
@@ -77,7 +77,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     public func applicationWillTerminate(_ notification: Notification) {
         savePlace()
-        charging?.stop()
+        usb?.stop()
         connector.stop()
     }
 

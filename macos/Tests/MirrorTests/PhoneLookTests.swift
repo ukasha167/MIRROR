@@ -72,6 +72,8 @@ struct PhoneLookTests {
         (0x04e8, [[8, 6, 0x62]], false), (0x0b05, [[3, 1, 1]], false), (0x05ac, [[6, 1, 1]], false),
     ] as [(Int, [[Int]], Bool)])
     func charging(vendor: Int, interfaces: [[Int]], isPhone: Bool) {
-        #expect(ChargingPhones.Device(vendor: vendor, interfaces: interfaces).isChargingPhone == isPhone)
+        let device = UsbPhones.Device(vendor: vendor, interfaces: interfaces)
+        #expect(device.isChargingPhone == isPhone)
+        #expect(device.offersDebugging == interfaces.contains([0xff, 0x42, 1]))
     }
 }

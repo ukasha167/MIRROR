@@ -124,6 +124,9 @@ struct ConnectScreen: Equatable, Sendable {
                           text: "Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\".")
         case .neverUnlocked:
             ConnectScreen(symbol: "lock.open", title: "Unlock your phone once", text: "After a restart nothing runs on it before that.")
+        case .lost:
+            ConnectScreen(symbol: "cable.connector.slash", title: "Plug the cable in again",
+                          text: "The phone is on the cable, but it does not answer this Mac. Unplug it and connect it again.")
         case .several:
             ConnectScreen(symbol: "smartphone", title: "Two phones are connected", text: "Unplug the one that you do not want to use.")
         }

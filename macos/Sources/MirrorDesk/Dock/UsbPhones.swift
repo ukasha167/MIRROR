@@ -2,9 +2,16 @@ import Foundation
 import IOKit
 import IOKit.usb
 
-/// Notices a phone on USB that offers no USB debugging, which adb cannot see. IOKit tells each change, so
-/// nothing polls.
-final class ChargingPhones: @unchecked Sendable {
+/// What macOS sees on USB, whatever adb says: a phone without USB debugging, which adb cannot see, and one
+/// with it, which adb can lose. IOKit tells each change, so nothing polls.
+final class UsbPhones: @unchecked Sendable {
+    struct Seen: Equatable, Sendable {
+        /// A phone that draws power and offers no USB debugging.
+        var charging = false
+        /// A phone that offers USB debugging, so adb should list it.
+        var debugging = false
+    }
+
     /// One device on USB, as far as it matters here.
     struct Device: Equatable {
         var vendor: Int
@@ -25,20 +32,22 @@ final class ChargingPhones: @unchecked Sendable {
             Self.phoneMakers.contains(vendor) && !interfaces.contains(Self.adb)
                 && !interfaces.contains { $0.first == Self.disks || $0.first == Self.keyboardsAndMice }
         }
+
+        var offersDebugging: Bool { interfaces.contains(Self.adb) }
     }
 
     private let queue = DispatchQueue(label: "dev.mirror.usb")
-    private let onChange: @Sendable (Bool) -> Void
+    private let onChange: @Sendable (Seen) -> Void
     private var port: IONotificationPortRef?
     private var iterators: [io_iterator_t] = []
     private var check: DispatchWorkItem?
-    private var last = false
+    private var last = Seen()
 
     /// A phone shows its interfaces one after the other, and adb needs a moment too.
     private static let settling = DispatchTimeInterval.seconds(2)
 
     /// `onChange` runs on a queue of its own, only when the answer changes.
-    init(onChange: @escaping @Sendable (Bool) -> Void) { self.onChange = onChange }
+    init(onChange: @escaping @Sendable (Seen) -> Void) { self.onChange = onChange }
 
     func start() {
         queue.async { [self] in
@@ -50,7 +59,7 @@ final class ChargingPhones: @unchecked Sendable {
                 let me = Unmanaged.passUnretained(self).toOpaque()
                 let result = IOServiceAddMatchingNotification(port, kind, IOServiceMatching("IOUSBHostDevice"), { me, iterator in
                     guard let me else { return }
-                    Unmanaged<ChargingPhones>.fromOpaque(me).takeUnretainedValue().changed(iterator)
+                    Unmanaged<UsbPhones>.fromOpaque(me).takeUnretainedValue().changed(iterator)
                 }, me, &iterator)
                 guard result == KERN_SUCCESS else { continue }
                 iterators.append(iterator)
@@ -76,7 +85,8 @@ final class ChargingPhones: @unchecked Sendable {
         check?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            let now = Self.devices().contains(where: \.isChargingPhone)
+            let devices = Self.devices()
+            let now = Seen(charging: devices.contains(where: \.isChargingPhone), debugging: devices.contains(where: \.offersDebugging))
             guard now != last else { return }
             last = now
             onChange(now)

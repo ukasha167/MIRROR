@@ -4,6 +4,8 @@ import MirrorLink
 extension PhoneConnector {
     /// Between two looks whether a restarted phone was unlocked. Android does not tell it over the cable.
     static let unlockPause = Duration.seconds(3)
+    /// adb gets this long to list a phone that macOS sees with USB debugging on.
+    static let listTime = Duration.seconds(2)
     private static let longestPause = Duration.seconds(60)
 
     /// Follows adb's list until it is cancelled.
@@ -18,27 +20,44 @@ extension PhoneConnector {
             } catch {
                 // The adb server ended or did not start.
             }
+            attached = nil
             if Task.isCancelled { return }
             try? await clock.sleep(until: clock.now + pause)
             pause = min(pause * 2, Self.longestPause)
         }
     }
 
-    func chargingChanged(_ isCharging: Bool) {
-        charging = isCharging
+    func usbChanged(_ now: UsbPhones.Seen) {
+        seen = now
         // adb knows better.
-        if facts.cable == .none || facts.cable == .chargingOnly { cableChanged(to: isCharging ? .chargingOnly : .none) }
+        if serial == nil { judge() }
     }
 
     private func listChanged(_ list: [AttachedPhone]) {
-        let onCable = list.filter(\.isOnCable)
+        attached = list
+        judge()
+    }
+
+    private func judge() {
+        let onCable = (attached ?? []).filter(\.isOnCable)
         let usable = onCable.filter { $0.state == "device" }
         unlockCheck?.cancel()
+        lostCheck?.cancel()
         guard let phone = usable.first, usable.count == 1 else {
             serial = nil
             // adb has other states for a moment, such as "offline" while a phone starts.
             let isWaiting = onCable.contains { $0.state == "unauthorized" || $0.state == "authorizing" }
-            return cableChanged(to: usable.count > 1 ? .several : isWaiting ? .notAllowed : charging && onCable.isEmpty ? .chargingOnly : .none)
+            if usable.count > 1 { return cableChanged(to: .several) }
+            if isWaiting { return cableChanged(to: .notAllowed) }
+            if seen.charging, onCable.isEmpty { return cableChanged(to: .chargingOnly) }
+            guard seen.debugging, attached != nil else { return cableChanged(to: .none) }
+            if facts.cable != .lost { cableChanged(to: .none) }
+            let end = clock.now + Self.listTime
+            lostCheck = Task { [weak self, clock] in
+                do { try await clock.sleep(until: end) } catch { return }
+                if self?.attached != nil { self?.cableChanged(to: .lost) }
+            }
+            return
         }
         (serial, model) = (phone.serial, phone.model)
         unlockCheck = Task { [weak self] in await self?.waitForUnlock(phone.serial) }
