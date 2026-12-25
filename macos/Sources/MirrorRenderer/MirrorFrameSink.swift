@@ -14,10 +14,13 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private var visible = true
     private var closed = false
 
-    private enum Blur { case none, held, untilNewSize, untilRest }
+    private enum Blur { case none, held, untilNewSize, untilRest, untilHome }
     private var blur = Blur.none
     /// While `untilRest`.
     private var rest: LayoutRest?
+    /// The app that goes Home, and Home as it was before, for the wait until the phone shows it.
+    private var leaving: PictureSample?
+    private var home: PictureSample?
     /// Until this time the blur gets less, and follows the pictures.
     private var opensUntil = 0.0
     /// What the blurred copies show.
@@ -37,6 +40,8 @@ public final class MirrorFrameSink: @unchecked Sendable {
     private static let coveredTime = 0.2
     /// A smaller part of the points is noise, or nothing that a blur would show.
     private static let leastChange = 0.002
+    /// More than this part of the points changed: another screen.
+    private static let otherScreen = 0.25
 
     init(layer: CALayer) { self.layer = layer }
 
@@ -93,6 +98,35 @@ public final class MirrorFrameSink: @unchecked Sendable {
                 open(on: newest, after: Self.coveredTime)
             }
         }
+    }
+
+    // The way Home
+
+    /// The app on screen goes Home. Its pictures are not what comes next.
+    func leaveApp() {
+        lock.withLock { leaving = newest.flatMap { PictureSample($0) } }
+    }
+
+    /// Shows `cover` until the phone shows Home, which then comes out of the blur. `home`: how it looked before.
+    func awaitHome(behind cover: CGImage, like home: PictureSample?) {
+        lock.withLock {
+            guard !closed, let newest else { return }
+            self.home = home
+            change { curtain.cover(with: cover) }
+            if isHome(newest) { change { open(on: newest) } } else { blur = .untilHome }
+        }
+    }
+
+    /// The phone shows no Home, or one that looks like the app.
+    func stopAwaitingHome() {
+        lock.withLock { if blur == .untilHome { endBlur() } }
+    }
+
+    /// Android sends more pictures of the app before Home, and some of the change between them.
+    private func isHome(_ picture: CVPixelBuffer) -> Bool {
+        guard let leaving, let sample = PictureSample(picture) else { return true }
+        let change = sample.change(from: leaving)
+        return home.map { sample.change(from: $0) < change } ?? (change > Self.otherScreen)
     }
 
     var isBlurred: Bool { lock.withLock { blur != .none } }
@@ -156,6 +190,7 @@ public final class MirrorFrameSink: @unchecked Sendable {
             fade.duration = Self.fadeTime
             layer.add(fade, forKey: kCATransition)
         }
+        if blur == .untilHome, isHome(picture) { open(on: picture) }
         if blur == .none, now() < opensUntil { follow(picture) }
         layer.contents = surface
         CATransaction.commit()

@@ -78,6 +78,19 @@ public final class MirrorSurfaceView: NSView {
     /// The first picture of a session comes in blurred and gets sharp.
     public func sharpenPicture() { if !reducesMotion() { frames.sharpen() } }
 
+    /// The app on screen goes Home.
+    package func leaveApp() { frames.leaveApp() }
+
+    /// `cover` hides everything until the phone shows Home, or until `stopAwaitingHome`.
+    package func awaitHome(behind cover: CGImage, like home: HomeStill?) {
+        if !reducesMotion() { frames.awaitHome(behind: cover, like: home?.sample) }
+    }
+
+    package func stopAwaitingHome() { frames.stopAwaitingHome() }
+
+    /// The picture on screen, very blurred. Nil before the first one.
+    package var blurredPicture: CGImage? { frames.shown.flatMap { BlurredCopies.of($0).last } }
+
     /// No picture in a new size came.
     public func releasePicture() { frames.releaseNow() }
 
@@ -150,7 +163,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     /// `location` in the window, `delta` in points or, for a mouse wheel, in lines.
-    func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector) {
+    package func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector) {
         guard let (x, y, w, h) = mappedPosition(location) else { return }
         let fit = videoRect
         // Points to phone pixels, so content moves under the fingers at the same speed.

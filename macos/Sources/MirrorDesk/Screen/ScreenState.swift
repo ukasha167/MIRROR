@@ -6,6 +6,9 @@ struct ScreenState: Equatable {
     /// Nil until the phone has told it.
     private(set) var front: FrontApp?
     private(set) var status: PhoneStatus?
+    private(set) var style: PhoneStyle?
+    /// The app that was in front here and is open on the phone's own screen now.
+    private(set) var away: AppOnPhone?
     private(set) var glance = PictureGlance()
     /// The apps leave space for the bars.
     private(set) var hasBars = false
@@ -14,8 +17,7 @@ struct ScreenState: Equatable {
 
     var isHome: Bool { front?.task == 0 }
     var showsStatusBar: Bool { hasBars && front?.hidesTopBar != true }
-    /// Home needs no way to itself.
-    var showsHomeBar: Bool { hasBars && front.map { $0.task != 0 && !$0.hidesBottomBar } ?? false }
+    var showsHomeBar: Bool { hasBars && front.map { !$0.hidesBottomBar } ?? false }
     /// Home has nothing to go back to.
     var takesBackSwipes: Bool { front.map { $0.task != 0 } ?? false }
 
@@ -24,6 +26,8 @@ struct ScreenState: Equatable {
         switch news {
         case .front(let new):
             let isOther = new.task != front?.task
+            // It is back, or the user opened another app here. What was under it as it went is no news.
+            if let away, new.task == away.task || new.task != 0 && isOther && front?.task != away.task { self.away = nil }
             front = new
             if isOther { isHidden = false }
             // The picture may have been black before, and tells nothing new.
@@ -35,6 +39,10 @@ struct ScreenState: Equatable {
         case .hidden(let answer):
             // It may be about an app that is gone.
             isHidden = answer.hidden && glance.isBlack && answer.task == front?.task
+        case .style(let new):
+            style = new
+        case .appOnPhone(let app):
+            away = app.task == 0 ? nil : app
         case .back, .openedOnPhone:
             break
         }
@@ -47,6 +55,9 @@ struct ScreenState: Equatable {
         if !new.isBlack { isHidden = false }
         return turnedBlack && front?.task != 0 ? .checkHidden : nil
     }
+
+    /// The user goes on with something else here.
+    mutating func forgetAway() { away = nil }
 
     /// The helper on the phone is too old for all this.
     mutating func hasNoBars() { hasBars = false }

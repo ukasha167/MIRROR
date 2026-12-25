@@ -1,35 +1,38 @@
 import AppKit
 import MirrorRenderer
+import QuartzCore
 
-/// The arrow that comes out of the edge with the fingers. Full and round: letting go goes back.
+/// Draws Android's back arrow at the edge of the picture, in the colours of the phone's theme.
+/// `BackArrowMotion` says how it moves.
 final class BackArrowView: NSView {
-    private let disc = CALayer()
-    private let arrow = CAShapeLayer()
-    private var isArmed = false
-    private static let size: CGFloat = 40
-    /// How far the middle of the disc comes out at most.
-    private static let farthest: CGFloat = 34
+    struct Colours: Equatable {
+        var arrow = CGColor(gray: 0.89, alpha: 1)
+        var disc = CGColor(gray: 0.28, alpha: 1)
+    }
+
+    var colours = Colours() { didSet { if colours != oldValue { colour() } } }
+    /// Points for each dp.
+    var zoom: CGFloat = 1
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    private let disc = CAShapeLayer(), arrow = CAShapeLayer()
+    private(set) var motion = BackArrowMotion()
+    private var fromLeft = true
+    private var startY: CGFloat?
+    private var goesBack = false
+    private var link: CADisplayLink?
+    private var lastFrame = 0.0
+    /// After a pause the arrow goes on where it was, and does not jump.
+    private static let longestStep = 1.0 / 30
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.masksToBounds = true
-        disc.bounds = CGRect(x: 0, y: 0, width: Self.size, height: Self.size)
-        disc.cornerRadius = Self.size / 2
-        disc.shadowOpacity = 0.25
-        disc.shadowRadius = 5
-        disc.shadowOffset = .zero
-        disc.shadowPath = CGPath(ellipseIn: disc.bounds, transform: nil)
-        disc.opacity = 0
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: 23, y: 12))
-        path.addLine(to: CGPoint(x: 15, y: 20))
-        path.addLine(to: CGPoint(x: 23, y: 28))
-        arrow.path = path
         arrow.fillColor = nil
-        arrow.lineWidth = 2.5
-        arrow.lineCap = .round
-        arrow.lineJoin = .round
+        arrow.lineCap = .square
+        arrow.lineJoin = .miter
+        disc.opacity = 0
         disc.addSublayer(arrow)
         layer?.addSublayer(disc)
         colour()
@@ -40,43 +43,101 @@ final class BackArrowView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     /// `y` from the top. True when letting go has just begun to go back, or stopped to.
-    @discardableResult func follow(fromLeft: Bool, distance: CGFloat, y: CGFloat) -> Bool {
-        let part = min(1, distance / BackSwipe.needed)
-        let out = part * Self.farthest - Self.size / 2 * (1 - part)
-        still {
-            disc.position = CGPoint(x: fromLeft ? out : bounds.width - out, y: bounds.height - min(max(y, Self.size), bounds.height - Self.size))
-            disc.opacity = Float(min(1, part * 1.5))
-            let size = 0.6 + 0.4 * part
-            disc.transform = CATransform3DMakeScale(size, size, 1)
-        }
-        let isNow = distance >= BackSwipe.needed
-        guard isNow != isArmed else { return false }
-        isArmed = isNow
-        colour()
-        return true
+    @discardableResult func follow(fromLeft: Bool, distance: CGFloat, y: CGFloat, goesBack: Bool) -> Bool {
+        let start = startY ?? y
+        (self.fromLeft, startY) = (fromLeft, start)
+        motion.follow(distance: distance / zoom, up: (start - y) / zoom, goesBack: goesBack, display: bounds.width / zoom)
+        defer { self.goesBack = goesBack }
+        run()
+        return goesBack != self.goesBack
     }
 
-    func leave() {
-        isArmed = false
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(0.18)
-        disc.opacity = 0
-        disc.transform = CATransform3DMakeScale(0.6, 0.6, 1)
-        CATransaction.commit()
-        colour()
+    func leave(goesBack: Bool) {
+        motion.end(goesBack: goesBack)
+        self.goesBack = false
+        run()
     }
 
-    var isShown: Bool { disc.opacity > 0 }
+    var isShown: Bool { motion.phase != .gone && motion.phase != .cancelled && motion.phase != .committed }
 
     private func colour() {
-        disc.backgroundColor = isArmed ? CGColor(gray: 1, alpha: 0.96) : CGColor(gray: 0.25, alpha: 0.75)
-        arrow.strokeColor = isArmed ? CGColor(gray: 0.1, alpha: 1) : CGColor(gray: 1, alpha: 0.95)
+        disc.fillColor = colours.disc
+        arrow.strokeColor = colours.arrow
     }
 
-    private func still(_ work: () -> Void) {
+    // MARK: - Frames
+
+    private func run() {
+        guard !reducesMotion(), window != nil else {
+            // Everything is at its end at once.
+            motion.step(10)
+            return draw()
+        }
+        guard link == nil else { return }
+        lastFrame = CACurrentMediaTime()
+        let link = displayLink(target: self, selector: #selector(frameCame))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func frameCame(_ link: CADisplayLink) {
+        let time = min(Self.longestStep, max(0, link.targetTimestamp - lastFrame))
+        lastFrame = link.targetTimestamp
+        let moves = motion.step(time)
+        draw()
+        if !moves { stop() }
+    }
+
+    private func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { stop() }
+    }
+
+    private func draw() {
+        if motion.phase == .gone { startY = nil }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        work()
-        CATransaction.commit()
+        defer { CATransaction.commit() }
+        guard motion.phase != .gone else { return disc.opacity = 0 }
+        let size = CGSize(width: max(0, motion.width.value), height: max(0, motion.height.value))
+        disc.opacity = Float(motion.alpha.value.clamped(to: 0...1))
+        disc.path = Self.drop(size, edge: motion.edgeCorner.value, far: motion.farCorner.value)
+        let (length, rise) = (motion.arrowLength.value, motion.arrowHeight.value)
+        // It points to the left on both sides, and the right side is drawn mirrored.
+        let tip = (size.width - length) / 2
+        let (point, back) = fromLeft ? (tip, tip + length) : (tip + length, tip)
+        let line = CGMutablePath()
+        line.addLines(between: [CGPoint(x: back, y: -rise), CGPoint(x: point, y: 0), CGPoint(x: back, y: rise)])
+        arrow.path = line
+        arrow.lineWidth = BackArrowMotion.lineWidth
+        arrow.opacity = Float(motion.arrowAlpha.value.clamped(to: 0...1))
+        let half = motion.height.resting / 2 * zoom
+        let y = (bounds.height - (startY ?? 0)).clamped(to: half...max(half, bounds.height - half)) + motion.y.value * zoom
+        let (scale, pivot) = (motion.scale.value, motion.pivot.value)
+        var place = CATransform3DMakeTranslation(fromLeft ? 0 : bounds.width, y, 0)
+        place = CATransform3DScale(place, fromLeft ? zoom : -zoom, zoom, 1)
+        place = CATransform3DTranslate(place, motion.x.value + pivot, 0, 0)
+        place = CATransform3DScale(place, scale, scale, 1)
+        disc.transform = CATransform3DTranslate(place, -pivot, 0, 0)
+    }
+
+    /// A rectangle from x 0, around y 0, with other corners at the edge than away from it.
+    private static func drop(_ size: CGSize, edge: CGFloat, far: CGFloat) -> CGPath {
+        let most = max(0, min(size.width, size.height) / 2)
+        let (edge, far) = (edge.clamped(to: 0...most), far.clamped(to: 0...most))
+        let (right, top, bottom) = (size.width, size.height / 2, -size.height / 2)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: 0, y: 0))
+        path.addArc(tangent1End: CGPoint(x: 0, y: top), tangent2End: CGPoint(x: right, y: top), radius: edge)
+        path.addArc(tangent1End: CGPoint(x: right, y: top), tangent2End: CGPoint(x: right, y: bottom), radius: far)
+        path.addArc(tangent1End: CGPoint(x: right, y: bottom), tangent2End: CGPoint(x: 0, y: bottom), radius: far)
+        path.addArc(tangent1End: CGPoint(x: 0, y: bottom), tangent2End: CGPoint(x: 0, y: top), radius: edge)
+        path.closeSubpath()
+        return path
     }
 }

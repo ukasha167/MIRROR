@@ -25,6 +25,7 @@ package final class PictureWatch: @unchecked Sendable {
     /// The picture for the look that is planned. Nil: none is planned.
     private var waiting: CVPixelBuffer?
     private var glance: PictureGlance?
+    package let home = HomeMemory()
 
     /// `onChange` runs on any thread.
     package init(onChange: @escaping @Sendable (PictureGlance) -> Void) { self.onChange = onChange }
@@ -62,6 +63,7 @@ package final class PictureWatch: @unchecked Sendable {
 
     private func look(at picture: CVPixelBuffer) {
         guard let sample = PictureSample(picture) else { return }
+        home.looked(picture, sample, at: ProcessInfo.processInfo.systemUptime)
         let isNew = lock.withLock {
             let new = sample.glance(after: glance)
             defer { glance = new }

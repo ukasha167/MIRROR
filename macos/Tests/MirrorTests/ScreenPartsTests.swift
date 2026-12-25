@@ -18,7 +18,7 @@ struct ScreenPartsTests {
     @Test("The status bar ends under the camera, in the pixels of the display")
     func space() {
         let pixel = PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41.5, height: 41.1))
-        #expect(pixel.top == 45 && pixel.request(dpi: 420) == ReserveBars(top: 118, bottom: 63))
+        #expect(pixel.top == 41 && pixel.request(dpi: 420) == ReserveBars(top: 108, bottom: 63))
         #expect(PhoneBars().top == 28)
         // A crafted hole cannot take the whole screen.
         #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 900)).top == 80)
@@ -34,7 +34,7 @@ struct ScreenPartsTests {
         _ = state.received(.front(Self.app(hidesTop: true, hidesBottom: true)))
         #expect(!state.showsStatusBar && !state.showsHomeBar && state.takesBackSwipes)
         _ = state.received(.front(Self.home))
-        #expect(state.showsStatusBar && !state.showsHomeBar && !state.takesBackSwipes)
+        #expect(state.showsStatusBar && state.showsHomeBar && !state.takesBackSwipes)
         _ = state.received(.bars(BarsReserved(outcome: .notSupported, detail: "")))
         #expect(!state.showsStatusBar)
     }
@@ -65,7 +65,11 @@ struct ScreenPartsTests {
         var left = try #require(EdgeSwipe(x: 10, width: 400))
         #expect(left.move(CGVector(dx: 4, dy: 0)) == .wait && left.move(CGVector(dx: 6, dy: 1)) == .back(10) && !left.goesBack)
         #expect(left.move(CGVector(dx: 50, dy: 40)) == .back(60) && left.goesBack)
-        #expect(left.move(CGVector(dx: -30, dy: 0)) == .back(30) && !left.goesBack)
+        #expect(left.move(CGVector(dx: -20, dy: 0)) == .back(40) && left.goesBack)
+        #expect(left.move(CGVector(dx: -15, dy: 0)) == .back(25) && !left.goesBack)
+        #expect(left.move(CGVector(dx: 20, dy: 0)) == .back(45) && !left.goesBack)
+        #expect(left.move(CGVector(dx: 15, dy: 0)) == .back(60) && left.goesBack)
+        #expect(left.move(CGVector(dx: -50, dy: 0)) == .back(10) && !left.goesBack)
         var right = try #require(EdgeSwipe(x: 390, width: 400))
         #expect(right.move(CGVector(dx: -60, dy: 0)) == .back(60) && right.goesBack)
         var list = try #require(EdgeSwipe(x: 10, width: 400))
@@ -106,7 +110,74 @@ struct ScreenPartsTests {
         #expect(HomeDrag.place(CGVector(dx: 0, dy: 5000), in: size).scale == 0.35)
     }
 
-    @Test("The clock has the phone's time zone and format, and each battery its symbol")
+    @Test("The message about an app in use goes when the app is back or another one opens here")
+    func away() {
+        let music = AppOnPhone(task: 11, app: "com.example.app11", label: "Music", icon: Data())
+        func gone(_ next: FrontApp) -> ScreenState {
+            var state = ScreenState()
+            _ = state.received(.front(Self.app()))
+            _ = state.received(.appOnPhone(music))
+            _ = state.received(.front(next))
+            return state
+        }
+        // What was under it as it went.
+        var state = gone(Self.app(12))
+        #expect(state.away == music && gone(Self.home).away == music)
+        _ = state.received(.front(Self.app(13)))
+        #expect(state.away == nil)
+        state = gone(Self.home)
+        _ = state.received(.front(Self.app()))
+        #expect(state.away == nil)
+        state = gone(Self.home)
+        _ = state.received(.appOnPhone(AppOnPhone(task: 0, app: "", label: "", icon: Data())))
+        #expect(state.away == nil)
+    }
+
+    @Test("The arrow comes out, snaps to a circle, stretches with the finger, and is gone after the end")
+    func arrow() {
+        func rest(_ motion: inout BackArrowMotion) { for _ in 0..<240 { motion.step(1.0 / 60) } }
+        var motion = BackArrowMotion()
+        motion.follow(distance: 8, up: 0, goesBack: false, display: 411)
+        rest(&motion)
+        #expect(motion.phase == .entering && motion.x.value == 4 && motion.width.value > 10 && motion.width.value <= 66)
+        motion.follow(distance: 20, up: 0, goesBack: true, display: 411)
+        rest(&motion)
+        #expect(motion.phase == .armed && motion.width.value == 48 && motion.height.value == 48 && motion.farCorner.value == 24 && motion.x.value == 14)
+        motion.follow(distance: 411, up: 300, goesBack: true, display: 411)
+        rest(&motion)
+        #expect(motion.width.value > 58 && motion.x.value > 17 && motion.y.value > 0 && motion.y.value < 110)
+        motion.follow(distance: 300, up: 0, goesBack: false, display: 411)
+        #expect(motion.phase == .disarmed)
+        motion.follow(distance: 340, up: 0, goesBack: true, display: 411)
+        rest(&motion)
+        motion.end(goesBack: true)
+        motion.step(1.0 / 60)
+        // It squeezes.
+        #expect(motion.scale.value < 1 && motion.phase == .committed)
+        rest(&motion)
+        #expect(motion.phase == .gone && !motion.step(1.0 / 60))
+        motion.follow(distance: 5, up: 0, goesBack: false, display: 411)
+        motion.end(goesBack: false)
+        rest(&motion)
+        #expect(motion.phase == .gone)
+    }
+
+    @Test("A spring ends at its place, and the size of its steps changes nothing", arguments: [0.3, 0.8, 1])
+    func spring(damping: CGFloat) {
+        func run(_ steps: Int) -> SpringValue {
+            var value = SpringValue(0)
+            value.spring = .init(850, damping)
+            value.rest(at: 10)
+            for _ in 0..<steps { value.step(0.1 / CGFloat(steps)) }
+            return value
+        }
+        #expect(abs(run(2).value - run(24).value) < 0.001)
+        var value = run(1)
+        for _ in 0..<600 { value.step(1.0 / 60) }
+        #expect(value.value == 10 && value.isStill)
+    }
+
+    @Test("The clock has the phone's time zone and format, and the bar the phone's size of text")
     func statusBar() {
         let date = Date(timeIntervalSince1970: 1_800_000_000) // 08:00 UTC
         func status(_ clock24: Bool, _ zone: String) -> PhoneStatus {
@@ -115,15 +186,22 @@ struct ScreenPartsTests {
         #expect(StatusBarView.time(date, status(true, "Asia/Karachi")) == "13:00")
         #expect(StatusBarView.time(date, status(false, "Asia/Karachi")) == "1:00")
         #expect(StatusBarView.time(date, status(true, "No/Where")) == StatusBarView.time(date, nil))
-        #expect(StatusBarView.batterySymbol(0.05, charging: false) == "battery.0percent")
-        #expect(StatusBarView.batterySymbol(0.8, charging: false) == "battery.75percent")
-        for name in [0, 25, 50, 75, 100].map({ "battery.\($0)percent" }) + ["battery.100percent.bolt", "wifi", "cellularbars", "eye.slash"] {
+        for name in ["wifi", "cellularbars", "eye.slash", InUseTexts.symbol] {
             #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
         }
         let view = StatusBarView(frame: CGRect(x: 0, y: 0, width: 340, height: 34))
         view.now = { date }
         view.status = status(true, "Asia/Karachi")
         #expect(view.timeShown == "13:00" && view.accessibilityLabel() == "Phone: 13:00, battery 80 percent" && !view.isRunning)
+        func battery() -> BatteryView? { view.subviews.compactMap { $0 as? BatteryView }.first }
+        #expect(battery()?.look == BatteryView.Look(charge: 80))
+        view.style = PhoneStyle(textScale: 115, batteryPercent: true, backArrow: 0, backDisc: 0)
+        #expect(battery()?.look == BatteryView.Look(charge: 80, showsNumber: true, scale: 1.15))
+        // 0: the phone does not know it. A crafted size stays readable.
+        view.style = PhoneStyle(textScale: 60000, batteryPercent: false, backArrow: 0, backDisc: 0)
+        #expect(battery()?.look.scale == 2)
+        view.status = PhoneStatus(battery: 255, charging: false, wifi: 3, mobile: 255, clock24: true, timeZone: "")
+        #expect(battery()?.isHidden == true)
         view.run(true)
         #expect(view.isRunning)
         view.run(false)

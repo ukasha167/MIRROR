@@ -1,6 +1,7 @@
 import AppKit
 
-/// The bar at the bottom of the picture. A click goes Home, a drag upwards takes the app with it.
+/// The bar at the bottom of the picture. A click goes Home, a drag upwards takes the app with it, or on Home
+/// pulls up the app list.
 final class HomeBarView: NSView {
     enum Gesture: Equatable {
         case moved(CGVector)
@@ -18,7 +19,8 @@ final class HomeBarView: NSView {
     private let bar = CALayer()
     private var drag: (start: CGPoint, time: Double, model: HomeDrag)?
     private var restCheck: DispatchWorkItem?
-    private static let size = CGSize(width: 124, height: 4.5)
+    /// Android's own.
+    private static let size = CGSize(width: 108, height: 4)
 
     override init(frame: NSRect) {
         super.init(frame: frame)

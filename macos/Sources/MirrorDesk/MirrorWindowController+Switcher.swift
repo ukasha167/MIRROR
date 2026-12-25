@@ -27,7 +27,11 @@ extension MirrorWindowController {
         view.model.onChoose = { [weak self] in self?.lastApp = $0.package }
         view.model.onEnd = { [weak self] in if self?.lastApp == $0.package { self?.lastApp = nil } }
         // After a reconnect an app may have had no Mirror Home below it.
-        view.model.onEmpty = { [weak self] in if self?.usesHome == true { self?.showHome() } }
+        view.model.onEmpty = { [weak self] in
+            guard let self, usesHome else { return }
+            coverUntilHome()
+            showHome()
+        }
         view.model.onMissing = { [weak self] in self?.tasksAreMissing() }
     }
 

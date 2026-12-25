@@ -1,4 +1,5 @@
 import AppKit
+import MirrorLink
 import SwiftUI
 
 /// Everything that the Mac draws over the phone's picture: status bar, the bar that goes Home, the arrow of a
@@ -8,8 +9,14 @@ final class ScreenOverlay: NSView {
     let homeBar = HomeBarView()
     let arrow = BackArrowView()
     private(set) var card: NSHostingView<HiddenCard>?
+    private(set) var inUse: (task: UInt32, view: InUseView)?
     var onBack: () -> Void = {}
     var onOpenOnPhone: () -> Void = {}
+    /// The app comes back from the phone.
+    var onUseHere: (UInt32) -> Void = { _ in }
+    /// What the app in use covers, blurred.
+    var blurredPicture: () -> CGImage? = { nil }
+    var phoneName = ""
 
     var bars = PhoneBars() { didSet { if bars != oldValue { needsLayout = true } } }
     /// Points for each dp.
@@ -40,17 +47,23 @@ final class ScreenOverlay: NSView {
         let (top, bottom) = (bars.top * zoom, bars.bottom * zoom)
         statusBar.frame = CGRect(x: 0, y: bounds.height - top, width: bounds.width, height: top)
         homeBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bottom)
+        arrow.zoom = zoom
         arrow.frame = bounds
+        inUse?.view.frame = bounds
         placeCard()
     }
 
     func show(_ state: ScreenState) {
         statusBar.status = state.status
-        statusBar.isOnLight = state.glance.topIsLight
-        homeBar.isOnLight = state.glance.bottomIsLight
+        statusBar.style = state.style
+        if let style = state.style { arrow.colours = BackArrowView.Colours(style) }
+        // The shade over an app in use is dark.
+        statusBar.isOnLight = state.glance.topIsLight && state.away == nil
+        homeBar.isOnLight = state.glance.bottomIsLight && state.away == nil
         fade(statusBar, to: state.showsStatusBar)
         fade(homeBar, to: state.showsHomeBar)
-        showCard(state.isHidden ? state.front?.label ?? "" : nil)
+        showCard(state.isHidden && state.away == nil ? state.front?.label ?? "" : nil)
+        showInUse(state.away)
     }
 
     private func fade(_ view: NSView, to isShown: Bool) {
@@ -60,6 +73,33 @@ final class ScreenOverlay: NSView {
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             view.animator().alphaValue = alpha
+        }
+    }
+
+    // MARK: - An app in use on the phone
+
+    private static let inUseFade = 0.3
+
+    private func showInUse(_ app: AppOnPhone?) {
+        guard app?.task != inUse?.task else { return }
+        if let old = inUse?.view {
+            NSAnimationContext.runAnimationGroup {
+                $0.duration = Self.inUseFade
+                old.animator().alphaValue = 0
+            } completionHandler: { MainActor.assumeIsolated { old.removeFromSuperview() } }
+        }
+        inUse = nil
+        guard let app else { return }
+        let view = InUseView(app: app.label, icon: PhonePicture.icon(app.icon), phone: phoneName, behind: blurredPicture()) { [weak self] in
+            self?.onUseHere(app.task)
+        }
+        view.frame = bounds
+        view.alphaValue = 0
+        addSubview(view, positioned: .below, relativeTo: arrow)
+        inUse = (app.task, view)
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = window?.isVisible == true ? Self.inUseFade : 0
+            view.animator().alphaValue = 1
         }
     }
 
@@ -90,5 +130,17 @@ final class ScreenOverlay: NSView {
         let size = card.fittingSize
         let width = min(size.width, bounds.width)
         card.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - size.height) / 2, width: width, height: size.height)
+    }
+}
+
+extension BackArrowView.Colours {
+    /// Android's colours from the phone's theme. A part that the phone does not know stays grey.
+    init(_ style: PhoneStyle) {
+        func colour(_ value: UInt32) -> CGColor? {
+            guard value >> 24 > 0 else { return nil }
+            func part(_ shift: UInt32) -> CGFloat { CGFloat(value >> shift & 0xFF) / 255 }
+            return CGColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: part(24))
+        }
+        if let arrow = colour(style.backArrow), let disc = colour(style.backDisc) { (self.arrow, self.disc) = (arrow, disc) }
     }
 }

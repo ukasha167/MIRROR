@@ -162,6 +162,7 @@ extension MirrorWindowController {
                 return true
             }
             lastApp = nil
+            if isMain { leaveForHome() }
             showHome()
             return true
         case .launcher:

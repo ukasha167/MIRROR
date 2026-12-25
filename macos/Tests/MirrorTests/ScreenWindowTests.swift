@@ -80,7 +80,7 @@ struct ScreenWindowTests {
     @Test("A swipe back presses Back where keys work, and not where they are dropped")
     func swipe() throws {
         window.received(.screen(.front(Parts.app())))
-        window.backSwipe(.moved(fromLeft: true, distance: 70, y: 200))
+        window.backSwipe(.moved(fromLeft: true, distance: 70, y: 200, goesBack: true))
         #expect(window.overlay?.arrow.isShown == true)
         window.backSwipe(.ended(goesBack: false))
         #expect(session.sent.isEmpty && window.overlay?.arrow.isShown == false)
@@ -92,9 +92,23 @@ struct ScreenWindowTests {
         #expect(session.sent.count == 2 && session.askedScreen.last == .goBack)
     }
 
-    @Test("An app dragged up goes Home, stays away until Home is there, and comes back when the hand lets go early")
-    func drag() async throws {
+    // MARK: - The way Home
+
+    /// The app is on screen, and Home was seen before it.
+    private func openApp() throws {
+        window.surface.isHidden = false
+        window.hasPicture = true
+        let home = try #require(window.watch?.home)
+        home.front(isHome: true, at: 0)
+        home.looked(try MirrorFrameSinkTests.picture(moved: true), try #require(PictureSample(try MirrorFrameSinkTests.picture(moved: true))), at: 0)
+        home.front(isHome: false, at: 1)
         window.received(.screen(.front(Parts.app())))
+        window.surface.frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture())
+    }
+
+    @Test("An app dragged up goes Home, and comes back when the hand lets go early")
+    func drag() async throws {
+        try openApp()
         let homes = session.homes.count
         window.homeBar(.moved(CGVector(dx: 0, dy: 50)))
         #expect(window.isAppMoved && !window.wall.isHidden && window.surface.layer?.transform.m11 ?? 1 < 1)
@@ -102,22 +116,85 @@ struct ScreenWindowTests {
         #expect(!window.isAppMoved && window.surface.layer?.transform.m11 == 1 && session.homes.count == homes)
         window.homeBar(.moved(CGVector(dx: 0, dy: 200)))
         window.homeBar(.ended(.home))
-        #expect(session.homes.count == homes + 1 && window.surface.layer?.opacity == 0)
-        window.received(.screen(.front(Parts.home)))
-        #expect(await linkEventually { await window.pictureOpacity == 1 })
-        #expect(window.leaving == nil && window.wall.isHidden && window.surface.layer?.transform.m11 == 1)
-        // A click has nothing to move.
-        window.homeBar(.ended(.home))
-        #expect(session.homes.count == homes + 2 && window.leaving == nil)
+        #expect(session.homes.count == homes + 1 && window.isLeaving && window.surface.layer?.opacity == 0)
+        #expect(await linkEventually { await !window.isLeaving })
+        #expect(window.surface.layer?.opacity == 1 && window.wall.isHidden && window.surface.layer?.transform.m11 == 1)
     }
 
-    @Test("Home that never comes does not leave the window empty")
-    func limit() async {
-        window.received(.screen(.front(Parts.app())))
-        window.homeBar(.moved(CGVector(dx: 0, dy: 200)))
+    @Test("After the way Home the old app never shows: the blurred Home stays until the phone's picture is Home")
+    func noOldApp() async throws {
+        try openApp()
+        // A click takes the same way.
         window.homeBar(.ended(.home))
-        #expect(await linkEventually { await window.pictureOpacity == 1 })
-        #expect(window.leaving == nil && window.wall.isHidden)
+        #expect(await linkEventually { await !window.isLeaving })
+        #expect(window.surface.frames.isBlurred)
+        window.surface.frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture())
+        #expect(window.surface.frames.isBlurred)
+        window.received(.screen(.front(Parts.home)))
+        #expect(window.surface.frames.isBlurred)
+        window.surface.frames.submit(pixelBuffer: try MirrorFrameSinkTests.picture(moved: true))
+        #expect(!window.surface.frames.isBlurred)
+    }
+
+    @Test("Home that never comes does not leave the window blurred")
+    func limit() async throws {
+        try openApp()
+        window.homeBar(.ended(.home))
+        #expect(await linkEventually { await window.isWayHomeOver })
+        #expect(!window.surface.frames.isBlurred)
+    }
+
+    @Test("On Home the bar pulls the app list up like a finger, a rest puts it back, and a click is the Home key")
+    func homeOnHome() {
+        window.received(.screen(.front(Parts.home)))
+        window.surface.videoSize = CGSize(width: 1080, height: 2340)
+        /// The second byte of a touch: 0 down, 1 up, 2 move.
+        func touches() -> [UInt8] { session.sent.map { $0[1] } }
+        let homes = session.homes.count
+        window.homeBar(.moved(CGVector(dx: 0, dy: 60)))
+        window.homeBar(.moved(CGVector(dx: 0, dy: 160)))
+        window.homeBar(.ended(.home))
+        #expect(touches().first == 0 && touches().last == 1 && touches().count >= 3)
+        #expect(!window.isAppMoved && window.homeFinger == nil && session.homes.count == homes)
+        window.homeBar(.moved(CGVector(dx: 0, dy: 160)))
+        window.homeBar(.rested)
+        #expect(touches().last == 1 && window.homeFinger == nil && window.switcher?.model.state == .loading)
+        window.switcher?.model.close()
+        window.homeBar(.ended(.home))
+        #expect(session.homes.count == homes + 1)
+    }
+
+    @Test("The last app that ends in the switcher is not seen again")
+    func lastCard() throws {
+        try openApp()
+        let model = try #require(window.switcher?.model)
+        model.ask = { [session] in session.ask($0) }
+        model.open()
+        guard case .list(let list)? = session.asked.last else { return #expect(Bool(false)) }
+        model.received(.info(TaskInfo(request: list.request, task: 11, app: "com.example.app11", label: "App 11", visible: true, hasPicture: false)))
+        model.received(.list(TaskList(request: list.request, outcome: .done, count: 1, detail: "")))
+        model.end(0)
+        #expect(model.state == .closed && window.surface.frames.isBlurred && session.homes.count >= 1)
+    }
+
+    @Test("An app that moves to the phone leaves a message, and Use Here brings it back")
+    func inUse() throws {
+        try openApp()
+        window.received(.screen(.appOnPhone(AppOnPhone(task: 11, app: "com.example.app11", label: "Music", icon: Data()))))
+        window.received(.screen(.front(Parts.home)))
+        let message = try #require(window.overlay?.inUse?.view.content)
+        #expect(message.title == "Music in Use" && message.text.contains("Pixel 7 Pro"))
+        message.useHere()
+        guard case .command(let command)? = session.asked.last else { return #expect(Bool(false)) }
+        #expect(command.task == 11 && command.action == .bringToFront)
+        window.received(.screen(.front(Parts.app())))
+        #expect(window.overlay?.inUse == nil)
+        // Home takes the message away as well.
+        window.received(.screen(.appOnPhone(AppOnPhone(task: 11, app: "", label: "", icon: Data()))))
+        window.received(.screen(.front(Parts.home)))
+        #expect(window.overlay?.inUse?.view.content.title == "App in Use")
+        window.homeBar(.ended(.home))
+        #expect(window.overlay?.inUse == nil && window.screen.away == nil)
     }
 
     // MARK: - Clicks near the edge
@@ -168,5 +245,5 @@ struct ScreenWindowTests {
 }
 
 private extension MirrorWindowController {
-    var pictureOpacity: Float? { surface.layer?.opacity }
+    var isWayHomeOver: Bool { !isLeaving && homeLimit == nil }
 }

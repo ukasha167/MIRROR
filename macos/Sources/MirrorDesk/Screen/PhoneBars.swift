@@ -7,13 +7,12 @@ struct PhoneBars: Equatable {
     var top: CGFloat = 28
     var bottom: CGFloat = 24
 
-    /// Between the camera and the end of the status bar on a Pixel.
-    private static let underHole: CGFloat = 4
     private static let highest: CGFloat = 80
 
-    /// A phone with a camera in its screen has a higher status bar.
+    /// A phone with a camera in its screen has a higher status bar, which ends where Android's space for the
+    /// camera does.
     init(hole: PhoneLook.Hole? = nil) {
-        if let hole { top = min(Self.highest, max(top, (hole.y + hole.height + Self.underHole).rounded())) }
+        if let hole { top = min(Self.highest, max(top, (hole.y + hole.height).rounded())) }
     }
 
     func request(dpi: Int) -> ReserveBars {

@@ -4,7 +4,7 @@ import MirrorLink
 /// The phone's clock, signals and battery, drawn by the Mac over the free space at the top of the picture.
 final class StatusBarView: NSView {
     private let clock = NSTextField(labelWithString: "")
-    private let mobile = NSImageView(), wifi = NSImageView(), battery = NSImageView()
+    private let mobile = NSImageView(), wifi = NSImageView(), battery = BatteryView()
     private var tick: DispatchSourceTimer?
 
     /// Points for each dp.
@@ -13,6 +13,8 @@ final class StatusBarView: NSView {
     var corner: CGFloat = 0 { didSet { if corner != oldValue { needsLayout = true } } }
     var isOnLight = false { didSet { if isOnLight != oldValue { recolour() } } }
     var status: PhoneStatus? { didSet { if status != oldValue { update() } } }
+    /// The size of the texts and the number in the battery.
+    var style: PhoneStyle? { didSet { if style != oldValue { restyle(); update() } } }
     /// Tests replace it.
     var now: () -> Date = Date.init
 
@@ -20,7 +22,7 @@ final class StatusBarView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         for view in [clock, mobile, wifi, battery] as [NSView] { addSubview(view) }
-        for view in [mobile, wifi, battery] { view.imageScaling = .scaleNone }
+        for view in [mobile, wifi] { view.imageScaling = .scaleNone }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         restyle()
@@ -49,19 +51,16 @@ final class StatusBarView: NSView {
         let known = status
         show(mobile, "cellularbars", known.flatMap { Self.share($0.mobile, of: 4) })
         show(wifi, "wifi", known.flatMap { Self.share($0.wifi, of: 4) })
-        let charge = known.flatMap { Self.share($0.battery, of: 100) }
-        show(battery, Self.batterySymbol(charge ?? 1, charging: known?.charging == true), charge)
+        battery.look.charge = known.flatMap { $0.battery <= 100 ? Int($0.battery) : nil }
+        battery.look.isCharging = known?.charging == true
+        battery.look.showsNumber = style?.batteryPercent == true
+        battery.isHidden = battery.look.charge == nil
         needsLayout = true
         setAccessibilityLabel(description(known))
     }
 
     /// Nil when the phone does not know it.
     private static func share(_ value: UInt8, of whole: UInt8) -> Double? { value <= whole ? Double(value) / Double(whole) : nil }
-
-    static func batterySymbol(_ charge: Double, charging: Bool) -> String {
-        if charging { return "battery.100percent.bolt" }
-        return "battery.\([0, 25, 50, 75, 100][Int((charge * 4).rounded())])percent"
-    }
 
     private func description(_ status: PhoneStatus?) -> String {
         guard let status, status.battery <= 100 else { return "Phone: \(timeShown)" }
@@ -76,10 +75,17 @@ final class StatusBarView: NSView {
 
     // MARK: - How it looks
 
+    /// Android draws its bar as large as the text that the user chose.
+    private var textZoom: CGFloat {
+        let chosen = CGFloat(style?.textScale ?? 0) / 100
+        return zoom * (chosen > 0 ? chosen.clamped(to: Self.textScales) : 1)
+    }
+    private static let textScales: ClosedRange<CGFloat> = 0.8...2
+
     private func restyle() {
-        clock.font = .monospacedDigitSystemFont(ofSize: 14 * zoom, weight: .semibold)
-        for view in [mobile, wifi] { view.symbolConfiguration = .init(pointSize: 12.5 * zoom, weight: .semibold) }
-        battery.symbolConfiguration = .init(pointSize: 15 * zoom, weight: .regular)
+        clock.font = .monospacedDigitSystemFont(ofSize: 14 * textZoom, weight: .semibold)
+        for view in [mobile, wifi] { view.symbolConfiguration = .init(pointSize: 12.5 * textZoom, weight: .semibold) }
+        battery.look.scale = textZoom
         recolour()
         needsLayout = true
     }
@@ -92,12 +98,13 @@ final class StatusBarView: NSView {
             layer.add(fade, forKey: "colour")
         }
         clock.textColor = colour
-        for view in [mobile, wifi, battery] { view.contentTintColor = colour }
+        for view in [mobile, wifi] { view.contentTintColor = colour }
+        battery.look.isOnLight = isOnLight
     }
 
     override func layout() {
         super.layout()
-        let side = max(16 * zoom, corner * 0.75)
+        let side = max(16 * zoom, corner)
         func put(_ view: NSView, x: CGFloat) -> CGFloat {
             let size = view.fittingSize
             view.frame = CGRect(x: x, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
@@ -105,10 +112,10 @@ final class StatusBarView: NSView {
         }
         _ = put(clock, x: side)
         var x = bounds.width - side
-        for view in [battery, wifi, mobile] where !view.isHidden {
+        for view in [battery, wifi, mobile] as [NSView] where !view.isHidden {
             x -= view.fittingSize.width
             _ = put(view, x: x)
-            x -= 4 * zoom
+            x -= 6 * zoom
         }
     }
 

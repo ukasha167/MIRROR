@@ -48,7 +48,7 @@ final class SwitcherModel {
     var onChoose: (Card) -> Void = { _ in }
     /// The app ends.
     var onEnd: (Card) -> Void = { _ in }
-    /// The last app is gone, and the switcher closes.
+    /// The last app is gone, and the switcher closes next.
     var onEmpty: () -> Void = {}
     /// The phone cannot do this. The switcher closes.
     var onMissing: () -> Void = {}
@@ -95,9 +95,14 @@ final class SwitcherModel {
     func choose(_ index: Int) {
         guard cards.indices.contains(index) else { return }
         let card = cards[index]
-        ask(.command(TaskCommand(request: nextRequest(), task: card.id, action: .bringToFront)))
+        bringHere(card.id)
         onChoose(card)
         close(chosen: index)
+    }
+
+    /// The app comes to the front of this display, also from the phone's own screen.
+    func bringHere(_ task: UInt32) {
+        ask(.command(TaskCommand(request: nextRequest(), task: task, action: .bringToFront)))
     }
 
     func end(_ index: Int) {
@@ -113,8 +118,9 @@ final class SwitcherModel {
         if selected > index || selected == cards.count { selected = max(0, selected - 1) }
         onChange(.removed(index))
         guard cards.isEmpty else { return }
-        close()
+        // First: the picture under the switcher still shows the app that ended.
         onEmpty()
+        close()
     }
 
     // MARK: - What the phone says

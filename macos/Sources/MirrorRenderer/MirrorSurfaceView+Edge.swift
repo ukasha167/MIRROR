@@ -51,7 +51,7 @@ extension MirrorSurfaceView {
             return false
         case .back(let distance):
             held.limit?.cancel()
-            onBackSwipe?(.moved(fromLeft: held.swipe.edge == .left, distance: distance, y: point.y))
+            onBackSwipe?(.moved(fromLeft: held.swipe.edge == .left, distance: distance, y: point.y, goesBack: held.swipe.goesBack))
             return true
         }
     }
@@ -91,7 +91,7 @@ extension MirrorSurfaceView {
             switch step {
             case .wait: return true
             case .back(let distance):
-                onBackSwipe?(.moved(fromLeft: held.swipe.edge == .left, distance: distance, y: point.y))
+                onBackSwipe?(.moved(fromLeft: held.swipe.edge == .left, distance: distance, y: point.y, goesBack: held.swipe.goesBack))
                 return true
             case .pass:
                 heldScroll = nil

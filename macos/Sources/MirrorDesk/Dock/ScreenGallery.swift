@@ -52,10 +52,12 @@ public final class ScreenGallery {
             try await Task.sleep(for: .milliseconds(500))
             try save(window, as: name)
         }
-        window.backSwipe(.moved(fromLeft: true, distance: 30, y: 300))
-        try save(window, as: "back-begins")
-        window.backSwipe(.moved(fromLeft: true, distance: 70, y: 300))
-        try save(window, as: "back-goes")
+        window.received(.style(PhoneStyle(textScale: 115, batteryPercent: true, backArrow: 0xFFD7_E3FF, backDisc: 0xFF3B_4858)))
+        for (name, distance) in [("back-begins", CGFloat(12)), ("back-goes", 40), ("back-far", 250)] {
+            window.backSwipe(.moved(fromLeft: true, distance: distance, y: 300, goesBack: distance > 16))
+            try await Task.sleep(for: .milliseconds(500))
+            try save(window, as: name)
+        }
         window.backSwipe(.ended(goesBack: false))
         window.homeBar(.moved(CGVector(dx: 30, dy: 200)))
         try save(window, as: "home-drag")
@@ -66,6 +68,9 @@ public final class ScreenGallery {
         window.received(.hidden(HiddenResult(task: 1, hidden: true)))
         try await Task.sleep(for: .milliseconds(500))
         try save(window, as: "hidden")
+        window.received(.appOnPhone(AppOnPhone(task: 1, app: "com.example.app", label: "Music", icon: Data())))
+        try await Task.sleep(for: .milliseconds(500))
+        try save(window, as: "in-use")
     }
 
     private static func picture(_ grey: UInt8) -> CVPixelBuffer? {

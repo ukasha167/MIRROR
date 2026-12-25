@@ -36,7 +36,11 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Behind an app that is dragged up by the bar at the bottom.
     let wall = NSView()
     var isAppMoved = false
-    var leaving: Leaving?
+    /// The app shrinks on its way Home (see MirrorWindowController+Home.swift).
+    var isLeaving = false
+    var homeLimit: DispatchWorkItem?
+    /// The bar is dragged on Home: how far the finger on the phone has gone.
+    var homeFinger: CGVector?
     /// How the session does, for the connect screen.
     var onSession: (ConnectFacts.Session) -> Void = { _ in }
     /// False: `restartIfLost` waits. The Dock app gives up after a few failures.

@@ -70,6 +70,8 @@ extension LinkSession {
         case hidden(HiddenResult)
         case back(BackResult)
         case openedOnPhone(OpenedOnPhone)
+        case style(PhoneStyle)
+        case appOnPhone(AppOnPhone)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -80,6 +82,8 @@ extension LinkSession {
             case .hiddenResult(let hidden): self = .hidden(hidden)
             case .backResult(let back): self = .back(back)
             case .openedOnPhone(let opened): self = .openedOnPhone(opened)
+            case .phoneStyle(let style): self = .style(style)
+            case .appOnPhone(let app): self = .appOnPhone(app)
             default: return nil
             }
         }

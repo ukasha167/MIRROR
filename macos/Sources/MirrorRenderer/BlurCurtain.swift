@@ -56,6 +56,19 @@ final class BlurCurtain {
         keepsOld = true
     }
 
+    /// Covers everything with `image`, which is blurred already. `open` takes it away.
+    func cover(with image: CGImage) {
+        for each in copies + [old] {
+            each.removeAllAnimations()
+            each.opacity = 0
+        }
+        copies.last?.contents = image
+        copies.last?.opacity = 1
+        old.contents = image
+        old.opacity = 1
+        keepsOld = true
+    }
+
     /// The blurred picture stays as it is, whatever comes under it, until `open`.
     func keep() {
         guard !keepsOld, let top = copies.last else { return }
