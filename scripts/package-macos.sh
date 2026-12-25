@@ -5,7 +5,10 @@
 # Needs both phone programs in build/ (make scrcpy-server helper), Rust, and Xcode 26 for macos/AppIcon.icon.
 # Mirror.app is the app in the Dock. The menu bar app for debugging is not in it: swift run MirrorApp.
 # It needs macOS 26, whose Liquid Glass the window uses. The icon follows the system theme.
-# The app is ad-hoc signed, not notarized: first launch needs right-click > Open.
+# The app is signed with this Mac's Apple Development certificate when there is one. The keychain then knows
+# each new build as the same app and asks once, not after every build. Such a signature names its owner:
+# SIGN=- signs ad hoc, for a build that goes to someone else. Neither is notarized: on another Mac the first
+# launch needs right-click > Open.
 set -e
 ARCH=${1:?arch: arm64 or x86_64}
 VERSION=${2:?version, e.g. 0.1}
@@ -72,7 +75,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 PLIST
 
 # Not --deep: adb keeps Google's own signature.
-codesign --force --sign - $APP
+SIGN=${SIGN:-$(security find-identity -v -p codesigning | awk '/"Apple Development: / { print $2; exit }')}
+codesign --force --sign ${SIGN:--} $APP
 codesign --verify --deep --strict $APP
 cd $OUT && ditto -c -k --keepParent Mirror.app $ROOT/build/release/Mirror-v$VERSION-macos-$ARCH.zip
 echo "built $ROOT/build/release/Mirror-v$VERSION-macos-$ARCH.zip"
