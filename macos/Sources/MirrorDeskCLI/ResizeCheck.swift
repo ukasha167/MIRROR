@@ -43,6 +43,7 @@ struct ResizeCheck {
             phoneSize: screen, session: LinkWindowSession(link: temporary.link))
         window.onStatus = { print("note: \($0)") }
         defer { window.close() }
+        window.phoneLearned(PhoneLook(), dpi: await temporary.dpi())
 
         let start = ContinuousClock.now
         window.startHidden()

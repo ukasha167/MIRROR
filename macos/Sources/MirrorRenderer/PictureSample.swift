@@ -54,7 +54,7 @@ package struct PictureSample: Equatable {
     }
 
     /// The part of the points that changed, 0 to 1.
-    func change(from old: PictureSample) -> Double {
+    package func change(from old: PictureSample) -> Double {
         let changed = zip(points, old.points).count { abs(Int($0) - Int($1)) > Self.step }
         return Double(changed) / Double(points.count)
     }

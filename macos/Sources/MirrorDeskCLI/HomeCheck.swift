@@ -52,6 +52,7 @@ struct HomeCheck {
         print("ok: live after \(ms(live - start)) ms, Mirror Home in front \(ms(.now - live)) ms later (each look takes about 100 ms)")
         try await Task.sleep(for: .seconds(1))
         try desk.save("home")
+        try await pullList(desk)
 
         try await openCalculator(desk, tasks)
         try desk.save("calculator")
@@ -69,6 +70,21 @@ struct HomeCheck {
         try await Task.sleep(for: .seconds(1))
         try await desk.expect(Self.home, "after Back in Mirror Home")
         print("ok: Back leaves the app, and does not leave Mirror Home")
+    }
+
+    /// A finger pulls the app list up, and another one down again.
+    private func pullList(_ desk: HomeDesk) async throws {
+        guard let home = desk.sample else { throw CheckFailure("no picture of Mirror Home") }
+        try await desk.expect(Self.home, "before a swipe")
+        try await desk.swipe(x: Self.size.width / 2, from: Self.size.height - 40, to: Self.size.height / 3)
+        try await Task.sleep(for: .seconds(1))
+        try desk.save("apps")
+        guard let list = desk.sample, list.change(from: home) > 0.3 else { throw CheckFailure("a swipe up did not open the app list") }
+        try await desk.expect(Self.home, "before the swipe down")
+        try await desk.swipe(x: Self.size.width / 2, from: Self.size.height / 3, to: Self.size.height - 40)
+        try await Task.sleep(for: .seconds(1))
+        guard let again = desk.sample, again.change(from: home) < 0.05 else { throw CheckFailure("a swipe down did not close the app list") }
+        print("ok: a swipe up opens the app list, and a swipe down closes it")
     }
 
     /// The phone keeps the display of a Mac that went away for 70 s. A new window opens Mirror Home
@@ -146,14 +162,28 @@ final class HomeDesk: @unchecked Sendable {
 
     var shownDisplay: Int? { lock.withLock { display } }
 
+    var sample: PictureSample? { lock.withLock { picture }.flatMap { PictureSample($0) } }
+
     func touch(x: Int, y: Int) {
+        for action in [ScrcpyControlEncoder.TouchAction.down, .up] { touch(action, x: x, y: y) }
+    }
+
+    private func touch(_ action: ScrcpyControlEncoder.TouchAction, x: Int, y: Int) {
         guard let picture = lock.withLock({ picture }), let width = UInt16(exactly: CVPixelBufferGetWidth(picture)),
               let height = UInt16(exactly: CVPixelBufferGetHeight(picture)) else { return }
-        for action in [ScrcpyControlEncoder.TouchAction.down, .up] {
-            session.sendControl(ScrcpyControlEncoder.injectTouch(
-                action: action, pointerId: 0, x: Int32(clamping: x), y: Int32(clamping: y), screenWidth: width, screenHeight: height,
-                pressure: action == .up ? 0 : 1, actionButton: 0, buttons: 0))
+        session.sendControl(ScrcpyControlEncoder.injectTouch(
+            action: action, pointerId: 0, x: Int32(clamping: x), y: Int32(clamping: y), screenWidth: width, screenHeight: height,
+            pressure: action == .up ? 0 : 1, actionButton: 0, buttons: 0))
+    }
+
+    /// Takes 0.3 s.
+    func swipe(x: Int, from start: Int, to end: Int) async throws {
+        touch(.down, x: x, y: start)
+        for step in 1...20 {
+            try await Task.sleep(for: .milliseconds(15))
+            touch(.move, x: x, y: start + (end - start) * step / 20)
         }
+        touch(.up, x: x, y: end)
     }
 
     func press(_ key: ScrcpyControlEncoder.AndroidKeyCode) {
