@@ -161,6 +161,10 @@ public final class SoundTest {
             test.show(MAPS);
             test.touchPhone();
             test.openOnPhone(11);
+            // First everybody may be heard, then the player goes on.
+            test.expect(true);
+            Check.equal(List.of("pause " + MAPS), test.sound.calls);
+            test.pass(SessionSound.RULE_MS);
             Check.equal(plays ? List.of("pause " + MAPS, "play " + MAPS) : List.of("pause " + MAPS), test.sound.calls);
         }
         SoundTest late = new SoundTest();
@@ -170,7 +174,22 @@ public final class SoundTest {
         late.pass(6_000);
         late.pass(6_000);
         late.openOnPhone(11);
+        late.pass(SessionSound.RULE_MS);
         Check.equal(List.of("pause " + MAPS), late.sound.calls);
+    }
+
+    public static void anAppOnThePhoneIsHeardAlsoWhenNobodySaysWhatIsInFrontNow() {
+        SoundTest test = new SoundTest();
+        test.screen.tasks.add(11);
+        test.show(MAPS);
+        test.touchPhone();
+        test.expect(true, test.sound.uid(MAPS));
+        test.screen.tasks.clear();
+        test.screen.onPhone = 11;
+        test.screen.front = null;
+        test.screen.changed.run();
+        test.run();
+        test.expect(true);
     }
 
     public static void anAppOpenedAgainGoesToTheDeviceThatWasTouched() {

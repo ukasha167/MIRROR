@@ -11,8 +11,11 @@ import java.util.function.IntConsumer;
  * is the session's own.
  */
 interface AppScreen {
-    /** The app in front, or Front.HOME for Mirror Home. Null while neither is visible, as between two apps. */
+    /** The app in front, Front.HOME for Mirror Home, Front.LAUNCHER for Android's own. Null while nothing is visible. */
     Front front(int displayId);
+
+    /** Brings Mirror Home to the front if this display has it. */
+    void showHome(int displayId);
 
     /** Every task on this display, launchers too. */
     List<Integer> tasks(int displayId);
@@ -26,7 +29,7 @@ interface AppScreen {
     /** True while the phone's own screen shows this task. Never while the phone is locked. */
     boolean isOnPhone(int task);
 
-    /** Moves a task to the front of the phone's own screen. */
+    /** Moves a task to the front of the phone's own screen, after what moves now. That may take a second. */
     void openOnPhone(int task);
 
     /** Back, without a key. */
@@ -40,6 +43,7 @@ interface AppScreen {
 
     final class Front {
         static final Front HOME = new Front(0, "", false, false);
+        static final Front LAUNCHER = new Front(0, "", false, false);
 
         final int task;
         final String packageName;

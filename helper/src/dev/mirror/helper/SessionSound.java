@@ -24,6 +24,8 @@ final class SessionSound implements SessionScreen.Listener {
     static final long REST_MS = 500;
     /** Somebody who opens the paused app on the phone within this time wants it to go on. */
     static final long RETURN_MS = 10_000;
+    /** The new rule about who is silent holds after this time. A player that starts earlier may stay silent. */
+    static final long RULE_MS = 300;
     private static final Runnable NOTHING = () -> {};
 
     private final Object lock;
@@ -171,9 +173,13 @@ final class SessionSound implements SessionScreen.Listener {
         synchronized (lock) {
             boolean goesOn = onPhone && !ended && paused.equals(app) && timers.nowMs() - pausedMs <= RETURN_MS;
             paused = "";
+            if (!onPhone || ended) return;
+            // Said here, because the news about what is in front now may come later.
+            if (front.equals(app)) front = "";
+            child.send(ControlMessages.setSoundOnPhone(true));
             if (!goesOn) return;
         }
-        phone.play(app);
+        timers.after(RULE_MS, () -> run("The player stays paused", () -> phone.play(app)));
     }
 
     private void toMac() {

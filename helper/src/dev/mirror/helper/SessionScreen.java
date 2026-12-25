@@ -65,6 +65,8 @@ final class SessionScreen {
     private long leftMs;
     /** It was in front, and the phone's own screen shows it now. */
     private FrontApp away;
+    /** Android's own launcher came to the front, and Mirror Home was asked to take its place. */
+    private boolean hidesLauncher;
     /** The Mac sent this task to the phone, so its going there is no news. */
     private long given;
 
@@ -230,7 +232,14 @@ final class SessionScreen {
 
     private void tellFront() {
         AppScreen.Front front = screen.front(displayId);
+        if (front == AppScreen.Front.LAUNCHER) {
+            // Once: if that does not help, it must not go round in circles.
+            if (!hidesLauncher) screen.showHome(displayId);
+            hidesLauncher = true;
+            return;
+        }
         if (front == null) return;
+        hidesLauncher = false;
         boolean isSame = sent != null && sent.app.equals(front.packageName);
         String label = front.task == 0 ? "" : isSame ? sent.label : SessionTasks.shorten(tasks.label(front.packageName));
         FrontApp message = new FrontApp(front.task, front.packageName, label, front.hidesTop, front.hidesBottom);

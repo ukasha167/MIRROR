@@ -32,13 +32,19 @@ final class AndroidScreen implements AppScreen {
         for (Object info : on(displayId)) {
             if (!(boolean) Hidden.field(info, "isVisible")) continue;
             String app = AndroidTasks.app(info);
-            // Android puts a launcher of its own under Mirror Home. That one is not news.
-            if (app == null) return AndroidTasks.isMirrorHome(info) ? Front.HOME : null;
+            if (app == null) return AndroidTasks.isMirrorHome(info) ? Front.HOME : Front.LAUNCHER;
             int bars = shownBars(info);
             return new Front((int) Hidden.field(info, "taskId"), app, (bars & WindowInsets.Type.statusBars()) == 0,
                 (bars & WindowInsets.Type.navigationBars()) == 0);
         }
         return null;
+    }
+
+    @Override
+    public void showHome(int displayId) {
+        for (Object info : on(displayId)) {
+            if (AndroidTasks.isMirrorHome(info)) tasks.bringToFront((int) Hidden.field(info, "taskId"));
+        }
     }
 
     /** What the app wants to see of Android's bars. All of it before Android 16, which does not tell. */

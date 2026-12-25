@@ -30,6 +30,11 @@ final class FakeScreen implements AppScreen {
     }
 
     @Override
+    public void showHome(int displayId) {
+        call("home " + displayId);
+    }
+
+    @Override
     public List<Integer> tasks(int displayId) {
         return new ArrayList<>(tasks);
     }

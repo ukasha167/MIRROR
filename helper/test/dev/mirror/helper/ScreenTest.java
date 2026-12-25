@@ -57,6 +57,24 @@ public final class ScreenTest {
 
     private static final FrontApp HOME = new FrontApp(0, "", "", false, false);
 
+    public static void androidsOwnLauncherGivesWayToMirrorHome() {
+        ScreenTest test = new ScreenTest();
+        test.show(11, "com.example.maps");
+        FrontApp maps = test.link.last(FrontApp.class);
+        test.screen.front = AppScreen.Front.LAUNCHER;
+        test.change();
+        test.change();
+        Check.equal(List.of("home " + OURS), test.screen.calls);
+        Check.equal(maps, test.link.last(FrontApp.class));
+        test.screen.front = AppScreen.Front.HOME;
+        test.change();
+        Check.equal(HOME, test.link.last(FrontApp.class));
+        // The next time again.
+        test.screen.front = AppScreen.Front.LAUNCHER;
+        test.change();
+        Check.equal(2, test.screen.calls.size());
+    }
+
     public static void theMacHearsWhichAppIsInFront() {
         ScreenTest test = new ScreenTest();
         Check.equal(HOME, test.link.last(FrontApp.class));

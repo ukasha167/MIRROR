@@ -14,6 +14,7 @@ import java.util.List;
 final class AndroidTasks implements AppTasks {
     private static final String SHELL = "com.android.shell";
     private static final ComponentName MIRROR_HOME = ComponentName.unflattenFromString(HomeLauncher.COMPONENT);
+    private static final String CHANGE = "android.window.WindowContainerTransaction";
     private static final int PHONE_DISPLAY = 0;
     /** An app that has ended. Android can start it again where it was. */
     private static final int NO_DISPLAY = -1;
@@ -138,9 +139,26 @@ final class AndroidTasks implements AppTasks {
 
     @Override
     public void bringHere(int task, int displayId) {
-        // As the phone's own Recents do it. It also starts an app that has ended.
+        openFromRecents(task, displayId);
+        // Android puts its own launcher under the app, so over Mirror Home. The user would see it after the app.
+        Object change = Hidden.create(CHANGE);
+        boolean hasLauncher = false;
+        for (Object info : tasks(displayId)) {
+            if ((int) Hidden.field(info, "displayId") != displayId || app(info) != null || isMirrorHome(info)) continue;
+            toBack(change, Hidden.field(info, "token"));
+            hasLauncher = true;
+        }
+        if (hasLauncher) apply(change);
+    }
+
+    /** As the phone's own Recents do it. It also starts an app that has ended. */
+    private void openFromRecents(int task, int displayId) {
         Bundle options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle();
         Hidden.call(activityTasks(), "startActivityFromRecents", new Class<?>[] {int.class, Bundle.class}, task, options);
+    }
+
+    private static void toBack(Object change, Object token) {
+        Hidden.call(change, "reorder", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, false);
     }
 
     @Override
@@ -155,16 +173,24 @@ final class AndroidTasks implements AppTasks {
         for (Object info : tasks(displayId)) if ((int) Hidden.field(info, "taskId") == task) token = Hidden.field(info, "token");
         if (token == null) return;
         // Both before the move, so that a missing call leaves the task where it is.
-        Object change = Hidden.create("android.window.WindowContainerTransaction");
-        Hidden.call(change, "reorder", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, false);
+        Object change = Hidden.create(CHANGE);
+        toBack(change, token);
         windowOrganizer();
         Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, PHONE_DISPLAY);
         apply(change);
     }
 
+    /**
+     * An app that moves while Android still animates it keeps its picture on the old display, and is black on the
+     * new one. So this waits, 5 s at most, until nothing moves.
+     */
     void openOnPhone(int task) {
-        Hidden.call(activityTasks(), "moveRootTaskToDisplay", new Class<?>[] {int.class, int.class}, task, PHONE_DISPLAY);
-        bringToFront(task);
+        try {
+            Hidden.call(AndroidService.find("window", "android.view.IWindowManager"), "syncInputTransactions", new Class<?>[] {boolean.class}, true);
+        } catch (UnsupportedOperationException e) {
+            Trace.log("No wait for the end of an animation", e);
+        }
+        openFromRecents(task, PHONE_DISPLAY);
     }
 
     /** Applies a WindowContainerTransaction. */
