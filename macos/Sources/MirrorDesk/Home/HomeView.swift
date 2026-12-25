@@ -230,6 +230,8 @@ final class HomeView: NSView {
         let rests = [page.settle(within: 0.0008), cover.settle(within: 0.004), veil.settle(within: 0.004), listShare.settle(within: 0.002), folder.settles()]
         place()
         guard rests.allSatisfy({ $0 }) else { return true }
+        // AppKit sends no more of a drag to a view that hides itself. `endDrag` lets the clock run once more.
+        guard drag == nil else { return false }
         if listShare.value == 0 { list.leave() }
         if folder.share.value == 0 { folder.leave() }
         return false

@@ -61,9 +61,7 @@ struct HomeViewTests {
         grid.mouseDown(with: event(.leftMouseDown, start, 1))
         grid.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: start.x + 20, y: start.y), 1.1))
         #expect(home.drag != nil && home.listShare.target == 0 && home.hand.layer?.sublayers?.count == 1)
-        // The list is gone long before the hand lets go. AppKit still sends the end to it.
         home.clock.advance(2)
-        #expect(home.list.isHidden)
         let free = CGPoint(x: home.spots.grid.midX, y: home.spots.grid.minY + 20)
         grid.mouseDragged(with: event(.leftMouseDragged, free, 1.5))
         grid.mouseUp(with: event(.leftMouseUp, free, 1.6))
@@ -77,6 +75,39 @@ struct HomeViewTests {
         home.mouseDown(with: event(.leftMouseDown, point, 3))
         home.mouseUp(with: event(.leftMouseUp, point, 3.1))
         #expect(opened == TestHome.app("Bank"))
+    }
+
+    @Test("A hand that carries an app out may take its time: the list and the folder stay until it lets go", arguments: [false, true])
+    func slowDrag(fromFolder: Bool) throws {
+        let app = TestHome.app(fromFolder ? "Clock" : "Radio")
+        var start = CGPoint.zero
+        if fromFolder {
+            catalog.edit { $0.combine(draggedKey: app.key, ontoKey: TestHome.app("Notes").key, folderName: "Two") }
+            let folder = try #require(catalog.order.items.first { if case .folder = $0 { true } else { false } })
+            home.open(folder)
+            home.clock.advance(2)
+            start = home.folder.convert(try #require(home.folder.middle(of: app)), to: nil)
+        } else {
+            home.openList()
+            home.clock.advance(2)
+            let frame = try #require(home.list.grid.iconFrame(app))
+            start = home.list.grid.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+        }
+        let free = CGPoint(x: home.spots.grid.midX, y: home.spots.grid.minY + 20)
+        let view: NSView = fromFolder ? home.folder : home.list.grid
+        view.mouseDown(with: event(.leftMouseDown, start, 1))
+        view.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: start.x + 20, y: start.y), 1.1))
+        view.mouseDragged(with: event(.leftMouseDragged, CGPoint(x: 20, y: 60), 1.2))
+        #expect(home.drag?.item == .app(app))
+        home.clock.advance(3)
+        // AppKit sends neither the rest of the drag nor its end to a view that hid itself.
+        #expect(!view.isHiddenOrHasHiddenAncestor && home.hitTest(start) === home)
+        view.mouseDragged(with: event(.leftMouseDragged, free, 5))
+        #expect(home.drag?.point == free)
+        view.mouseUp(with: event(.leftMouseUp, free, 5.1))
+        #expect(home.drag == nil && catalog.order.grid.contains(.app(app)))
+        home.clock.advance(3)
+        #expect(home.list.isHidden && home.folder.isHidden)
     }
 
     @Test("A drag whose end never comes does not leave an icon behind")

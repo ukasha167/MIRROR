@@ -189,6 +189,11 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         return cells.firstIndex { $0.layer.frame.contains(inside) }
     }
 
+    /// Of an app's icon, in this view.
+    func middle(of app: HomeAppId) -> CGPoint? {
+        cells.first { $0.item == .app(app) }.map { CGPoint(x: panel.frame.minX + $0.layer.frame.midX, y: panel.frame.minY + $0.layer.frame.midY) }
+    }
+
     private func app(_ index: Int) -> HomeAppId? { cells.indices.contains(index) ? cells[index].item.apps.first : nil }
 
     private func launch(_ index: Int) {
