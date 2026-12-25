@@ -78,8 +78,6 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var keepsToolbar = false
     /// The phone's own screen, in dp.
     var phoneSize: CGSize
-    /// The radius of its corners, in dp. Nil until the phone has told it.
-    var phoneCorner: CGFloat?
     /// Turns the picture's size into the virtual display's.
     var scale: DisplayScale
 

@@ -65,7 +65,7 @@ struct DisplayScaleTests {
     @Test("A running session gets the phone's density as soon as it is known")
     func learnsDensity() async {
         let window = window(phoneShape: true)
-        window.phoneLearned(name: nil, size: nil, dpi: 378, corner: nil, resizes: false)
+        window.phoneLearned(name: nil, size: nil, dpi: 378, resizes: false)
         #expect(await linkEventually { session.resizes.last?.dpi == 378 })
         withExtendedLifetime(window) {}
     }

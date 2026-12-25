@@ -23,7 +23,6 @@ final class ScreenOverlay: NSView {
     var bars = PhoneBars() { didSet { if bars != oldValue { needsLayout = true } } }
     /// Points for each dp.
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { needsLayout = true } } }
-    var corner: CGFloat = 0 { didSet { statusBar.corner = corner } }
 
     /// The Mac's own Home, and whether its wallpaper needs dark letters.
     enum Home { case none, light, dark }
@@ -73,6 +72,7 @@ final class ScreenOverlay: NSView {
         statusBar.isOnLight = (onHome ? home == .light : state.glance.topIsLight) && state.away == nil
         homeBar.isOnLight = (onHome ? homeIsLightBelow : state.glance.bottomIsLight) && state.away == nil
         homeBar.isOnHome = onHome || state.isHome
+        homeBar.hidesBar = onHome && !hidesStatus
         showsStatus = onHome || state.showsStatusBar
         fade(statusBar, to: showsStatus && !hidesStatus)
         fade(homeBar, to: onHome || state.showsHomeBar)

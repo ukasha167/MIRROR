@@ -15,6 +15,8 @@ struct HomeDrag {
     static let slow: CGFloat = 90
     /// A hand that rests this long up there brings the App Switcher.
     static let rest = 0.16
+    /// A press this long on the bar does the same.
+    static let press = 0.4
     private static let still: CGFloat = 5
 
     private var speed = HandSpeed()

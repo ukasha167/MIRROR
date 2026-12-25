@@ -1,6 +1,6 @@
 import AppKit
 
-/// The bar at the bottom of the picture. A click goes Home. A drag upwards, or two fingers, take the app with them.
+/// The bar at the bottom of the picture. A click goes Home, and a long press opens the App Switcher. A drag upwards, or two fingers, take the app with them.
 final class HomeBarView: NSView {
     enum Gesture: Equatable {
         case moved(CGVector)
@@ -16,13 +16,22 @@ final class HomeBarView: NSView {
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { place() } } }
     /// Home needs nothing from this strip, and a finger there would pull up the app list. So all of it is the bar.
     var isOnHome = false
+    /// An iPhone shows no bar on its Home Screen. The strip still works there.
+    var hidesBar = false {
+        didSet {
+            guard hidesBar != oldValue else { return }
+            let fade = CABasicAnimation(keyPath: "opacity")
+            (fade.fromValue, fade.toValue, fade.duration) = (bar.presentation()?.opacity ?? bar.opacity, hidesBar ? 0 : 1, 0.2)
+            bar.opacity = hidesBar ? 0 : 1
+            bar.add(fade, forKey: "hide")
+        }
+    }
     var isOnLight = false { didSet { if isOnLight != oldValue { colour() } } }
 
     private let bar = CALayer()
     private var drag: (start: CGPoint, time: Double, model: HomeDrag)?
     private var restCheck: DispatchWorkItem?
-    /// Android's own.
-    private static let size = CGSize(width: 108, height: 4)
+    private static let size = IPhoneShape.bar
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -57,7 +66,7 @@ final class HomeBarView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let size = CGSize(width: Self.size.width * zoom, height: Self.size.height * zoom)
-        bar.frame = CGRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+        bar.frame = CGRect(x: (bounds.width - size.width) / 2, y: IPhoneShape.barBottom * zoom, width: size.width, height: size.height)
         bar.cornerRadius = size.height / 2
         CATransaction.commit()
     }
@@ -68,6 +77,19 @@ final class HomeBarView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         drag = (event.locationInWindow, event.timestamp, HomeDrag())
+        // A hand that holds still sends no events.
+        restCheck?.cancel()
+        let check = DispatchWorkItem { [weak self] in self?.pressedLong() }
+        restCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + HomeDrag.press, execute: check)
+    }
+
+    /// The gesture is over here: what the hand does until it lets go counts no more.
+    func pressedLong() {
+        guard let drag, !drag.model.isDrag else { return }
+        self.drag = nil
+        onGesture(.rested)
+        onGesture(.ended(.recents))
     }
 
     override func mouseDragged(with event: NSEvent) {

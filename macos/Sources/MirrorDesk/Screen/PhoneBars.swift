@@ -4,13 +4,13 @@ import MirrorLink
 /// The space at the top and the bottom of the picture that belongs to the Mac's status bar and the bar
 /// that goes Home. In dp, as Android counts.
 struct PhoneBars: Equatable {
-    var top: CGFloat = 28
-    var bottom: CGFloat = 24
+    var top = IPhoneShape.statusBar
+    var bottom = IPhoneShape.homeBar
 
     private static let highest: CGFloat = 80
 
-    /// A phone with a camera in its screen has a higher status bar, which ends where Android's space for the
-    /// camera does.
+    /// A phone with a large camera in its screen may need a higher status bar, which ends where Android's space
+    /// for the camera does.
     init(hole: PhoneLook.Hole? = nil) {
         if let hole { top = min(Self.highest, max(top, (hole.y + hole.height).rounded())) }
     }

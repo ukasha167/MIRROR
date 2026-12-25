@@ -18,8 +18,9 @@ struct ScreenPartsTests {
     @Test("The status bar ends under the camera, in the pixels of the display")
     func space() {
         let pixel = PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41.5, height: 41.1))
-        #expect(pixel.top == 41 && pixel.request(dpi: 420) == ReserveBars(top: 108, bottom: 63))
-        #expect(PhoneBars().top == 28)
+        // An iPhone's bar is higher than this camera needs.
+        #expect(pixel == PhoneBars() && pixel.request(dpi: 420) == ReserveBars(top: 142, bottom: 84))
+        #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 66)).top == 66)
         // A crafted hole cannot take the whole screen.
         #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 900)).top == 80)
     }

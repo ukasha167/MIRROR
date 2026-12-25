@@ -9,8 +9,6 @@ final class StatusBarView: NSView {
 
     /// Points for each dp.
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { restyle() } } }
-    /// Radius of the picture's corners, in points: the texts stay clear of them.
-    var corner: CGFloat = 0 { didSet { if corner != oldValue { needsLayout = true } } }
     var isOnLight = false { didSet { if isOnLight != oldValue { recolour() } } }
     var status: PhoneStatus? { didSet { if status != oldValue { update() } } }
     /// The size of the texts and the number in the battery.
@@ -104,14 +102,13 @@ final class StatusBarView: NSView {
 
     override func layout() {
         super.layout()
-        let side = max(16 * zoom, corner)
         func put(_ view: NSView, x: CGFloat) -> CGFloat {
             let size = view.fittingSize
             view.frame = CGRect(x: x, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
             return size.width
         }
-        _ = put(clock, x: side)
-        var x = bounds.width - side
+        _ = put(clock, x: max(12 * zoom, IPhoneShape.clock * zoom - clock.fittingSize.width / 2))
+        var x = bounds.width - IPhoneShape.battery * zoom
         for view in [battery, wifi, mobile] as [NSView] where !view.isHidden {
             x -= view.fittingSize.width
             _ = put(view, x: x)

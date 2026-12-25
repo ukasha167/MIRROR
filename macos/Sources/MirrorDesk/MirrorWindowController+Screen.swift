@@ -51,7 +51,6 @@ extension MirrorWindowController {
 
     func placeScreen() {
         overlay?.zoom = scale.zoom
-        overlay?.corner = chrome.phoneCorner
         placeMacHome()
     }
 

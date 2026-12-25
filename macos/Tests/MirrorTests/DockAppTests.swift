@@ -36,7 +36,7 @@ struct DockAppTests {
         #expect(MirrorWindowController.homeStore().folder.path.hasPrefix(FileManager.default.temporaryDirectory.path))
     }
 
-    @Test("The sheet is the whole window, and the picture keeps its place and the phone's corners")
+    @Test("The sheet is the whole window, and the picture keeps its place and an iPhone's corners")
     func sheet() {
         let bounds = CGRect(x: 0, y: 0, width: 352, height: 782)
         let layout = ChromeLayout(bounds: bounds, isFullScreen: false, isShown: false, edges: .sheet, corner: 16)
@@ -44,8 +44,8 @@ struct DockAppTests {
         #expect(layout == ChromeLayout(bounds: bounds, isFullScreen: false, isShown: true, edges: .sheet, corner: 16))
         #expect(ChromeEdges.sheet.window(for: layout.picture.size) == bounds.size && ChromeEdges.sheet.picture(in: bounds.size) == layout.picture.size)
         let window = window()
-        window.phoneLearned(name: nil, size: nil, corner: 21, resizes: false)
-        #expect(window.chrome.picture.layer?.cornerRadius == (21 * window.scale.zoom).rounded())
+        window.phoneLearned(name: nil, size: nil, resizes: false)
+        #expect(window.chrome.picture.layer?.cornerRadius == (IPhoneShape.corner * window.scale.zoom).rounded())
         #expect(window.buttons == [.home, .recents] && window.chrome.toolbar.title == "")
     }
 

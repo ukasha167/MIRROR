@@ -67,11 +67,10 @@ extension MirrorWindowController {
 
     // MARK: - The phone
 
-    /// The phone told its size or its corners. `resizes`: the user has not chosen a size yet.
-    func phoneLearned(name: String?, size: CGSize?, dpi: Double? = nil, corner: CGFloat?, hole: PhoneLook.Hole? = nil, resizes: Bool) {
+    /// The phone told its size or where its camera is. `resizes`: the user has not chosen a size yet.
+    func phoneLearned(name: String?, size: CGSize?, dpi: Double? = nil, hole: PhoneLook.Hole? = nil, resizes: Bool) {
         if let name { window.title = name }
         learned(PhoneBars(hole: hole))
-        phoneCorner = corner
         if let dpi = dpi.map({ CGFloat($0) }), scale.phoneDpi != dpi {
             scale.phoneDpi = dpi
             // The display of a session that runs already.
@@ -87,7 +86,7 @@ extension MirrorWindowController {
     private func returnToPhoneShape() { perform(.phoneSize) }
 
     func placeCorner() {
-        chrome.phoneCorner = phoneCorner.map { ($0 * scale.zoom).rounded() } ?? ChromeLayout.corner
+        chrome.phoneCorner = (IPhoneShape.corner * scale.zoom).rounded()
         placeScreen()
         placeShadow()
     }

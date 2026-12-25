@@ -33,8 +33,8 @@ struct ScreenWindowTests {
         #expect(spaces.last == PhoneBars().request(dpi: dpi))
         window.sendDisplaySize()
         #expect(spaces.count == 2 && session.resizes.count == 1)
-        window.phoneLearned(name: nil, size: nil, corner: nil, hole: PhoneLook.Hole(x: 187, y: 0, width: 41, height: 41), resizes: false)
-        #expect(spaces.count == 3 && spaces.last?.top == PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41, height: 41)).request(dpi: dpi).top)
+        window.phoneLearned(name: nil, size: nil, hole: PhoneLook.Hole(x: 187, y: 0, width: 41, height: 70), resizes: false)
+        #expect(spaces.count == 3 && spaces.last?.top == PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41, height: 70)).request(dpi: dpi).top)
     }
 
     @Test("An app opened by a tap on Home comes back with the next session. After Home there is none")

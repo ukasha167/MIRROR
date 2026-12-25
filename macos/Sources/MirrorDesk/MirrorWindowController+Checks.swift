@@ -32,7 +32,7 @@ extension MirrorWindowController {
 
     // For `screen-check`.
     package func phoneLearned(_ look: PhoneLook, dpi: Double?) {
-        phoneLearned(name: nil, size: nil, dpi: dpi, corner: look.corner.map { CGFloat($0) }, hole: look.hole, resizes: false)
+        phoneLearned(name: nil, size: nil, dpi: dpi, hole: look.hole, resizes: false)
     }
     package var frontApp: FrontApp? { screen.front }
     package var phoneStatus: PhoneStatus? { screen.status }

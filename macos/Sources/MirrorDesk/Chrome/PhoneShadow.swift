@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// The shadow of a phone window, in a window of its own right behind it. In the phone's window, macOS would
 /// work out the shadow again for each video frame, and its clear edge would take clicks that belong to what
@@ -42,7 +43,8 @@ final class PhoneShadow: NSWindow {
         let bounds = CGRect(origin: .zero, size: frame.size)
         let inside = bounds.insetBy(dx: Self.margin, dy: Self.margin)
         let radius = min(corner, inside.width / 2, inside.height / 2)
-        let path = CGPath(roundedRect: inside, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        // The same curve as the picture's layer has.
+        let path = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: inside).cgPath
         let around = CGMutablePath()
         around.addRect(bounds)
         around.addPath(path)
