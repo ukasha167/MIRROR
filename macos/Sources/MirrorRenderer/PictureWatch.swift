@@ -19,6 +19,8 @@ package struct PictureGlance: Equatable, Sendable {
 /// costs nothing.
 package final class PictureWatch: @unchecked Sendable {
     static let pause = 0.2
+    /// More than this part of the points changed: an app instead of Home.
+    private static let otherScreen = 0.12
 
     private let lock = NSLock()
     private let onChange: @Sendable (PictureGlance) -> Void
@@ -34,6 +36,7 @@ package final class PictureWatch: @unchecked Sendable {
     package init(onChange: @escaping @Sendable (PictureGlance) -> Void) { self.onChange = onChange }
 
     package func came(_ picture: CVPixelBuffer) {
+        checkArrival(picture)
         let time = ProcessInfo.processInfo.systemUptime
         let looksNow = lock.withLock {
             if waiting != nil {
@@ -57,6 +60,29 @@ package final class PictureWatch: @unchecked Sendable {
 
     /// The last picture that showed something, very blurred. An app that leaves the display leaves it black.
     package var blurredPicture: CGImage? { lock.withLock { clear }.flatMap { BlurredCopies.of($0).last } }
+
+    // An app that starts
+
+    /// Until the first picture of the app, each one is compared with what the display showed before.
+    private var arrival: (before: PictureSample?, tell: @Sendable () -> Void)?
+
+    /// `tell` runs once, on any thread, with the first picture that looks different from `before`.
+    package func awaitApp(after before: CVPixelBuffer?, tell: @escaping @Sendable () -> Void) {
+        let sample = before.flatMap { PictureSample($0) }
+        lock.withLock { arrival = (sample, tell) }
+    }
+
+    package func stopAwaitingApp() { lock.withLock { arrival = nil } }
+
+    private func checkArrival(_ picture: CVPixelBuffer) {
+        guard let waiting = lock.withLock({ arrival }), let sample = PictureSample(picture), !sample.isEmpty else { return }
+        if let before = waiting.before, sample.change(from: before) < Self.otherScreen { return }
+        let tell = lock.withLock {
+            defer { arrival = nil }
+            return arrival?.tell
+        }
+        tell?()
+    }
 
     private func lookAtWaiting() {
         let picture = lock.withLock {

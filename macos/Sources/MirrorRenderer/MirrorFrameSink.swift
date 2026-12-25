@@ -35,6 +35,9 @@ public final class MirrorFrameSink: @unchecked Sendable {
         return curtain
     }()
 
+    /// Shows the same pictures, for an app that moves over the window.
+    private var twin: CALayer?
+
     private static let fadeTime = 0.15
     /// The time in which the connect screen gives way to the first picture.
     private static let coveredTime = 0.2
@@ -162,6 +165,15 @@ public final class MirrorFrameSink: @unchecked Sendable {
         CATransaction.flush()
     }
 
+    /// `twin` shows each picture too, from now until the next call. Nil ends it.
+    package func copy(to twin: CALayer?) {
+        lock.withLock {
+            self.twin = twin
+            guard let twin, let newest, let surface = CVPixelBufferGetIOSurface(newest)?.takeUnretainedValue() else { return }
+            twin.contents = surface
+        }
+    }
+
     /// The newest picture. The checks on a real phone save it.
     package var shown: CVPixelBuffer? { lock.withLock { newest } }
 
@@ -194,6 +206,7 @@ public final class MirrorFrameSink: @unchecked Sendable {
         if blur == .untilHome, isHome(picture) { open(on: picture) }
         if blur == .none, now() < opensUntil { follow(picture) }
         layer.contents = surface
+        twin?.contents = surface
         CATransaction.commit()
         // A thread without a run loop has nothing else that sends the change to the screen.
         CATransaction.flush()

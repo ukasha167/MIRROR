@@ -4,16 +4,29 @@ import CoreVideo
 
 /// Small copies of a picture, each half as wide and twice as blurred as the one before. Core Animation
 /// draws them as large as the picture. They cost a few milliseconds once, and need no GPU context.
-enum BlurredCopies {
-    static let count = 4
+package enum BlurredCopies {
+    package static let count = 4
     /// The first copy has a quarter of the picture's width.
     private static let firstStep = 4
     /// Pixels of a copy that the blur reaches over.
     private static let kernel: UInt32 = 7
 
     /// The least blurred one first. Empty for a picture in a format that the decoder does not make.
-    static func of(_ picture: CVPixelBuffer) -> [CGImage] {
-        guard var copy = quarter(of: picture) else { return [] }
+    static func of(_ picture: CVPixelBuffer) -> [CGImage] { quarter(of: picture).map(copies) ?? [] }
+
+    /// The same for a drawing that is small already: a quarter of its size on screen.
+    package static func of(small image: CGImage) -> [CGImage] {
+        guard let pixels = Pixels(width: max(2, image.width), height: max(2, image.height)),
+              let space = CGColorSpace(name: CGColorSpace.itur_709),
+              let context = CGContext(
+                  data: pixels.buffer.data, width: pixels.width, height: pixels.height, bitsPerComponent: 8,
+                  bytesPerRow: pixels.buffer.rowBytes, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue) else { return [] }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
+        return copies(pixels)
+    }
+
+    private static func copies(_ first: Pixels) -> [CGImage] {
+        var copy = first
         var images: [CGImage] = []
         for step in 0..<count {
             if step > 0 {
