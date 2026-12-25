@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.5
+# Mirror link protocol, version 1.6
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -171,6 +171,18 @@ New in 1.5. Gives the Mac the phone's launchable apps, their icons, and a way to
 - `iconCorner` is the radius of an icon's corners in thousandths of its side: 500 is a circle. An icon comes as a full square, and the Mac cuts it to this shape.
 - `iconHash` changes when the app updates and when the phone turns dark or light, so the Mac downloads only icons it does not already have cached.
 - `AppsChanged` tells the Mac that apps were installed, removed, updated, or suspended so it can send `ListApps` again.
+
+## Wallpaper
+
+New in 1.6. The Mac draws Home on the phone's wallpaper. `GetWallpaper` asks for it, with the `known` number of the one that the Mac has, or 0. The answer is `PhoneWallpaper`:
+
+| `changed` | `jpeg` | Meaning |
+| --- | --- | --- |
+| false | empty | The Mac has the current one, or the phone could not read it. The Mac keeps what it has. |
+| true | a JPEG of at most 512 KiB, cut to the screen's shape | A new one |
+| true | empty | A live wallpaper, which has no picture |
+
+`number` is Android's own and changes with each new wallpaper. 0 means that Android did not tell it, and then the picture comes each time. The Mac asks when a session opens or comes back, and after each `PhoneStyle`, because Android makes its colours from the wallpaper. A helper of version 1.5 would skip the message, so the Mac does not send it there and reads the wallpaper over the cable only.
 
 ## Rate control
 

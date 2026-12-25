@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 5 },
+  "version": { "major": 1, "minor": 6 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -108,6 +108,10 @@
     { "name": "LaunchApp", "type": 89, "since": 5, "channel": "control", "from": "mac", "fields": [
       ["request", "u32"], ["component", "string"], ["profile", "u32"] ] },
     { "name": "LaunchResult", "type": 90, "since": 5, "channel": "control", "from": "phone", "fields": [
-      ["request", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] }
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] },
+    { "name": "GetWallpaper", "type": 91, "since": 6, "channel": "control", "from": "mac", "fields": [
+      ["known", "u32"] ] },
+    { "name": "PhoneWallpaper", "type": 92, "since": 6, "channel": "control", "from": "phone", "fields": [
+      ["number", "u32"], ["changed", "bool"], ["jpeg", "bytes"] ] }
   ]
 }

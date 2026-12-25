@@ -11,6 +11,8 @@ struct SavedPhone: Codable, Equatable, Sendable {
     /// Pixels for each 160 dp.
     var dpi: Double?
     var look = PhoneLook()
+    /// Android's number of the wallpaper. Nil when it came over the cable, which does not tell it.
+    var wallpaperNumber: UInt32?
 }
 
 /// Keeps what the phone looks like between launches, so that the window has the phone's shape and wallpaper

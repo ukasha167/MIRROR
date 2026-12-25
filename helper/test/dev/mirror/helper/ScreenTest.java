@@ -9,12 +9,14 @@ import dev.mirror.link.LinkMessages.HiddenResult;
 import dev.mirror.link.LinkMessages.OpenedOnPhone;
 import dev.mirror.link.LinkMessages.PhoneStatus;
 import dev.mirror.link.LinkMessages.PhoneStyle;
+import dev.mirror.link.LinkMessages.PhoneWallpaper;
 import dev.mirror.link.LinkMessages.ReserveBars;
 import dev.mirror.link.LinkMessages.TaskAction;
 import dev.mirror.link.LinkMessages.TaskCommand;
 import dev.mirror.link.LinkMessages.TaskOutcome;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** What the Mac hears about the screen, and the space for its bars. */
 public final class ScreenTest {
@@ -58,6 +60,19 @@ public final class ScreenTest {
     }
 
     private static final FrontApp HOME = new FrontApp(0, "", "", false, false);
+
+    public static void theWallpaperComesOnlyToAMacThatHasAnotherOne() {
+        ScreenTest test = new ScreenTest();
+        test.session.status.wallpaper(0);
+        // One answer is enough for both.
+        test.session.status.wallpaper(0);
+        test.run();
+        Check.equal(List.of(new PhoneWallpaper(7, true, new byte[] {1, 2, 3})),
+            test.link.sent.stream().filter(message -> message instanceof PhoneWallpaper).collect(Collectors.toList()));
+        test.session.status.wallpaper(7);
+        test.run();
+        Check.isTrue(!test.link.last(PhoneWallpaper.class).changed, "the Mac has it already");
+    }
 
     public static void androidsOwnLauncherGivesWayToMirrorHome() {
         ScreenTest test = new ScreenTest();

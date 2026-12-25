@@ -72,6 +72,9 @@ extension MirrorWindowController {
         default: break
         }
         guard isMain else { return }
+        if case .wallpaper(let wallpaper) = news, wallpaper.changed { onWallpaper(wallpaper) }
+        // Android makes its colours from the wallpaper.
+        if case .style(let new) = news, let old = screen.style, new != old { askForWallpaper() }
         ask(screen.received(news))
         watch?.home.front(isHome: screen.isHome)
         if case .front(let front) = news { macHomeFrontChanged(front) }
@@ -132,6 +135,11 @@ extension MirrorWindowController {
     func askForBars() {
         guard let overlay, case .desk(_, _, let dpi) = currentMode else { return }
         session.ask(.reserveBars(overlay.bars.request(dpi: dpi)))
+    }
+
+    /// The user may have changed it since the last session.
+    func askForWallpaper() {
+        if isMain { session.ask(.wallpaper(GetWallpaper(known: wallpaperNumber()))) }
     }
 
     private func openFrontOnPhone() {

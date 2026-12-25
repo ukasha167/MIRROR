@@ -5,6 +5,7 @@ import android.os.SystemClock;
 import android.text.format.DateFormat;
 import dev.mirror.link.LinkMessages.PhoneStatus;
 import dev.mirror.link.LinkMessages.PhoneStyle;
+import dev.mirror.link.LinkMessages.PhoneWallpaper;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -84,6 +85,11 @@ final class AndroidData implements PhoneData {
         percentRead = now;
         percent = command.run("/system/bin/cmd", "settings", "get", "system", "status_bar_show_battery_percent").trim().equals("1");
         return percent;
+    }
+
+    @Override
+    public PhoneWallpaper wallpaper(long known) {
+        return ScreenLook.wallpaper(known);
     }
 
     private static int number(String what, Number number) {

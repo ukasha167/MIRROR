@@ -13,6 +13,7 @@ public enum ScreenRequest: Equatable, Sendable {
     case checkHidden
     case goBack
     case openOnPhone(OpenOnPhone)
+    case wallpaper(GetWallpaper)
 }
 
 /// What the Mac may ask about installed apps, icons, and launching them for Mac Home.
@@ -81,6 +82,7 @@ extension LinkSession {
         case openedOnPhone(OpenedOnPhone)
         case style(PhoneStyle)
         case appOnPhone(AppOnPhone)
+        case wallpaper(PhoneWallpaper)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -93,6 +95,7 @@ extension LinkSession {
             case .openedOnPhone(let opened): self = .openedOnPhone(opened)
             case .phoneStyle(let style): self = .style(style)
             case .appOnPhone(let app): self = .appOnPhone(app)
+            case .phoneWallpaper(let wallpaper): self = .wallpaper(wallpaper)
             default: return nil
             }
         }

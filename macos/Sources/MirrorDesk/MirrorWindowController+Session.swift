@@ -107,6 +107,7 @@ extension MirrorWindowController {
         // The user may have changed the size before there was a session to tell.
         if currentMode != startMode { sendDisplaySize() } else { askForBars() }
         if isMacHomeActive { homeCatalog?.sync() }
+        askForWallpaper()
         deskSessionStarted()
     }
 
@@ -116,6 +117,7 @@ extension MirrorWindowController {
         // What the phone said meanwhile is lost.
         homeCatalog?.sessionReset()
         if isMacHomeActive { homeCatalog?.sync() }
+        askForWallpaper()
         // First: a new display has the size of the window's start, and an app opens on it next.
         sendDisplaySize()
         if displayIsNew {

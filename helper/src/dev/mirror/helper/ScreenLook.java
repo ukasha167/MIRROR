@@ -4,11 +4,11 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
 import android.os.Bundle;
-import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.view.DisplayCutout;
 import android.view.RoundedCorner;
 import dev.mirror.link.LinkMessages.PhoneScreen;
+import dev.mirror.link.LinkMessages.PhoneWallpaper;
 import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.io.IOException;
@@ -20,7 +20,9 @@ final class ScreenLook {
     private static final int OWNER = 0;
     /** Sharp enough for Mac Home on Retina displays. */
     private static final int WIDTH = 1080;
-    private static final int QUALITY = 85;
+    /** Best first. Over the link a picture holds up pings, so a large one gets less quality. */
+    private static final int[] QUALITIES = {85, 70, 50, 30};
+    private static final int MOST_BYTES = 512 * 1024;
 
     private ScreenLook() {}
 
@@ -54,20 +56,49 @@ final class ScreenLook {
         return new LookLine(screen.dpi, corner, hole, wallpaper);
     }
 
+    /** For a Mac that has the wallpaper with the number known, or none when that is 0. */
+    static PhoneWallpaper wallpaper(long known) {
+        long number = number();
+        PhoneWallpaper same = new PhoneWallpaper(number, false, new byte[0]);
+        if (number != 0 && number == known) return same;
+        try {
+            PhoneScreen screen = OwnScreen.read();
+            if (screen == null) return same;
+            byte[] jpeg = wallpaper(screen);
+            return new PhoneWallpaper(number, true, jpeg == null ? new byte[0] : jpeg);
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+            Trace.log("No wallpaper", e);
+            return same;
+        }
+    }
+
+    /** Android's number of the home screen's wallpaper, or 0 when it does not tell. */
+    private static long number() {
+        try {
+            int id = (int) Hidden.call(service(), "getWallpaperIdForUser", new Class<?>[] {int.class, int.class}, HOME_WALLPAPER, OWNER);
+            return Math.max(0, id);
+        } catch (RuntimeException e) {
+            Trace.log("No number of the wallpaper", e);
+            return 0;
+        }
+    }
+
+    private static Object service() {
+        return AndroidService.find("wallpaper", WALLPAPER);
+    }
+
     /** JPEG of the home screen's wallpaper in the screen's shape. Null for a live one. */
     private static byte[] wallpaper(PhoneScreen screen) throws IOException {
-        IBinder binder = (IBinder) Hidden.callStatic("android.os.ServiceManager", "getService", new Class<?>[] {String.class}, "wallpaper");
-        Object service = Hidden.callStatic(WALLPAPER + "$Stub", "asInterface", new Class<?>[] {IBinder.class}, binder);
         Class<?>[] types = {String.class, String.class, Hidden.type("android.app.IWallpaperManagerCallback"), int.class, Bundle.class,
             int.class, boolean.class};
-        try (ParcelFileDescriptor file = (ParcelFileDescriptor) Hidden.call(service, "getWallpaperWithFeature", types,
+        try (ParcelFileDescriptor file = (ParcelFileDescriptor) Hidden.call(service(), "getWallpaperWithFeature", types,
                 "com.android.shell", null, null, HOME_WALLPAPER, new Bundle(), OWNER, true)) {
             if (file == null) return null;
             return shrunk(file.getFileDescriptor(), screen);
         }
     }
 
-    private static byte[] shrunk(FileDescriptor file, PhoneScreen screen) {
+    private static byte[] shrunk(FileDescriptor file, PhoneScreen screen) throws IOException {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeFileDescriptor(file, null, options);
@@ -81,7 +112,10 @@ final class ScreenLook {
         Bitmap cut = Bitmap.createBitmap(picture, part[0], part[1], part[2] - part[0], part[3] - part[1]);
         int width = Math.min(WIDTH, cut.getWidth());
         Bitmap small = Bitmap.createScaledBitmap(cut, width, Math.max(1, (int) ((long) cut.getHeight() * width / cut.getWidth())), true);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        return small.compress(Bitmap.CompressFormat.JPEG, QUALITY, out) ? out.toByteArray() : null;
+        for (int quality : QUALITIES) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (small.compress(Bitmap.CompressFormat.JPEG, quality, out) && out.size() <= MOST_BYTES) return out.toByteArray();
+        }
+        throw new IOException("The wallpaper is larger than " + MOST_BYTES + " bytes, also with the least quality.");
     }
 }

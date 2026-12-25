@@ -177,6 +177,8 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         do throws(LinkFailure) {
             try await session.ask(request)
         } catch .notSupported {
+            // The wallpaper comes over the cable then.
+            if case .wallpaper = request { return }
             send(.noBars, in: number)
         } catch {
             // Without a connection nobody answers. The window asks again when the phone is back.

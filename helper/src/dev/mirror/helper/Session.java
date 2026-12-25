@@ -44,7 +44,7 @@ final class Session implements ChildListener {
     final SessionTasks tasks;
     final SessionScreen screen;
     final SessionApps apps;
-    private final SessionStatus status;
+    final SessionStatus status;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;

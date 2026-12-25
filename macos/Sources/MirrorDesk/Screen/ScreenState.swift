@@ -43,7 +43,7 @@ struct ScreenState: Equatable {
             style = new
         case .appOnPhone(let app):
             away = app.task == 0 ? nil : app
-        case .back, .openedOnPhone:
+        case .back, .openedOnPhone, .wallpaper:
             break
         }
         return nil

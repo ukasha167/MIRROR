@@ -59,7 +59,7 @@ Each command prints one line of JSON on standard output. It exits with 0, or wit
 {"running":true,"version":"1.2-3f9a0c1b2d4e","port":47113,"pid":4242,"certificate":"MIIB...","sessions":0,"started":true}
 ```
 
-`look` answers with `dpi`, and with these when Android tells them: `corner` (radius of the screen's corners), `hole` (left, top, right and bottom of the camera hole), both in pixels, and `wallpaper` (the home screen's, a JPEG in base64, at most 540 pixels wide, cut to the screen's shape). A live wallpaper has no file, so the field is missing.
+`look` answers with `dpi`, and with these when Android tells them: `corner` (radius of the screen's corners), `hole` (left, top, right and bottom of the camera hole), both in pixels, and `wallpaper` (the home screen's, a JPEG in base64, at most 1080 pixels wide and 512 KiB, cut to the screen's shape). A live wallpaper has no file, so the field is missing.
 
 An answer that is not JSON means that `helper.jar` is not on the phone.
 

@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 5
+    public static let minor: UInt8 = 6
 }
 
 /// The largest payload in bytes.
@@ -131,6 +131,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case appIcon = 88
     case launchApp = 89
     case launchResult = 90
+    case getWallpaper = 91
+    case phoneWallpaper = 92
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -166,6 +168,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .appIcon: 5
         case .launchApp: 5
         case .launchResult: 5
+        case .getWallpaper: 6
+        case .phoneWallpaper: 6
         default: 0
         }
     }
@@ -222,6 +226,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .appIcon: .phone
         case .launchApp: .mac
         case .launchResult: .phone
+        case .getWallpaper: .mac
+        case .phoneWallpaper: .phone
         }
     }
 
@@ -278,6 +284,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .appIcon: .control
         case .launchApp: .control
         case .launchResult: .control
+        case .getWallpaper: .control
+        case .phoneWallpaper: .control
         }
     }
 }
@@ -333,6 +341,8 @@ public enum LinkMessage: Sendable, Equatable {
     case appIcon(AppIcon)
     case launchApp(LaunchApp)
     case launchResult(LaunchResult)
+    case getWallpaper(GetWallpaper)
+    case phoneWallpaper(PhoneWallpaper)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -386,6 +396,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .appIcon: self = .appIcon(try AppIcon(from: &reader))
         case .launchApp: self = .launchApp(try LaunchApp(from: &reader))
         case .launchResult: self = .launchResult(try LaunchResult(from: &reader))
+        case .getWallpaper: self = .getWallpaper(try GetWallpaper(from: &reader))
+        case .phoneWallpaper: self = .phoneWallpaper(try PhoneWallpaper(from: &reader))
         }
     }
 
@@ -441,6 +453,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .appIcon(let payload): payload
         case .launchApp(let payload): payload
         case .launchResult(let payload): payload
+        case .getWallpaper(let payload): payload
+        case .phoneWallpaper(let payload): payload
         }
     }
 }
@@ -1665,5 +1679,47 @@ public struct LaunchResult: LinkPayload {
         try writer.u32(request, "request")
         try writer.enumeration(outcome, "outcome")
         try writer.string(detail, "detail")
+    }
+}
+
+public struct GetWallpaper: LinkPayload {
+    public static let type = LinkMessageType.getWallpaper
+    public var known: UInt32
+
+    public init(known: UInt32) {
+        self.known = known
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        known = try reader.u32("known")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(known, "known")
+    }
+}
+
+public struct PhoneWallpaper: LinkPayload {
+    public static let type = LinkMessageType.phoneWallpaper
+    public var number: UInt32
+    public var changed: Bool
+    public var jpeg: Data
+
+    public init(number: UInt32, changed: Bool, jpeg: Data) {
+        self.number = number
+        self.changed = changed
+        self.jpeg = jpeg
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        number = try reader.u32("number")
+        changed = try reader.bool("changed")
+        jpeg = try reader.bytes("jpeg")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(number, "number")
+        try writer.bool(changed, "changed")
+        try writer.bytes(jpeg, "jpeg")
     }
 }

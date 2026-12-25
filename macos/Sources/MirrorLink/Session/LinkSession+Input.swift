@@ -65,6 +65,7 @@ extension LinkSession {
         case .screen(.checkHidden): try control.send(CheckHidden())
         case .screen(.goBack): try control.send(GoBack())
         case .screen(.openOnPhone(let message)): try control.send(message)
+        case .screen(.wallpaper(let message)): try control.send(message)
         case .apps(.list(let message)): try control.send(message)
         case .apps(.icon(let message)): try control.send(message)
         case .apps(.launch(let message)): try control.send(message)

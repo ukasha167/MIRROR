@@ -120,6 +120,8 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.onLost = { [weak self] in self?.lost() }
         window.mayStart = { [weak self] in self?.connector.wantsSession ?? false }
         window.onSession = { [weak self] in self?.connector.sessionChanged($0) }
+        window.wallpaperNumber = { [weak self] in self?.connector.saved?.wallpaperNumber ?? 0 }
+        window.onWallpaper = { [weak self] in self?.connector.wallpaperCame($0) }
         window.connect?.onAction = { [weak self] in self?.act($0) }
         window.lastApp = lastApp
         window.scale.phoneDpi = phone?.dpi.map { CGFloat($0) }

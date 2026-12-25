@@ -76,6 +76,21 @@ struct PhoneConnectorTests {
         await bench.end()
     }
 
+    @Test("A new wallpaper comes over the link, and is still there after a new start")
+    func wallpaper() async throws {
+        try await bench { bench in
+            await bench.adb.show(Self.cable)
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures } })
+            bench.connector.wallpaperCame(PhoneWallpaper(number: 8, changed: true, jpeg: Data([1, 2])))
+            #expect(bench.looks.load()?.look.wallpaper == Data([1, 2]) && bench.looks.load()?.wallpaperNumber == 8)
+            // The phone could not read it, and then a live one.
+            bench.connector.wallpaperCame(PhoneWallpaper(number: 9, changed: false, jpeg: Data()))
+            #expect(bench.connector.saved?.look.wallpaper != nil && bench.connector.saved?.wallpaperNumber == 8)
+            bench.connector.wallpaperCame(PhoneWallpaper(number: 9, changed: true, jpeg: Data()))
+            #expect(bench.looks.load()?.look.wallpaper == nil && bench.looks.load()?.wallpaperNumber == 9)
+        }
+    }
+
     @Test("The first phone is paired by itself, and the ticks follow what is really done")
     func setUp() async throws {
         try await bench { bench in

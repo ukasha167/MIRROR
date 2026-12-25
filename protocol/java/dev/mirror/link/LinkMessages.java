@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 5;
+    public static final int MINOR = 6;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -236,7 +236,9 @@ public final class LinkMessages {
         GET_APP_ICON(87, 5, Side.MAC, Channel.CONTROL),
         APP_ICON(88, 5, Side.PHONE, Channel.CONTROL),
         LAUNCH_APP(89, 5, Side.MAC, Channel.CONTROL),
-        LAUNCH_RESULT(90, 5, Side.PHONE, Channel.CONTROL);
+        LAUNCH_RESULT(90, 5, Side.PHONE, Channel.CONTROL),
+        GET_WALLPAPER(91, 6, Side.MAC, Channel.CONTROL),
+        PHONE_WALLPAPER(92, 6, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -305,6 +307,8 @@ public final class LinkMessages {
                 case 88: return APP_ICON;
                 case 89: return LAUNCH_APP;
                 case 90: return LAUNCH_RESULT;
+                case 91: return GET_WALLPAPER;
+                case 92: return PHONE_WALLPAPER;
                 default: return null;
             }
         }
@@ -362,6 +366,8 @@ public final class LinkMessages {
             case APP_ICON: return new AppIcon(reader);
             case LAUNCH_APP: return new LaunchApp(reader);
             case LAUNCH_RESULT: return new LaunchResult(reader);
+            case GET_WALLPAPER: return new GetWallpaper(reader);
+            case PHONE_WALLPAPER: return new PhoneWallpaper(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2323,6 +2329,76 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.LAUNCH_RESULT, request, outcome, detail);
+        }
+    }
+
+    public static final class GetWallpaper implements LinkMessage {
+        public final long known;
+
+        public GetWallpaper(long known) {
+            this.known = known;
+        }
+
+        GetWallpaper(PayloadReader reader) throws LinkException {
+            known = reader.u32("known");
+        }
+
+        @Override public Type type() {
+            return Type.GET_WALLPAPER;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(known, "known");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof GetWallpaper)) return false;
+            GetWallpaper other = (GetWallpaper) object;
+            return known == other.known;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GET_WALLPAPER, known);
+        }
+    }
+
+    public static final class PhoneWallpaper implements LinkMessage {
+        public final long number;
+        public final boolean changed;
+        public final byte[] jpeg;
+
+        public PhoneWallpaper(long number, boolean changed, byte[] jpeg) {
+            this.number = number;
+            this.changed = changed;
+            this.jpeg = jpeg;
+        }
+
+        PhoneWallpaper(PayloadReader reader) throws LinkException {
+            number = reader.u32("number");
+            changed = reader.bool("changed");
+            jpeg = reader.bytes("jpeg");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_WALLPAPER;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(number, "number");
+            writer.bool(changed, "changed");
+            writer.bytes(jpeg, "jpeg");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneWallpaper)) return false;
+            PhoneWallpaper other = (PhoneWallpaper) object;
+            return number == other.number
+                && changed == other.changed
+                && Arrays.equals(jpeg, other.jpeg);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_WALLPAPER, number, changed, Arrays.hashCode(jpeg));
         }
     }
 }

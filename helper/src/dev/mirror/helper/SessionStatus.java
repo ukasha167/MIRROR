@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Tells the Mac about the battery, the signals, the clock and the look of the bars. Android has no event for the signals that a
+ * Tells the Mac about the battery, the signals, the clock, the look of the bars and the wallpaper. Android has no event for the signals that a
  * program without a Context can get, so this reads them once a minute while the session is open.
  */
 final class SessionStatus {
@@ -20,6 +20,8 @@ final class SessionStatus {
     private final Executor worker;
     private final Consumer<List<LinkMessage>> send;
     private final AtomicBoolean waits = new AtomicBoolean();
+    /** Reading it is slow, so one answer serves all requests that wait. */
+    private final AtomicBoolean asksWallpaper = new AtomicBoolean();
     private volatile boolean ended;
     /** The rest is used on the worker only. */
     private Runnable stopWatching = () -> {};
@@ -46,6 +48,15 @@ final class SessionStatus {
             sentStyle = null;
         });
         read();
+    }
+
+    /** Answers the Mac, which has the wallpaper with the number known. */
+    void wallpaper(long known) {
+        if (asksWallpaper.getAndSet(true)) return;
+        run(() -> {
+            asksWallpaper.set(false);
+            send.accept(List.of(data.wallpaper(known)));
+        });
     }
 
     void end() {

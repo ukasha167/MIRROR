@@ -296,7 +296,19 @@ final class PhoneConnector {
         Task {
             // Nothing depends on it. The next cable tries again.
             guard let new = try? await link.look(serial: serial), facts.phone != nil else { return }
-            learn { $0.look = new }
+            learn {
+                if new.wallpaper != $0.look.wallpaper { $0.wallpaperNumber = nil }
+                $0.look = new
+            }
+        }
+    }
+
+    /// Over the link, so also without a cable. Empty: a live wallpaper.
+    func wallpaperCame(_ new: PhoneWallpaper) {
+        guard new.changed, facts.phone != nil else { return }
+        learn {
+            $0.look.wallpaper = new.jpeg.isEmpty ? nil : new.jpeg
+            $0.wallpaperNumber = new.number == 0 ? nil : new.number
         }
     }
 

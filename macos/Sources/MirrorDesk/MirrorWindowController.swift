@@ -1,4 +1,5 @@
 import AppKit
+import MirrorLink
 import MirrorRenderer
 
 /// One native mirror window: video, input, Android navigation buttons and file drop.
@@ -67,6 +68,9 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var onSession: (ConnectFacts.Session) -> Void = { _ in }
     /// False: `restartIfLost` waits. The Dock app gives up after a few failures.
     var mayStart: () -> Bool = { true }
+    /// Android's number of the wallpaper that the Mac has, or 0, and what to do with a newer one.
+    var wallpaperNumber: () -> UInt32 = { 0 }
+    var onWallpaper: (PhoneWallpaper) -> Void = { _ in }
     var hasPicture = false
     private(set) var firstPicture: FirstPicture?
     var blurWork: DispatchWorkItem?
