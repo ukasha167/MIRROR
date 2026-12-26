@@ -23,17 +23,19 @@ final class Helper {
     final String build;
     final String model;
     final Cork.Maker corks;
+    final Transfers transfers;
     /** Gives null when the size is not known. */
     final Supplier<PhoneScreen> screen;
     final HandshakeGate gate = new HandshakeGate();
     private final ServerSocket server;
 
     Helper(Identity identity, Timers timers, Child.Starter starter, PhoneParts phone, Cork.Maker corks,
-            Supplier<PhoneScreen> screen, int port, String build, String model) throws IOException, GeneralSecurityException {
+            Transfers transfers, Supplier<PhoneScreen> screen, int port, String build, String model) throws IOException, GeneralSecurityException {
         this.timers = timers;
         this.build = build;
         this.model = model;
         this.corks = corks;
+        this.transfers = transfers;
         this.screen = screen;
         tls = new PinnedTls(identity.key, identity.phone, identity.mac);
         sessions = new SessionRegistry(timers, starter, phone, new TaskWorkers());

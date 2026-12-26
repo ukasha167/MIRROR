@@ -43,6 +43,10 @@ public final class ConnectionTest {
     Supplier<PhoneScreen> screen = () -> null;
     private final KeyPair key = Samples.key();
     private final X509Certificate certificate = Samples.certificate(key);
+    /** Files arrive here. */
+    Path goal;
+    final List<Path> shown = java.util.Collections.synchronizedList(new ArrayList<>());
+    private Transfers transfers;
     private Helper helper;
     private Identity identity;
     TestMac mac;
@@ -58,9 +62,11 @@ public final class ConnectionTest {
         ConnectionTest test = new ConnectionTest();
         try {
             HelperFiles files = new HelperFiles(root);
+            test.goal = Files.createDirectory(root.resolve("Download"));
+            test.transfers = new Transfers(test.goal, test.shown::add);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
-            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, () -> test.screen.get(), 0, "1.0-test", "Test phone");
+            test.helper = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, test.transfers, () -> test.screen.get(), 0, "1.0-test", "Test phone");
             test.helper.start();
             test.mac = new TestMac(test.key, test.certificate, test.identity.phone, "127.0.0.1", test.helper.port());
             body.run(test);
@@ -329,7 +335,7 @@ public final class ConnectionTest {
     public static void aTakenPortIsReplaced() throws Exception {
         try (ServerSocket other = new ServerSocket(0)) {
             withHelper(test -> {
-                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, () -> test.screen.get(), other.getLocalPort(), "b", "m");
+                Helper second = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, test.transfers, () -> test.screen.get(), other.getLocalPort(), "b", "m");
                 Check.isTrue(second.port() != other.getLocalPort() && second.port() > 0, "another port");
                 second.stop();
             });

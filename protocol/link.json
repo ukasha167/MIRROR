@@ -1,9 +1,9 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 13 },
-  "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
+  "version": { "major": 1, "minor": 14 },
+  "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536, "files": 4198400 },
   "enums": {
-    "Channel": { "control": 1, "video": 2, "audio": 3 },
+    "Channel": { "control": 1, "video": 2, "audio": 3, "files": 4 },
     "VideoCodec": { "h264": 1, "h265": 2 },
     "AudioCodec": { "none": 0, "pcm": 1, "opus": 2 },
     "ErrorCode": {
@@ -16,7 +16,8 @@
     "TaskOutcome": { "done": 1, "notOnDisplay": 2, "notSupported": 3, "failed": 4 },
     "TouchpadAction": { "begin": 0, "end": 1, "move": 2, "stop": 3 },
     "TextAction": { "insert": 0, "mark": 1, "unmark": 2 },
-    "TextKind": { "none": 0, "text": 1, "password": 2 }
+    "TextKind": { "none": 0, "text": 1, "password": 2 },
+    "FileOutcome": { "done": 1, "badName": 2, "noSpace": 3, "badBlock": 4, "failed": 5 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -147,6 +148,26 @@
     { "name": "AppDepth", "type": 106, "since": 13, "channel": "control", "from": "phone", "fields": [
       ["task", "u32"], ["screens", "u16"] ] },
     { "name": "BackTarget", "type": 107, "since": 13, "channel": "control", "from": "phone", "fields": [
-      ["task", "u32"], ["previousScreen", "bool"] ] }
+      ["task", "u32"], ["previousScreen", "bool"] ] },
+    { "name": "OpenTransfer", "type": 128, "since": 14, "channel": "files", "from": "mac", "fields": [ ["transfer", "id"] ] },
+    { "name": "TransferOpened", "type": 129, "since": 14, "channel": "files", "from": "phone", "fields": [
+      ["resumed", "bool"], ["savedName", "string"] ] },
+    { "name": "OfferFile", "type": 130, "since": 14, "channel": "files", "from": "mac", "fields": [
+      ["request", "u32"], ["path", "string"], ["size", "u64"], ["modifiedMs", "u64"] ] },
+    { "name": "FileHeld", "type": 131, "since": 14, "channel": "files", "from": "phone", "fields": [
+      ["request", "u32"], ["complete", "bool"], ["hashes", "bytes"] ] },
+    { "name": "FileBlock", "type": 132, "since": 14, "channel": "files", "from": "mac", "fields": [
+      ["request", "u32"], ["index", "u32"], ["hash", "bytes"], ["data", "bytes"] ] },
+    { "name": "BlockSaved", "type": 133, "since": 14, "channel": "files", "from": "phone", "fields": [
+      ["request", "u32"], ["index", "u32"] ] },
+    { "name": "FinishFile", "type": 134, "since": 14, "channel": "files", "from": "mac", "fields": [ ["request", "u32"] ] },
+    { "name": "MakeFolder", "type": 135, "since": 14, "channel": "files", "from": "mac", "fields": [
+      ["request", "u32"], ["path", "string"] ] },
+    { "name": "FileResult", "type": 136, "since": 14, "channel": "files", "from": "phone", "fields": [
+      ["request", "u32"], ["outcome", "FileOutcome"], ["detail", "string"] ] },
+    { "name": "FinishTransfer", "type": 137, "since": 14, "channel": "files", "from": "mac", "fields": [ ["files", "u32"] ] },
+    { "name": "TransferFinished", "type": 138, "since": 14, "channel": "files", "from": "phone", "fields": [
+      ["outcome", "FileOutcome"], ["savedName", "string"], ["detail", "string"] ] },
+    { "name": "DropTransfer", "type": 139, "since": 14, "channel": "files", "from": "mac", "fields": [] }
   ]
 }

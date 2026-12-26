@@ -126,9 +126,10 @@ final class Connection implements Runnable, HandshakeGate.Guest {
                 + hello.minor + ". Expected " + LinkMessages.MAJOR + ".x.");
             return null;
         }
-        if ((hello.channel == Channel.CONTROL) != hello.session.equals(NO_SESSION)) {
+        boolean needsSession = hello.channel == Channel.VIDEO || hello.channel == Channel.AUDIO;
+        if (needsSession == hello.session.equals(NO_SESSION)) {
             failBeforeWelcome(ErrorCode.MALFORMED_MESSAGE, "Hello for " + hello.channel + " has the session "
-                + hello.session + ". Expected zeros on CONTROL and an id on VIDEO and AUDIO.");
+                + hello.session + ". Expected an id on VIDEO and AUDIO, and zeros on the others.");
             return null;
         }
         return hello;
@@ -141,6 +142,7 @@ final class Connection implements Runnable, HandshakeGate.Guest {
             case CONTROL: serveControl(reader, hello); break;
             case VIDEO: serveVideo(reader, helper.sessions.find(hello.session)); break;
             case AUDIO: serveAudio(reader, helper.sessions.find(hello.session)); break;
+            case FILES: serveFiles(reader); break;
             default: throw new AssertionError(hello.channel);
         }
     }
@@ -193,6 +195,24 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         } finally {
             session.detachAudio(audio);
         }
+    }
+
+    /** Files belong to no session. This thread also writes, because each answer belongs to one message. */
+    private void serveFiles(FrameReader reader) throws IOException {
+        welcome(reader, Channel.FILES);
+        byte[] failure = null;
+        try {
+            String mistake = new FilesConnection(helper.transfers, helper.timers, out, this::abort).serve(reader);
+            if (mistake != null) failure = failure(ErrorCode.UNEXPECTED_MESSAGE, mistake);
+        } catch (LinkException e) {
+            ErrorCode code = code(e);
+            if (code != null) failure = failure(code, e.getMessage());
+        }
+        endSoon();
+        if (failure != null) out.write(failure);
+        out.flush();
+        raw.shutdownOutput();
+        drain();
     }
 
     /** The Mac sends nothing here. Reading shows when it closes the connection. */

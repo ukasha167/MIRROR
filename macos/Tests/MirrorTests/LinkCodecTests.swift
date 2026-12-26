@@ -18,7 +18,7 @@ struct LinkCodecTests {
     func goldenValues() throws {
         let text = "Pixel \u{e9} \u{1f4f1}"
         #expect(try readOne(.hello) == .hello(Hello(
-            major: 0x81, minor: 0x82, channel: .audio, session: try id("83848586-8788-898A-8B8C-8D8E8F909192"),
+            major: 0x81, minor: 0x82, channel: .files, session: try id("83848586-8788-898A-8B8C-8D8E8F909192"),
             build: text)))
         #expect(try readOne(.openSession) == .openSession(OpenSession(
             session: try id("81828384-8586-8788-898A-8B8C8D8E8F90"), width: 0x9192, height: 0x9394, dpi: 0x9596,

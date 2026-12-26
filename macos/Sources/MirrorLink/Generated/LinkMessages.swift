@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 13
+    public static let minor: UInt8 = 14
 }
 
 /// The largest payload in bytes.
@@ -16,6 +16,7 @@ public enum LinkLimit {
         case .control: 1048576
         case .video: 8388608
         case .audio: 65536
+        case .files: 4198400
         }
     }
 }
@@ -29,6 +30,7 @@ public enum Channel: UInt8, CaseIterable, Sendable {
     case control = 1
     case video = 2
     case audio = 3
+    case files = 4
 }
 
 public enum VideoCodec: UInt8, CaseIterable, Sendable {
@@ -99,6 +101,14 @@ public enum TextKind: UInt8, CaseIterable, Sendable {
     case password = 2
 }
 
+public enum FileOutcome: UInt8, CaseIterable, Sendable {
+    case done = 1
+    case badName = 2
+    case noSpace = 3
+    case badBlock = 4
+    case failed = 5
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -167,6 +177,18 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case backGesture = 105
     case appDepth = 106
     case backTarget = 107
+    case openTransfer = 128
+    case transferOpened = 129
+    case offerFile = 130
+    case fileHeld = 131
+    case fileBlock = 132
+    case blockSaved = 133
+    case finishFile = 134
+    case makeFolder = 135
+    case fileResult = 136
+    case finishTransfer = 137
+    case transferFinished = 138
+    case dropTransfer = 139
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -219,6 +241,18 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: 13
         case .appDepth: 13
         case .backTarget: 13
+        case .openTransfer: 14
+        case .transferOpened: 14
+        case .offerFile: 14
+        case .fileHeld: 14
+        case .fileBlock: 14
+        case .blockSaved: 14
+        case .finishFile: 14
+        case .makeFolder: 14
+        case .fileResult: 14
+        case .finishTransfer: 14
+        case .transferFinished: 14
+        case .dropTransfer: 14
         default: 0
         }
     }
@@ -292,6 +326,18 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: .mac
         case .appDepth: .phone
         case .backTarget: .phone
+        case .openTransfer: .mac
+        case .transferOpened: .phone
+        case .offerFile: .mac
+        case .fileHeld: .phone
+        case .fileBlock: .mac
+        case .blockSaved: .phone
+        case .finishFile: .mac
+        case .makeFolder: .mac
+        case .fileResult: .phone
+        case .finishTransfer: .mac
+        case .transferFinished: .phone
+        case .dropTransfer: .mac
         }
     }
 
@@ -365,6 +411,18 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: .control
         case .appDepth: .control
         case .backTarget: .control
+        case .openTransfer: .files
+        case .transferOpened: .files
+        case .offerFile: .files
+        case .fileHeld: .files
+        case .fileBlock: .files
+        case .blockSaved: .files
+        case .finishFile: .files
+        case .makeFolder: .files
+        case .fileResult: .files
+        case .finishTransfer: .files
+        case .transferFinished: .files
+        case .dropTransfer: .files
         }
     }
 }
@@ -437,6 +495,18 @@ public enum LinkMessage: Sendable, Equatable {
     case backGesture(BackGesture)
     case appDepth(AppDepth)
     case backTarget(BackTarget)
+    case openTransfer(OpenTransfer)
+    case transferOpened(TransferOpened)
+    case offerFile(OfferFile)
+    case fileHeld(FileHeld)
+    case fileBlock(FileBlock)
+    case blockSaved(BlockSaved)
+    case finishFile(FinishFile)
+    case makeFolder(MakeFolder)
+    case fileResult(FileResult)
+    case finishTransfer(FinishTransfer)
+    case transferFinished(TransferFinished)
+    case dropTransfer(DropTransfer)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -507,6 +577,18 @@ public enum LinkMessage: Sendable, Equatable {
         case .backGesture: self = .backGesture(try BackGesture(from: &reader))
         case .appDepth: self = .appDepth(try AppDepth(from: &reader))
         case .backTarget: self = .backTarget(try BackTarget(from: &reader))
+        case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
+        case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
+        case .offerFile: self = .offerFile(try OfferFile(from: &reader))
+        case .fileHeld: self = .fileHeld(try FileHeld(from: &reader))
+        case .fileBlock: self = .fileBlock(try FileBlock(from: &reader))
+        case .blockSaved: self = .blockSaved(try BlockSaved(from: &reader))
+        case .finishFile: self = .finishFile(try FinishFile(from: &reader))
+        case .makeFolder: self = .makeFolder(try MakeFolder(from: &reader))
+        case .fileResult: self = .fileResult(try FileResult(from: &reader))
+        case .finishTransfer: self = .finishTransfer(try FinishTransfer(from: &reader))
+        case .transferFinished: self = .transferFinished(try TransferFinished(from: &reader))
+        case .dropTransfer: self = .dropTransfer(DropTransfer(from: &reader))
         }
     }
 
@@ -579,6 +661,18 @@ public enum LinkMessage: Sendable, Equatable {
         case .backGesture(let payload): payload
         case .appDepth(let payload): payload
         case .backTarget(let payload): payload
+        case .openTransfer(let payload): payload
+        case .transferOpened(let payload): payload
+        case .offerFile(let payload): payload
+        case .fileHeld(let payload): payload
+        case .fileBlock(let payload): payload
+        case .blockSaved(let payload): payload
+        case .finishFile(let payload): payload
+        case .makeFolder(let payload): payload
+        case .fileResult(let payload): payload
+        case .finishTransfer(let payload): payload
+        case .transferFinished(let payload): payload
+        case .dropTransfer(let payload): payload
         }
     }
 }
@@ -2281,4 +2375,261 @@ public struct BackTarget: LinkPayload {
         try writer.u32(task, "task")
         try writer.bool(previousScreen, "previousScreen")
     }
+}
+
+public struct OpenTransfer: LinkPayload {
+    public static let type = LinkMessageType.openTransfer
+    public var transfer: UUID
+
+    public init(transfer: UUID) {
+        self.transfer = transfer
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        transfer = try reader.id("transfer")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(transfer, "transfer")
+    }
+}
+
+public struct TransferOpened: LinkPayload {
+    public static let type = LinkMessageType.transferOpened
+    public var resumed: Bool
+    public var savedName: String
+
+    public init(resumed: Bool, savedName: String) {
+        self.resumed = resumed
+        self.savedName = savedName
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        resumed = try reader.bool("resumed")
+        savedName = try reader.string("savedName")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(resumed, "resumed")
+        try writer.string(savedName, "savedName")
+    }
+}
+
+public struct OfferFile: LinkPayload {
+    public static let type = LinkMessageType.offerFile
+    public var request: UInt32
+    public var path: String
+    public var size: UInt64
+    public var modifiedMs: UInt64
+
+    public init(request: UInt32, path: String, size: UInt64, modifiedMs: UInt64) {
+        self.request = request
+        self.path = path
+        self.size = size
+        self.modifiedMs = modifiedMs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        path = try reader.string("path")
+        size = try reader.u64("size")
+        modifiedMs = try reader.u64("modifiedMs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(path, "path")
+        try writer.u64(size, "size")
+        try writer.u64(modifiedMs, "modifiedMs")
+    }
+}
+
+public struct FileHeld: LinkPayload {
+    public static let type = LinkMessageType.fileHeld
+    public var request: UInt32
+    public var complete: Bool
+    public var hashes: Data
+
+    public init(request: UInt32, complete: Bool, hashes: Data) {
+        self.request = request
+        self.complete = complete
+        self.hashes = hashes
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        complete = try reader.bool("complete")
+        hashes = try reader.bytes("hashes")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.bool(complete, "complete")
+        try writer.bytes(hashes, "hashes")
+    }
+}
+
+public struct FileBlock: LinkPayload {
+    public static let type = LinkMessageType.fileBlock
+    public var request: UInt32
+    public var index: UInt32
+    public var hash: Data
+    public var data: Data
+
+    public init(request: UInt32, index: UInt32, hash: Data, data: Data) {
+        self.request = request
+        self.index = index
+        self.hash = hash
+        self.data = data
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        index = try reader.u32("index")
+        hash = try reader.bytes("hash")
+        data = try reader.bytes("data")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(index, "index")
+        try writer.bytes(hash, "hash")
+        try writer.bytes(data, "data")
+    }
+}
+
+public struct BlockSaved: LinkPayload {
+    public static let type = LinkMessageType.blockSaved
+    public var request: UInt32
+    public var index: UInt32
+
+    public init(request: UInt32, index: UInt32) {
+        self.request = request
+        self.index = index
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        index = try reader.u32("index")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u32(index, "index")
+    }
+}
+
+public struct FinishFile: LinkPayload {
+    public static let type = LinkMessageType.finishFile
+    public var request: UInt32
+
+    public init(request: UInt32) {
+        self.request = request
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+    }
+}
+
+public struct MakeFolder: LinkPayload {
+    public static let type = LinkMessageType.makeFolder
+    public var request: UInt32
+    public var path: String
+
+    public init(request: UInt32, path: String) {
+        self.request = request
+        self.path = path
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        path = try reader.string("path")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.string(path, "path")
+    }
+}
+
+public struct FileResult: LinkPayload {
+    public static let type = LinkMessageType.fileResult
+    public var request: UInt32
+    public var outcome: FileOutcome
+    public var detail: String
+
+    public init(request: UInt32, outcome: FileOutcome, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct FinishTransfer: LinkPayload {
+    public static let type = LinkMessageType.finishTransfer
+    public var files: UInt32
+
+    public init(files: UInt32) {
+        self.files = files
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        files = try reader.u32("files")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(files, "files")
+    }
+}
+
+public struct TransferFinished: LinkPayload {
+    public static let type = LinkMessageType.transferFinished
+    public var outcome: FileOutcome
+    public var savedName: String
+    public var detail: String
+
+    public init(outcome: FileOutcome, savedName: String, detail: String) {
+        self.outcome = outcome
+        self.savedName = savedName
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        savedName = try reader.string("savedName")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.string(savedName, "savedName")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct DropTransfer: LinkPayload {
+    public static let type = LinkMessageType.dropTransfer
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
 }

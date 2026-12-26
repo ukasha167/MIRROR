@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.13
+# Mirror link protocol, version 1.14
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -17,8 +17,8 @@ Status: draft. Nothing in the released app uses it yet.
 - TLS 1.3 over TCP. Each side presents a certificate and accepts exactly one from the other: the one saved at pairing. A wrong certificate ends the TLS handshake, before any message is read.
 - The helper listens. The Mac connects.
 - The helper refuses connections over mobile data, over a VPN and at a public address. The Mac uses the phone's private or link-local address.
-- One TCP connection per channel: `control`, then `video` and `audio` for an open session. A full video queue cannot delay a touch.
-- The first message on each connection is `Hello`. It names the channel. On `control` its `session` is all zeros. On `video` and `audio` it is the id of an open session.
+- One TCP connection per channel: `control`, then `video` and `audio` for an open session. A full video queue cannot delay a touch. `files` stands alone and belongs to no session.
+- The first message on each connection is `Hello`. It names the channel. On `control` and `files` its `session` is all zeros. On `video` and `audio` it is the id of an open session.
 - The helper answers with `Welcome`, or with `Failure` and a close.
 - `Hello`, `Welcome` and `Failure` travel on every connection, so their channel in `link.json` is `any`. Before `Welcome` no other known message is accepted.
 - The codec does not remember the order of messages. The code that owns a connection refuses a second `Hello` or `Welcome`.
@@ -54,6 +54,7 @@ The reader checks the header before it reserves memory for the payload: first `l
 | `control` | 1 MiB |
 | `video` | 8 MiB |
 | `audio` | 64 KiB |
+| `files` | 4 MiB and 4 KiB: one block and its fields |
 
 A payload may be longer than its known fields: a newer minor version added fields at the end, and the reader ignores them. A payload that is too short, a type from the wrong channel, and a type from the wrong side are errors. The reader closes the connection after an error. The helper sends `Failure` first.
 
@@ -254,3 +255,36 @@ The helper sends `LinkReport` once a second while video runs. The Mac decides an
 ## Input
 
 `ScrcpyControl` carries one scrcpy control message unchanged, and `ScrcpyDevice` one device message. M3 replaces them with Mirror's own input messages.
+
+## Files
+
+New in 1.14, on the `files` channel. A helper of version 1.13 refuses the channel, so the Mac reads `Welcome.minor` on `control` first.
+
+A transfer is one dropped file or folder with everything in it. The Mac makes its id from the item's path, so a transfer goes on after Mirror was closed too. The phone collects the files in a hidden folder, and the whole item appears in Download at the end, under a free name.
+
+| The Mac sends | The phone answers |
+| --- | --- |
+| `OpenTransfer`, first and once on each connection | `TransferOpened`. `resumed` is true when the phone holds something of it. `savedName` is not empty when the item is in place already. |
+| `OfferFile` | `FileHeld`: `complete`, or the SHA-256 of each block it holds, 32 bytes each. `FileResult` when it refuses. |
+| `FileBlock` | `BlockSaved`, or `FileResult` |
+| `FinishFile` | `FileResult` |
+| `MakeFolder`, for a folder without files | `FileResult` |
+| `FinishTransfer` with the number of files | `TransferFinished` with the name the item got |
+| `DropTransfer` | Nothing. The phone deletes what it keeps of the transfer and closes. The finished item stays. |
+
+- `path` starts with the item's own name and has `/` between names: `Trip/day 1/a.jpg`. The Mac cleans the names: at most 240 bytes each, none of `"*/:<>?\|`, no control characters. Two names in one folder must differ in more than upper and lower case.
+- A block has 4 MiB (4,194,304 bytes), and the last one of a file has the rest. Block `index` starts at `index` x 4 MiB. `hash` is the SHA-256 of `data`.
+- The Mac compares the hashes in `FileHeld` with its own file and goes on at the first block that differs. A block cuts off everything behind it. So blocks go in order, without a hole.
+- The Mac may send ahead without waiting, for example many small files. It has to read the answers meanwhile. At most 1024 files may be open.
+- `FileResult` other than `done` ends that file only. The phone ignores what still arrives for it.
+- **After a lost connection** the Mac opens the same transfer on any path and offers every file again that the phone has not confirmed. A new connection ends the old one of the same transfer.
+- After `TransferFinished` the Mac sends `DropTransfer`. If the answer got lost, `savedName` tells the Mac on the next connection. A `savedName` for a transfer that this run never finished is an older copy: the Mac drops it and starts again.
+- The phone closes a connection that is silent for 60 s, and deletes a transfer that nobody opened for 7 days.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `done` | It worked |
+| `badName` | Android does not take the name |
+| `noSpace` | The phone has too little room. It keeps 64 MiB free. |
+| `badBlock` | Wrong length, wrong place or wrong hash. The Mac offers the file again. |
+| `failed` | `detail` says why |

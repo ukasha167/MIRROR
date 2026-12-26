@@ -74,7 +74,7 @@ public final class LinkTest {
     /** Written by hand, so an error that reading and writing share cannot hide. */
     private static void goldenValues() throws IOException {
         String text = "Pixel \u00e9 \ud83d\udcf1";
-        equal(readOne(Type.HELLO), new LinkMessages.Hello(0x81, 0x82, Channel.AUDIO,
+        equal(readOne(Type.HELLO), new LinkMessages.Hello(0x81, 0x82, Channel.FILES,
             new UUID(0x838485868788898aL, 0x8b8c8d8e8f909192L), text));
         equal(readOne(Type.OPEN_SESSION), new LinkMessages.OpenSession(ID, 0x9192, 0x9394, 0x9596, 0x97, true,
             LinkMessages.VideoCodec.H265, 0x98999a9bL, LinkMessages.AudioCodec.OPUS, text));
