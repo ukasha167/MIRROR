@@ -124,6 +124,9 @@ struct WindowTurnTests {
         #expect(sink.frozen === tall && sink.shown === wide)
         #expect(await mainEventually { window.isWindowTurned })
         #expect(sink.frozen == nil && window.turnWork == nil)
+        // Android's own turn in the first pictures stays behind a blur, which ends without another picture too.
+        #expect(sink.isBlurred)
+        #expect(await mainEventually { !sink.isBlurred })
     }
 
     @Test("An app that starts on its side reaches the window first, and the window turns then")

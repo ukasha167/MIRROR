@@ -7,6 +7,7 @@ import MirrorRenderer
 extension MirrorWindowController {
     /// A picture on its side follows its size after a few hundredths of a second, unless the app draws nothing.
     private static let pictureLimit = 0.5
+    private static let blurLimit = 0.6
     /// The phone turns the display back by itself when Home is in front.
     private static let returnLimit = 1.0
 
@@ -71,11 +72,16 @@ extension MirrorWindowController {
         let start = side
         endTurnPanel()
         if let upright = turn.upright { giveBack(upright) } else { layOnSide() }
-        surface.frames.thaw()
+        let isHome = next != nil, isStill = surface.reducesMotion()
         surface.releasePicture()
-        guard window.isVisible, window.occlusionState.contains(.visible), !surface.reducesMotion() else { return }
+        surface.frames.thaw(isBlurred: !isHome && !isStill)
+        // An app that draws nothing more tells no end of its movement.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.blurLimit) { [weak self] in
+            self?.surface.releasePicture()
+        }
+        guard window.isVisible, window.occlusionState.contains(.visible), !isStill else { return }
         let panel = TurnPanel(from: start, showing: contents, at: place)
-        if let next { panel.next.contents = next() } else { surface.frames.copy(to: panel.next) }
+        panel.next.contents = next.map { $0() } ?? surface.frames.blurredPicture
         turnPanel = panel
         window.addChildWindow(panel, ordered: .above)
         window.alphaValue = 0
@@ -93,7 +99,6 @@ extension MirrorWindowController {
     func endTurnPanel() {
         guard let panel = turnPanel else { return }
         turnPanel = nil
-        surface.frames.copy(to: nil)
         window.alphaValue = 1
         window.removeChildWindow(panel)
         panel.close()

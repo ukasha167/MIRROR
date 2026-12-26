@@ -14,7 +14,7 @@ final class TurnPanel: NSWindow {
     static let time = 0.25
     private static let margin: CGFloat = 48
 
-    /// Gets the phone's pictures while the panel shows.
+    /// What the phone shows next.
     let next = CALayer()
     private let old = CALayer()
     private let body = CALayer(), clip = CALayer()

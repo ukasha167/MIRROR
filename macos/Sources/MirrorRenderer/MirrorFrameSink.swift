@@ -88,14 +88,23 @@ public final class MirrorFrameSink: @unchecked Sendable {
     /// The picture that `freeze` keeps.
     package var frozen: CVPixelBuffer? { lock.withLock { kept } }
 
-    /// Pictures show again, the newest one at once.
-    package func thaw() {
+    /// Pictures show again, the newest one at once. `isBlurred`: behind a blur, until all in them has come to rest.
+    /// Android plays its own turn in the first pictures of a display that it turned.
+    package func thaw(isBlurred: Bool = false) {
         lock.withLock {
-            guard kept != nil else { return }
+            let wasKept = kept != nil
             (kept, awaited, onAwaited) = (nil, .zero, nil)
-            if visible, !closed, let newest { present(newest) }
+            guard !closed, let newest else { return }
+            if isBlurred {
+                change { curtain.cover(with: newest) }
+                (blur, rest) = (.untilRest, LayoutRest(newest, at: now()))
+            }
+            if visible, wasKept { present(newest) }
         }
     }
+
+    /// The newest picture, very blurred.
+    package var blurredPicture: CGImage? { shown.flatMap { BlurredCopies.of($0).last } }
 
     private func tellAwaited() {
         let came = onAwaited
