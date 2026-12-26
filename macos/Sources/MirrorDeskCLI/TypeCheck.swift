@@ -5,7 +5,7 @@ import MirrorRenderer
 
 /// Types in the search field of Settings through Mirror Keyboard, and compares what the app itself says is in the
 /// field: Urdu, emoji, an accent that replaces its letter, Pinyin, and 100 words with typing errors that Backspace
-/// takes back. Then the owner's keyboard has to be selected again. It opens no window. It searches for nothing
+/// takes back. The same field shows what the hardware keyboard does: a key, a held key and a shortcut. Then the owner's keyboard has to be selected again. It opens no window. It searches for nothing
 /// outside the phone's settings. Replaces the phone's pairing, which `KeptPairing` puts back.
 struct TypeCheck {
     let adb: AdbClient
@@ -102,7 +102,33 @@ struct TypeCheck {
             try await Task.sleep(for: Self.keyPause)
         }
         try await expect(words, "100 words")
+        try await hardKeys(session, news, front, display)
         guard news.hasCaret else { throw CheckFailure("the phone never told where the caret is") }
+    }
+
+    /// Android repeats a held key by itself, and has to stop when it goes up.
+    private func hardKeys(_ session: LinkSession, _ news: FieldNews, _ front: FrontApp, _ display: Int) async throws {
+        _ = try await news.wait("the hardware keyboard. Does this Android allow one?") { $0.hasHardKeyboard ? true : nil }
+        func press(_ usages: UInt8..., modifiers: UInt8 = 0, for time: Duration = .milliseconds(30)) async throws {
+            try await front.require(Self.search, on: display)
+            try await session.type(.keys(HardKeys(modifiers: modifiers, capsLock: false, keys: Data(usages))))
+            try await Task.sleep(for: time)
+            try await session.type(.keys(HardKeys(modifiers: 0, capsLock: false, keys: Data())))
+        }
+        func text(_ name: String, _ isRight: @escaping (String) -> Bool) async throws -> String {
+            try await news.wait(name) { $0.field.flatMap { isRight($0.text) ? $0.text : nil } }
+        }
+        try await press(0x1a)
+        _ = try await text("a w from the hardware keyboard") { $0 == "w" }
+        try await press(0x04, for: .milliseconds(1_500))
+        try await Task.sleep(for: .milliseconds(300))
+        let held = try await text("a held key that repeats") { $0.hasPrefix("waaaaa") }
+        try await Task.sleep(for: .milliseconds(700))
+        _ = try await text("the end of the held key") { $0 == held }
+        try await press(0x04, modifiers: 1)
+        try await press(0x2a)
+        _ = try await text("Control-A and Backspace to empty the field") { $0.isEmpty }
+        print("hardware keyboard: a key, a held key (\(held.count - 1) times) and Control-A arrived")
     }
 
     /// The helper gives the owner's keyboard back when the session closes.
@@ -147,6 +173,7 @@ private final class FieldNews: @unchecked Sendable {
     struct State {
         var display: Int?
         var field: TextField?
+        var hasHardKeyboard = false
     }
 
     private let lock = NSLock()
@@ -161,6 +188,7 @@ private final class FieldNews: @unchecked Sendable {
             case .opened(let opened): state.display = Int(opened.displayId)
             case .screen(.field(let field)): state.field = field
             case .screen(.caret): sawCaret = true
+            case .screen(.hardKeyboard(let keyboard)): state.hasHardKeyboard = keyboard.ready
             default: break
             }
         }
