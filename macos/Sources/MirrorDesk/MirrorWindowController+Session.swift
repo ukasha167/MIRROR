@@ -34,7 +34,10 @@ extension MirrorWindowController {
         lacksTasks = false
         if isMain { forgetScreen() }
         startMacHome(reopens: isDesk ? lastApp : nil)
+        turnUpright()
+        surface.fillsView = isDesk
         startMode = currentMode
+        turn.asked = displaySize ?? .zero
         let config = NativeMirrorConfig(mode: startMode, serverPath: serverPath, transport: phone.transport,
                                         soloApp: soloApp != nil)
         let (session, phone, reopen) = (self.session, self.phone, isDesk ? lastApp : nil)
@@ -118,6 +121,7 @@ extension MirrorWindowController {
         homeCatalog?.sessionReset()
         if isMacHomeActive { homeCatalog?.sync() }
         askForWallpaper()
+        if displayIsNew { turnUpright() }
         // First: a new display has the size of the window's start, and an app opens on it next.
         sendDisplaySize()
         if displayIsNew {

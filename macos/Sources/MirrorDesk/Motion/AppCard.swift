@@ -105,6 +105,15 @@ final class AppCard {
     var isLive: Bool { !live.isHidden }
     var hasPicture: Bool { still.contents != nil }
 
+    /// The start of an app as a picture. One from the phone is not in it: `render` knows no such surface.
+    func drawing() -> CGImage? {
+        guard full.width >= 1, full.height >= 1, let context = CGContext(
+            data: nil, width: Int(full.width), height: Int(full.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        app.render(in: context)
+        return context.makeImage()
+    }
+
     // MARK: - Where it is
 
     func move(to place: CardPlace) {

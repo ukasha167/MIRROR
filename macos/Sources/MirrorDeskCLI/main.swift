@@ -26,6 +26,7 @@ import MirrorRenderer
 //                                             Calculator from its icon, Home, App Switcher
 //   swift run mirror-desk switcher-check [folder]  the App Switcher over the new link, with Calculator
 //                                             and Clock: list, pictures, switch, end, close the window
+//   swift run mirror-desk turn-check               the same window turns with its display and back
 //   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
 //                                             desktop width, back, smaller. Saves pictures in the folder.
 //   swift run mirror-desk screen-check [folder]  space for the bars, status, app in front, Back on a hidden
@@ -39,7 +40,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -133,6 +134,10 @@ case "home-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await HomeCheck(adb: adb, server: makeServer(), folder: folder)() }
+
+case "turn-check":
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await TurnCheck(adb: adb, server: makeServer())() }
 
 case "launch-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }

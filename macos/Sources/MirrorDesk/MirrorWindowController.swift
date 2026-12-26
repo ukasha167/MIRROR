@@ -37,7 +37,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     let macHome: HomeView?
     let stage: AppStageView?
     let shelf = PictureShelf()
-    var homeScene = HomeScene.home
+    var homeScene = HomeScene.home { didSet { if homeScene == .home, isWindowTurned || turn.waits || turnWork != nil { turnUpright() } } }
     var pending: Launch?
     /// Which copy of an app is open: a work profile has the same package name.
     var openedApp: HomeAppId?
@@ -102,6 +102,13 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     }
     /// The picture's shape when full screen began. The phone may turn meanwhile.
     var shapeBeforeFullScreen: CGSize?
+
+    // The window on its side (see MirrorWindowController+Turn.swift).
+    var turn = DisplayTurn()
+    var turnPanel: TurnPanel?
+    var turnWork: DispatchWorkItem?
+    /// The window takes the shape that the display has already.
+    var isTurning = false
 
     // Session state (see MirrorWindowController+Session.swift).
     var status: WindowStatus { didSet { showStatus() } }
@@ -297,6 +304,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         powerWatcher = nil
         resizeWork?.cancel()
         chrome.reveal.hideNow()
+        turnWork?.cancel()
+        endTurnPanel()
         switcher?.model.close()
         session.stop()
         beat?.close()
@@ -307,7 +316,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
 
     public func windowDidResize(_ notification: Notification) {
         if isMain { placeShadow() }
-        guard isDesk else { return }
+        guard isDesk, !isTurning else { return }
         if !keepsLayout {
             surface.holdPicture()
             macHome?.veilUp()

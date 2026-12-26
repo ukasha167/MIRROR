@@ -189,16 +189,19 @@ extension MirrorWindowController {
 
     private func reveal() {
         endLaunch()
-        stage?.showLive()
+        guard let stage else { return }
+        guard turn.waits else { return stage.showLive() }
+        stage.whenWhole { [weak self] in self?.turn(openingCard: $0) }
     }
 
-    private func appIsThere() {
+    func appIsThere() {
         homeScene = .app
         hadApp = true
         showScene()
         macHome?.takeBack()
         macHome?.resetOverlays()
         focusScene()
+        turnAfterOpening()
     }
 
     private func launchFailed() {
@@ -230,6 +233,15 @@ extension MirrorWindowController {
     /// Switcher.
     func goHome(card: AppCard? = nil, hand: CGVector = .zero, asksPhone: Bool = true) {
         guard let macHome, let stage else { return }
+        if isWindowTurned, !chrome.isFullScreen {
+            turnHome(card)
+            homeScene = .home
+            (lastApp, leftAt) = (nil, ProcessInfo.processInfo.systemUptime)
+            showScene()
+            focusScene()
+            if asksPhone { showHome() }
+            return
+        }
         let card = card ?? (stage.state == .empty || stage.state == .closing ? (homeScene == .app ? cardOfApp() : nil) : nil)
         let package = card?.look.package ?? stage.card?.look.package ?? ""
         let app = appId(of: package)

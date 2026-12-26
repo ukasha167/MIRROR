@@ -62,7 +62,9 @@ extension MirrorWindowController {
     }
 
     var place: WindowPlace? {
-        window.styleMask.contains(.fullScreen) ? nil : WindowPlace(frame: window.frame, zoom: scale.zoom)
+        if window.styleMask.contains(.fullScreen) { return nil }
+        // An app on its side is no choice of the user.
+        return turn.upright.map(uprightPlace) ?? WindowPlace(frame: window.frame, zoom: scale.zoom)
     }
 
     // MARK: - The phone

@@ -9,10 +9,10 @@ import Testing
 @MainActor
 struct MirrorFrameSinkTests {
     /// Red above blue, in BT.709 video range. `moved`: blue above red.
-    static func picture(width: Int = 64, moved: Bool = false) throws -> CVPixelBuffer {
+    static func picture(width: Int = 64, height: Int = 64, moved: Bool = false) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        CVPixelBufferCreate(nil, width, 64, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &made)
         let buffer = try #require(made)
         CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)

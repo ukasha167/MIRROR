@@ -4,9 +4,8 @@ import AppKit
 extension HomeView {
     func drawingChanged() { (blur.isStale, veilBlur.isStale) = (true, true) }
 
-    /// Everything under the app list and folders, in half of its points. `withOverlays`: those too.
-    func drawing(withOverlays: Bool = false) -> CGImage? {
-        let scale: CGFloat = 0.5
+    /// Everything under the app list and folders, with `scale` pixels for a point. `withOverlays`: those too.
+    func drawing(withOverlays: Bool = false, scale: CGFloat = 0.5) -> CGImage? {
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         guard size.width >= 8, size.height >= 8, let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
             data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: space,

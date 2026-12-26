@@ -64,6 +64,8 @@ extension MirrorWindowController {
     package func drag(toDp width: CGFloat) {
         window.setContentSize(CGSize(width: width * scale.zoom, height: window.frame.height))
     }
+    /// The picture's place in the window, in points.
+    package var shownSize: CGSize { surface.bounds.size }
     package func pressPhoneSize() { perform(.phoneSize) }
     package func pressSmaller() { perform(.smaller) }
 

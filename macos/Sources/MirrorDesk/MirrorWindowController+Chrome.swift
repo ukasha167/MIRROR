@@ -79,7 +79,8 @@ extension MirrorWindowController {
     func videoSizeChanged(_ size: CGSize) {
         let isNew = surface.videoSize != size
         surface.videoSize = size
-        if isNew, !isDesk { resize(to: defaultPictureSize) }
+        guard isNew else { return }
+        if isPhone { displayChanged(to: size) } else if !isDesk { resize(to: defaultPictureSize) }
     }
 
     /// On a virtual display the density follows, so the phone's layout stays as it is.
@@ -106,8 +107,9 @@ extension MirrorWindowController {
     /// The phone's own screen has that shape already.
     private func returnToPhoneSize() {
         guard isDesk else { return resize(to: defaultPictureSize) }
-        let size = DisplayScale.phonePicture(phoneSize, on: CGSize(width: screenFrame.width, height: screenFrame.height - dockHeight))
-        setPicture(CGSize(width: size.width, height: size.height + dockHeight), zoom: size.width / phoneSize.width)
+        let dp = isWindowTurned ? phoneSize.turned : phoneSize
+        let size = DisplayScale.phonePicture(dp, on: CGSize(width: screenFrame.width, height: screenFrame.height - dockHeight))
+        setPicture(CGSize(width: size.width, height: size.height + dockHeight), zoom: size.width / dp.width)
     }
 
     private func setPicture(_ size: CGSize, zoom: CGFloat) {
@@ -157,6 +159,7 @@ extension MirrorWindowController {
 
     /// macOS gives the window its old frame back. That is wrong for a phone that turned in full screen.
     private func takeNewShape() {
+        if isOnMacHome { turnUpright() }
         if shape != shapeBeforeFullScreen { resize(to: defaultPictureSize) }
     }
 

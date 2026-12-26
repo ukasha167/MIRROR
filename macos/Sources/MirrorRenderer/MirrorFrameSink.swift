@@ -37,6 +37,10 @@ public final class MirrorFrameSink: @unchecked Sendable {
 
     /// Shows the same pictures, for an app that moves over the window.
     private var twin: CALayer?
+    /// Stays on screen while the window waits to turn, and what ends the wait.
+    private var kept: CVPixelBuffer?
+    private var awaited = CGSize.zero
+    private var onAwaited: (@Sendable () -> Void)?
 
     private static let fadeTime = 0.15
     /// The time in which the connect screen gives way to the first picture.
@@ -54,7 +58,9 @@ public final class MirrorFrameSink: @unchecked Sendable {
         lock.withLock {
             guard !closed else { return }
             newest = pixelBuffer
-            if visible { present(pixelBuffer) }
+            if visible, kept == nil { return present(pixelBuffer) }
+            showTwin(pixelBuffer)
+            if kept != nil, Self.size(of: pixelBuffer) == awaited { tellAwaited() }
         }
     }
 
@@ -62,8 +68,52 @@ public final class MirrorFrameSink: @unchecked Sendable {
         lock.withLock {
             guard now != visible else { return }
             visible = now
-            if now, let newest { present(newest) }
+            if now, kept == nil, let newest { present(newest) }
         }
+    }
+
+    // The display on its side
+
+    /// Keeps the picture on screen, and runs `came` once when one of `size` has arrived. False when it is there
+    /// already, or nothing is: then nothing is kept.
+    package func freeze(until size: CGSize, _ came: @escaping @Sendable () -> Void) -> Bool {
+        lock.withLock {
+            guard !closed, let newest, Self.size(of: newest) != size else { return false }
+            if kept == nil { kept = newest }
+            (awaited, onAwaited) = (size, came)
+            return true
+        }
+    }
+
+    /// The picture that `freeze` keeps.
+    package var frozen: CVPixelBuffer? { lock.withLock { kept } }
+
+    /// Pictures show again, the newest one at once.
+    package func thaw() {
+        lock.withLock {
+            guard kept != nil else { return }
+            (kept, awaited, onAwaited) = (nil, .zero, nil)
+            if visible, !closed, let newest { present(newest) }
+        }
+    }
+
+    private func tellAwaited() {
+        let came = onAwaited
+        onAwaited = nil
+        came?()
+    }
+
+    private static func size(of picture: CVPixelBuffer) -> CGSize {
+        CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
+    }
+
+    private func showTwin(_ picture: CVPixelBuffer) {
+        guard let twin, let surface = CVPixelBufferGetIOSurface(picture)?.takeUnretainedValue() else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        twin.contents = surface
+        CATransaction.commit()
+        CATransaction.flush()
     }
 
     // A change of the display's size
@@ -182,6 +232,7 @@ public final class MirrorFrameSink: @unchecked Sendable {
         lock.withLock {
             closed = true
             newest = nil
+            kept = nil
         }
     }
 

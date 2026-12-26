@@ -41,6 +41,8 @@ final class AppStageView: NSView {
     /// How dark a card of the App Switcher was. It gets light on its way.
     private var startDim: CGFloat = 0
     private static let liveFade = 0.12
+    /// Waits for the card to fill the window.
+    private var onWhole: ((AppCard) -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -99,6 +101,14 @@ final class AppStageView: NSView {
         clock.run()
     }
 
+    /// Runs `work` as soon as the opening card fills the window. A card that turns around drops it.
+    func whenWhole(_ work: @escaping (AppCard) -> Void) {
+        guard state == .opening, let card else { return }
+        if motion?.rests != false { return work(card) }
+        onWhole = work
+        clock.run()
+    }
+
     private func aimAtWindow(_ speed: CardMotion.Speed, hand: CGVector = .zero) {
         motion?.aim(whole, speed, hand: hand)
         clock.run()
@@ -110,6 +120,7 @@ final class AppStageView: NSView {
     func hold(_ card: AppCard) {
         take(card)
         state = .held
+        onWhole = nil
     }
 
     func move(to place: CardPlace) {
@@ -135,6 +146,7 @@ final class AppStageView: NSView {
         // The phone shows Home next, and that is not for this card.
         feed(nil)
         state = .closing
+        onWhole = nil
         iconPlace = icon
         if reducesMotion() {
             fade.aim(0)
@@ -161,6 +173,7 @@ final class AppStageView: NSView {
         (card, motion, iconPlace, state) = (nil, nil, nil, .empty)
         fade.set(1)
         startDim = 0
+        onWhole = nil
     }
 
     private func still(_ change: () -> Void) {
@@ -204,7 +217,11 @@ final class AppStageView: NSView {
         case .closing:
             clear()
             onClosed()
-        case .opening, .held, .empty: break
+        case .opening:
+            let work = onWhole
+            onWhole = nil
+            work?(card)
+        case .held, .empty: break
         }
         return false
     }
