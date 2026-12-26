@@ -45,6 +45,7 @@ final class Session implements ChildListener {
     final SessionApps apps;
     final SessionStatus status;
     private final SharedKeyboard keyboard;
+    final SessionKeys keys;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;
@@ -55,16 +56,16 @@ final class Session implements ChildListener {
     private Timers.Timer startLimit;
     private Timers.Timer beat;
 
-    Session(SessionRequest request, Timers timers, PhoneParts phone, TaskWorkers workers,
-            Consumer<Session> onEnded) {
+    Session(SessionRequest request, Timers timers, PhoneParts phone, TaskWorkers workers, Consumer<Session> onEnded) {
         this.request = request;
         this.timers = timers;
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
-        tasks = new SessionTasks(phone.tasks, workers, timers, this::answer, this::comesHere);
         keyboard = phone.keyboard;
+        keys = new SessionKeys(this, phone.hardKeys, timers, message -> answer(List.of(message)));
         sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers, keyboard::phoneTouched);
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
+        tasks = new SessionTasks(phone.tasks, workers, timers, this::answer, screen::expect);
         apps = new SessionApps(phone.apps, workers, tasks::beforeCovering, this::answer);
         // Reading it is slow, as pictures are, and must not hold up a command.
         status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
@@ -92,6 +93,7 @@ final class Session implements ChildListener {
             screen.resume();
             status.resume();
             keyboard.repeat(displayId);
+            keys.resume();
         }
         video.reportTo(link);
         return true;
@@ -99,13 +101,16 @@ final class Session implements ChildListener {
 
     /** Any message on the session's control connection proves that the Mac is there. */
     synchronized void heard(ControlLink link) {
-        if (link == control) lastHeardMs = timers.nowMs();
+        if (link != control) return;
+        lastHeardMs = timers.nowMs();
+        keys.heard();
     }
 
     /** The connection closed. The session stays. */
     synchronized void lost(ControlLink link) {
         if (link != control) return;
         control = null;
+        keys.release();
         video.reportTo(null);
     }
 
@@ -134,10 +139,6 @@ final class Session implements ChildListener {
         if (link != control || state == State.ENDED) return;
         macUsed();
         home.request();
-    }
-
-    private void comesHere(int task) {
-        screen.expect(task);
     }
 
     private synchronized void homeStarted(HomeResult result) {
@@ -283,6 +284,7 @@ final class Session implements ChildListener {
         status.open();
         keyboard.open(displayId, message -> answer(List.of(message)));
         home.open(displayId);
+        keys.open(child);
     }
 
     private void sendOpened() {
@@ -341,6 +343,7 @@ final class Session implements ChildListener {
         sound.end();
         status.end();
         keyboard.end(displayId);
+        keys.end();
         tasks.end(child::stop);
     }
 }

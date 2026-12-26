@@ -7,6 +7,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
+import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -46,9 +47,17 @@ final class Daemon {
         SystemCommand command = new SystemCommand(timers);
         PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
             new AndroidSound(command), new AndroidApps(command, timers),
-            new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers));
+            new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys());
         helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
+    }
+
+    /**
+     * Before Android 15 a keyboard cannot belong to one display, and the keys would go to the phone's own screen. Some
+     * phones do not let the shell user make one, and scrcpy-server ends when it fails.
+     */
+    private static boolean hasHardKeys() {
+        return Build.VERSION.SDK_INT >= 35 && new File("/dev/uhid").canWrite();
     }
 
     /** Runs until a command stops the helper. */

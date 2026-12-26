@@ -15,7 +15,7 @@ public final class AllTests {
     private static final Class<?>[] CLASSES = {
         RuleTest.class, FilesTest.class, ScrcpyTest.class, QueueTest.class, SessionTest.class, PauseTest.class,
         HomeTest.class, TasksTest.class, ConnectionTest.class, DisplayTest.class, CorkTest.class, PhoneChecksTest.class, LookTest.class, ScreenTest.class,
-        SoundTest.class, AppsTest.class, KeyboardTest.class,
+        SoundTest.class, AppsTest.class, KeyboardTest.class, KeysTest.class,
     };
 
     public static void main(String[] args) throws Exception {

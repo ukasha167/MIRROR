@@ -10,6 +10,7 @@ import dev.mirror.link.LinkMessages.Failure;
 import dev.mirror.link.LinkMessages.GetAppIcon;
 import dev.mirror.link.LinkMessages.GetTaskPicture;
 import dev.mirror.link.LinkMessages.GetWallpaper;
+import dev.mirror.link.LinkMessages.HardKeys;
 import dev.mirror.link.LinkMessages.LaunchApp;
 import dev.mirror.link.LinkMessages.ListApps;
 import dev.mirror.link.LinkMessages.ListTasks;
@@ -102,6 +103,7 @@ final class ControlConnection implements ControlLink {
             case TOUCH_PAIR:
             case EDIT_TEXT:
             case PRESS_KEY:
+            case HARD_KEYS:
             case SCRCPY_CONTROL:
             case LIST_TASKS:
             case GET_TASK_PICTURE:
@@ -169,6 +171,8 @@ final class ControlConnection implements ControlLink {
             case PRESS_KEY:
                 current.type(this, message);
                 return true;
+            case HARD_KEYS:
+                return press((HardKeys) message, current);
             case RESIZE_DISPLAY:
                 return resize((ResizeDisplay) message, current);
             case LIST_TASKS:
@@ -217,6 +221,14 @@ final class ControlConnection implements ControlLink {
                 return true;
             }
         }
+    }
+
+    private boolean press(HardKeys message, Session current) {
+        String problem = SessionKeys.problem(message);
+        if (problem != null) return refuse(ErrorCode.MALFORMED_MESSAGE, problem);
+        // A key that goes up shows no use.
+        if (message.keys.length > 0 ? current.isUsedBy(this) : current.isDrivenBy(this)) current.keys.press(message);
+        return true;
     }
 
     private boolean resize(ResizeDisplay message, Session current) {

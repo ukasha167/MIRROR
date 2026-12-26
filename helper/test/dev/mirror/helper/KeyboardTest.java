@@ -60,7 +60,7 @@ public final class KeyboardTest {
     private final FakeSound sound = new FakeSound();
     private final FakeChild.Starter starter = new FakeChild.Starter();
     private final SessionRegistry registry = new SessionRegistry(timers, starter, new PhoneParts(new FakeHome(), new FakeTasks(),
-        new FakeScreen(), new FakeData(), sound, new FakeApps(), keyboard), new TaskWorkers(jobs::add, jobs::add));
+        new FakeScreen(), new FakeData(), sound, new FakeApps(), keyboard, false), new TaskWorkers(jobs::add, jobs::add));
     private final FakeLink link = new FakeLink();
     private final Session session = registry.open(Samples.request(Samples.ID), link);
 
