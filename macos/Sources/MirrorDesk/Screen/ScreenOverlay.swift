@@ -11,6 +11,7 @@ final class ScreenOverlay: NSView {
     /// Under the clock, for an app that draws there although the space is the bar's.
     let shade = ShadeView()
     private(set) var card: NSHostingView<HiddenCard>?
+    private(set) var confirm: NSHostingView<ConfirmCard>?
     private(set) var inUse: (task: UInt32, view: InUseView)?
     var onBack: () -> Void = {}
     var onOpenOnPhone: () -> Void = {}
@@ -84,7 +85,10 @@ final class ScreenOverlay: NSView {
         fade(homeBar, to: onHome || state.showsHomeBar)
         shade.isLight = statusBar.isOnLight
         fade(shade, to: showsStatus && !hidesStatus && !onHome && state.away == nil && state.glance.topIsMixed)
-        showCard(state.isHidden && state.away == nil && !onHome ? state.front?.label ?? "" : nil)
+        let asks = state.confirms && state.away == nil && !onHome
+        showConfirm(asks ? state.front?.label ?? "" : nil)
+        // Such an app often hides its screen as well.
+        showCard(state.isHidden && state.away == nil && !onHome && !asks ? state.front?.label ?? "" : nil)
         showInUse(state.away)
     }
 
@@ -147,8 +151,27 @@ final class ScreenOverlay: NSView {
         placeCard()
     }
 
+    private func showConfirm(_ app: String?) {
+        guard let app else {
+            confirm?.removeFromSuperview()
+            confirm = nil
+            return
+        }
+        guard confirm?.rootView.app != app else { return }
+        confirm?.removeFromSuperview()
+        let card = NSHostingView(rootView: ConfirmCard(app: app))
+        card.alphaValue = 0
+        addSubview(card)
+        confirm = card
+        fade(card, to: true)
+        placeCard()
+    }
+
     private func placeCard() {
-        guard let card else { return }
+        for card in [card, confirm] as [NSView?] { if let card { place(card) } }
+    }
+
+    private func place(_ card: NSView) {
         let size = card.fittingSize
         let width = min(size.width, bounds.width)
         card.frame = CGRect(x: (bounds.width - width) / 2, y: (bounds.height - size.height) / 2, width: width, height: size.height)

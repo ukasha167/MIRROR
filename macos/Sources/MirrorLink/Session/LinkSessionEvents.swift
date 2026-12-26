@@ -84,6 +84,8 @@ extension LinkSession {
         case openedOnPhone(OpenedOnPhone)
         case style(PhoneStyle)
         case appOnPhone(AppOnPhone)
+        /// The app in front asks for a fingerprint or a face, and the question is on the phone's own screen.
+        case confirm(ConfirmOnPhone)
         case wallpaper(PhoneWallpaper)
 
         /// Nil for every other message.
@@ -97,6 +99,7 @@ extension LinkSession {
             case .openedOnPhone(let opened): self = .openedOnPhone(opened)
             case .phoneStyle(let style): self = .style(style)
             case .appOnPhone(let app): self = .appOnPhone(app)
+            case .confirmOnPhone(let confirm): self = .confirm(confirm)
             case .phoneWallpaper(let wallpaper): self = .wallpaper(wallpaper)
             default: return nil
             }

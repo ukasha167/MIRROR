@@ -8,6 +8,8 @@ import android.os.IBinder;
 import android.view.WindowInsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /** A display through Android's hidden calls, as the shell user. Read and tried on Android 17. */
@@ -119,11 +121,16 @@ final class AndroidScreen implements AppScreen {
     }
 
     @Override
+    public Runnable watchConfirm(Consumer<Boolean> asks) {
+        return AndroidConfirm.watch(asks);
+    }
+
+    @Override
     public Runnable watch(Runnable changed, IntConsumer opened) {
-        Object listener = AndroidEvents.listener(LISTENER, changed, "onActivityRestartAttempt", data -> {
+        Object listener = AndroidEvents.listener(LISTENER, changed, Map.of("onActivityRestartAttempt", data -> {
             // Its first value is the task, after a number that is 0 without one.
             if (data.readInt() != 0) opened.accept(ActivityManager.RunningTaskInfo.CREATOR.createFromParcel(data).taskId);
-        });
+        }));
         Class<?>[] types = {Hidden.type(LISTENER)};
         Hidden.call(tasks.activityTasks(), "registerTaskStackListener", types, listener);
         return () -> Hidden.call(tasks.activityTasks(), "unregisterTaskStackListener", types, listener);

@@ -1,6 +1,7 @@
 package dev.mirror.helper;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
@@ -40,6 +41,9 @@ interface AppScreen {
      * was open already and that somebody opened again, on any display. The result ends both.
      */
     Runnable watch(Runnable changed, IntConsumer opened);
+
+    /** Tells on any thread when an app begins to ask for a fingerprint, and when that is over. The result ends it. */
+    Runnable watchConfirm(Consumer<Boolean> asks);
 
     final class Front {
         static final Front HOME = new Front(0, "", false, false);

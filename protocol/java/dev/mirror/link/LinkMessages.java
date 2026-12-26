@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 7;
+    public static final int MINOR = 8;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -241,7 +241,8 @@ public final class LinkMessages {
         PHONE_WALLPAPER(92, 6, Side.PHONE, Channel.CONTROL),
         CHECK_UNINSTALL(93, 7, Side.MAC, Channel.CONTROL),
         UNINSTALL_APP(94, 7, Side.MAC, Channel.CONTROL),
-        UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL);
+        UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL),
+        CONFIRM_ON_PHONE(96, 8, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -315,6 +316,7 @@ public final class LinkMessages {
                 case 93: return CHECK_UNINSTALL;
                 case 94: return UNINSTALL_APP;
                 case 95: return UNINSTALL_RESULT;
+                case 96: return CONFIRM_ON_PHONE;
                 default: return null;
             }
         }
@@ -377,6 +379,7 @@ public final class LinkMessages {
             case CHECK_UNINSTALL: return new CheckUninstall(reader);
             case UNINSTALL_APP: return new UninstallApp(reader);
             case UNINSTALL_RESULT: return new UninstallResult(reader);
+            case CONFIRM_ON_PHONE: return new ConfirmOnPhone(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2528,6 +2531,36 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.UNINSTALL_RESULT, request, outcome, detail);
+        }
+    }
+
+    public static final class ConfirmOnPhone implements LinkMessage {
+        public final boolean asks;
+
+        public ConfirmOnPhone(boolean asks) {
+            this.asks = asks;
+        }
+
+        ConfirmOnPhone(PayloadReader reader) throws LinkException {
+            asks = reader.bool("asks");
+        }
+
+        @Override public Type type() {
+            return Type.CONFIRM_ON_PHONE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(asks, "asks");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ConfirmOnPhone)) return false;
+            ConfirmOnPhone other = (ConfirmOnPhone) object;
+            return asks == other.asks;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CONFIRM_ON_PHONE, asks);
         }
     }
 }

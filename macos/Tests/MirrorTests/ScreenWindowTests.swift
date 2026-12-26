@@ -97,6 +97,22 @@ struct ScreenWindowTests {
         #expect(window.overlay?.card == nil)
     }
 
+    @Test("An app that asks for a fingerprint says so in the window, instead of the card on a hidden screen, until it is over")
+    func confirms() {
+        window.received(.screen(.confirm(ConfirmOnPhone(asks: true))))
+        window.received(.screen(.front(Parts.app())))
+        #expect(window.overlay?.confirm == nil)
+        window.seen(PictureGlance(isBlack: true))
+        window.received(.screen(.hidden(HiddenResult(task: 11, hidden: true))))
+        window.received(.screen(.confirm(ConfirmOnPhone(asks: true))))
+        #expect(window.overlay?.confirm?.rootView.app == "App 11" && window.overlay?.card == nil)
+        window.received(.screen(.confirm(ConfirmOnPhone(asks: false))))
+        #expect(window.overlay?.confirm == nil && window.overlay?.card != nil)
+        window.received(.screen(.confirm(ConfirmOnPhone(asks: true))))
+        window.received(.screen(.front(Parts.home)))
+        #expect(window.overlay?.confirm == nil && !window.screen.confirms)
+    }
+
     @Test("A swipe back presses Back where keys work, and not where they are dropped")
     func swipe() throws {
         window.received(.screen(.front(Parts.app())))

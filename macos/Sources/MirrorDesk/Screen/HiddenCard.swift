@@ -26,6 +26,27 @@ struct HiddenCard: View {
     }
 }
 
+/// Over an app that asks for a fingerprint: Android shows the question on the phone's own screen only.
+struct ConfirmCard: View {
+    let app: String
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "touchid").font(.system(size: 34, weight: .medium)).accessibilityHidden(true)
+            Text("Confirm on your phone").font(.headline)
+            Text("\(app.isEmpty ? "This app" : app) asks for your fingerprint, face or PIN there.")
+                .font(.callout).multilineTextAlignment(.center).opacity(0.8)
+        }
+        .foregroundStyle(.white)
+        .padding(22)
+        .frame(maxWidth: 300)
+        .modifier(CardGlass())
+        .padding(16)
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct CardGlass: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {

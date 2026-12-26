@@ -183,6 +183,12 @@ New in 1.7. A helper of version 1.6 would skip these messages, so the Mac does n
 
 The Mac sends `UninstallApp` only after the user has confirmed it for this app. `AppsChanged` follows by itself.
 
+## Fingerprints
+
+New in 1.8. An older Mac skips it.
+
+- **`ConfirmOnPhone`** says that the app in front asks for a fingerprint or a face, and with `asks` false that this is over. Android shows the question on the phone's own screen, which may be off. A question for the PIN alone brings no message.
+
 ## Wallpaper
 
 New in 1.6. The Mac draws Home on the phone's wallpaper. `GetWallpaper` asks for it, with the `known` number of the one that the Mac has, or 0. The answer is `PhoneWallpaper`:

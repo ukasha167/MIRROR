@@ -3,6 +3,7 @@ package dev.mirror.helper;
 import dev.mirror.link.LinkMessages.AppOnPhone;
 import dev.mirror.link.LinkMessages.BackResult;
 import dev.mirror.link.LinkMessages.BarsReserved;
+import dev.mirror.link.LinkMessages.ConfirmOnPhone;
 import dev.mirror.link.LinkMessages.EndReason;
 import dev.mirror.link.LinkMessages.FrontApp;
 import dev.mirror.link.LinkMessages.HiddenResult;
@@ -90,6 +91,28 @@ public final class ScreenTest {
         test.screen.front = AppScreen.Front.LAUNCHER;
         test.change();
         Check.equal(2, test.screen.calls.size());
+    }
+
+    public static void theMacHearsThatItsAppAsksForAFingerprint() {
+        ScreenTest test = new ScreenTest();
+        // On Home it is nobody's here.
+        test.screen.asks.accept(true);
+        test.run();
+        Check.equal(null, test.link.last(ConfirmOnPhone.class));
+        test.show(11, "com.example.bank");
+        test.screen.asks.accept(true);
+        test.screen.asks.accept(true);
+        test.run();
+        Check.equal(new ConfirmOnPhone(true), test.link.last(ConfirmOnPhone.class));
+        int count = test.link.sent.size();
+        test.screen.asks.accept(false);
+        test.screen.asks.accept(false);
+        test.run();
+        Check.equal(new ConfirmOnPhone(false), test.link.last(ConfirmOnPhone.class));
+        Check.equal(count + 1, test.link.sent.size());
+        test.session.screen.end();
+        test.run();
+        Check.equal(null, test.screen.asks);
     }
 
     public static void theMacHearsWhichAppIsInFront() {

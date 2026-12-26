@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 7
+    public static let minor: UInt8 = 8
 }
 
 /// The largest payload in bytes.
@@ -136,6 +136,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case checkUninstall = 93
     case uninstallApp = 94
     case uninstallResult = 95
+    case confirmOnPhone = 96
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -176,6 +177,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .checkUninstall: 7
         case .uninstallApp: 7
         case .uninstallResult: 7
+        case .confirmOnPhone: 8
         default: 0
         }
     }
@@ -237,6 +239,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .checkUninstall: .mac
         case .uninstallApp: .mac
         case .uninstallResult: .phone
+        case .confirmOnPhone: .phone
         }
     }
 
@@ -298,6 +301,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .checkUninstall: .control
         case .uninstallApp: .control
         case .uninstallResult: .control
+        case .confirmOnPhone: .control
         }
     }
 }
@@ -358,6 +362,7 @@ public enum LinkMessage: Sendable, Equatable {
     case checkUninstall(CheckUninstall)
     case uninstallApp(UninstallApp)
     case uninstallResult(UninstallResult)
+    case confirmOnPhone(ConfirmOnPhone)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -416,6 +421,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .checkUninstall: self = .checkUninstall(try CheckUninstall(from: &reader))
         case .uninstallApp: self = .uninstallApp(try UninstallApp(from: &reader))
         case .uninstallResult: self = .uninstallResult(try UninstallResult(from: &reader))
+        case .confirmOnPhone: self = .confirmOnPhone(try ConfirmOnPhone(from: &reader))
         }
     }
 
@@ -476,6 +482,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .checkUninstall(let payload): payload
         case .uninstallApp(let payload): payload
         case .uninstallResult(let payload): payload
+        case .confirmOnPhone(let payload): payload
         }
     }
 }
@@ -1817,5 +1824,22 @@ public struct UninstallResult: LinkPayload {
         try writer.u32(request, "request")
         try writer.enumeration(outcome, "outcome")
         try writer.string(detail, "detail")
+    }
+}
+
+public struct ConfirmOnPhone: LinkPayload {
+    public static let type = LinkMessageType.confirmOnPhone
+    public var asks: Bool
+
+    public init(asks: Bool) {
+        self.asks = asks
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        asks = try reader.bool("asks")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(asks, "asks")
     }
 }

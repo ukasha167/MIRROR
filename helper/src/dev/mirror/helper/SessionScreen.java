@@ -4,6 +4,7 @@ import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.AppOnPhone;
 import dev.mirror.link.LinkMessages.BackResult;
 import dev.mirror.link.LinkMessages.BarsReserved;
+import dev.mirror.link.LinkMessages.ConfirmOnPhone;
 import dev.mirror.link.LinkMessages.FrontApp;
 import dev.mirror.link.LinkMessages.HiddenResult;
 import dev.mirror.link.LinkMessages.OpenedOnPhone;
@@ -63,6 +64,9 @@ final class SessionScreen {
     /** The next look without an event. Guarded by this. */
     private Timers.Timer later;
     private Runnable stopWatching = () -> {};
+    private Runnable stopConfirm = () -> {};
+    /** The Mac was told that the app in front asks for a fingerprint on the phone. */
+    private boolean asks;
     private FrontApp sent;
     private static final int[] UNSURE = {-1, -1};
     private int[] bars = NO_BARS;
@@ -92,6 +96,7 @@ final class SessionScreen {
     void open(int id) {
         displayId = id;
         run("No news about apps", () -> stopWatching = screen.watch(this::look, this::opened));
+        run("No news about fingerprints", () -> stopConfirm = screen.watchConfirm(this::confirms));
         look();
     }
 
@@ -100,6 +105,7 @@ final class SessionScreen {
         run("No resume", () -> {
             sent = null;
             if (away != null) tellAway();
+            if (asks) answer(new ConfirmOnPhone(true));
         });
         look();
     }
@@ -173,6 +179,8 @@ final class SessionScreen {
         worker.execute(() -> {
             guarded("Still watching", stopWatching::run);
             stopWatching = () -> {};
+            guarded("Still hearing about fingerprints", stopConfirm::run);
+            stopConfirm = () -> {};
             for (int task : reserved.keySet()) guarded("An app keeps space for bars", () -> screen.reserve(task, 0, 0));
             reserved.clear();
         });
@@ -220,6 +228,16 @@ final class SessionScreen {
             if (reserved.remove(task) != null) screen.reserve(task, 0, 0);
             screen.openOnPhone(task);
             look();
+        });
+    }
+
+    /** Android does not say which app asks. With the phone in use, it is most likely the one there. */
+    private void confirms(boolean now) {
+        run("No word about a fingerprint", () -> {
+            boolean isOurs = now && !listener.isPhoneUsed() && sent != null && sent.task != 0;
+            if (isOurs == asks) return;
+            asks = isOurs;
+            answer(new ConfirmOnPhone(asks));
         });
     }
 

@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /** Displays that show what a test says. Writes down each change. */
@@ -18,6 +19,7 @@ final class FakeScreen implements AppScreen {
     RuntimeException problem;
     Runnable changed;
     IntConsumer opened;
+    Consumer<Boolean> asks;
 
     private void call(String line) {
         if (problem != null) throw problem;
@@ -65,6 +67,12 @@ final class FakeScreen implements AppScreen {
     @Override
     public void goBack(int displayId) {
         call("back " + displayId);
+    }
+
+    @Override
+    public Runnable watchConfirm(Consumer<Boolean> onAsk) {
+        asks = onAsk;
+        return () -> asks = null;
     }
 
     @Override
