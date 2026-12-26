@@ -31,6 +31,12 @@ struct DockAppTests {
         return DockController(desk: desk, connector: PhoneConnector(looks: looks, clock: LinkTestClock()))
     }
 
+    @Test("The menu opens the settings with Command-comma")
+    func settings() throws {
+        let item = try #require(MainMenu.make(for: dock()).items.first?.submenu?.items.first { $0.title == "Settings..." })
+        #expect(item.keyEquivalent == "," && item.keyEquivalentModifierMask == .command)
+    }
+
     @Test("A window that the real app did not make never opens the user's saved Home")
     func ownHome() {
         #expect(MirrorWindowController.homeStore().folder.path.hasPrefix(FileManager.default.temporaryDirectory.path))

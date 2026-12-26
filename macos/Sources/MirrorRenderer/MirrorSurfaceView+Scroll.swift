@@ -10,7 +10,7 @@ extension MirrorSurfaceView {
             return
         }
         if edgeScrolled(event) { return }
-        scroll(Self.phase(of: event), at: event.locationInWindow, by: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY),
+        scroll(Self.phase(of: event), at: event.locationInWindow, by: scrolling().content(event.hand, isNatural: event.isDirectionInvertedFromDevice),
                time: event.timestamp)
     }
 

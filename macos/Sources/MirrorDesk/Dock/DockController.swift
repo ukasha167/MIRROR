@@ -19,6 +19,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     private var transfers: AnyCancellable?
     private var networks: AnyCancellable?
     private var watchers: [any NSObjectProtocol] = []
+    private var settings: NSWindow?
 
     private static let toolbarKey = "MirrorWindow.toolbar"
     var keepsToolbar = UserDefaults.standard.bool(forKey: toolbarKey) {
@@ -190,6 +191,12 @@ public final class DockController: NSObject, NSApplicationDelegate {
     var canPair: Bool {
         if case .step = connector.facts.setUp { return false }
         return connector.facts.cable == .ready
+    }
+
+    func showSettings() {
+        let settings = self.settings ?? SettingsView.window()
+        self.settings = settings
+        settings.makeKeyAndOrderFront(nil)
     }
 
     func perform(_ shortcut: WindowShortcut) { window?.perform(shortcut) }

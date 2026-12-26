@@ -46,6 +46,8 @@ public final class MirrorSurfaceView: NSView {
     /// The back button of a mouse.
     public var onBackButton: (() -> Void)?
     // See MirrorSurfaceView+Scroll.swift.
+    /// Asked at each step, so that a change in the settings counts at once.
+    public var scrolling: () -> ScrollSettings = { ScrollSettings() }
     var scroll = TrackpadScrollTranslator(screen: .zero)
     var touchpad = TouchpadScroller()
     var twoFingers = TwoFingers(screen: .zero)

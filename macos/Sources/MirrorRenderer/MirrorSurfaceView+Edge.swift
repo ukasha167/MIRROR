@@ -87,7 +87,7 @@ extension MirrorSurfaceView {
             return heldScroll != nil
         case .changed:
             guard var held = heldScroll else { return false }
-            let step = held.swipe.move(CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY))
+            let step = held.swipe.move(event.hand)
             heldScroll = held
             switch step {
             case .wait: return true
@@ -97,7 +97,7 @@ extension MirrorSurfaceView {
             case .pass:
                 heldScroll = nil
                 scroll(.began, at: held.start, by: .zero, time: held.time)
-                scroll(.changed, at: held.start, by: held.swipe.travel, time: event.timestamp)
+                scroll(.changed, at: held.start, by: scrolling().content(held.swipe.travel, isNatural: event.isDirectionInvertedFromDevice), time: event.timestamp)
                 return true
             }
         case .ended, .cancelled:

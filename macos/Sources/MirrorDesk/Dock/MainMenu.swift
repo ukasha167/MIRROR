@@ -55,6 +55,8 @@ enum MainMenu {
         [
             standard("About Mirror", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            CommandItem("Settings...", ",") { [weak dock] in dock?.showSettings() },
+            .separator(),
             CommandItem("Sync Clipboard", isOn: { [weak dock] in dock?.desk.clipboardEnabled ?? false }) { [weak dock] in dock?.desk.clipboardEnabled.toggle() },
             CommandItem("Show Received Files") { [weak dock] in dock?.showReceivedFiles() },
             .separator(),
