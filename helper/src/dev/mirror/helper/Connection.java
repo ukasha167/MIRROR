@@ -202,7 +202,7 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         welcome(reader, Channel.FILES);
         byte[] failure = null;
         try {
-            String mistake = new FilesConnection(helper.transfers, helper.timers, out, this::abort).serve(reader);
+            String mistake = new FilesConnection(helper.transfers, helper.sessions.share(), helper.timers, out, this::abort).serve(reader);
             if (mistake != null) failure = failure(ErrorCode.UNEXPECTED_MESSAGE, mistake);
         } catch (LinkException e) {
             ErrorCode code = code(e);

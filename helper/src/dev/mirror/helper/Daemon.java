@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
@@ -46,10 +47,12 @@ final class Daemon {
         AndroidScreen screen = new AndroidScreen(tasks);
         home = new HomeLauncher(timers, screen::showHome);
         SystemCommand command = new SystemCommand(timers);
+        Path download = Paths.get("/storage/emulated/0/Download");
         PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
             new AndroidSound(command), new AndroidApps(command, timers),
-            new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys());
-        Transfers transfers = new Transfers(Paths.get("/storage/emulated/0/Download"), new AndroidIndex(command)::show);
+            new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys(),
+            new Share(new AndroidShare(tasks, screen, command), download, TaskWorkers.worker("share"), TaskWorkers.worker("recents")));
+        Transfers transfers = new Transfers(download, files.shared, new AndroidIndex(command)::show);
         // On a thread of its own: a large folder takes time, and nothing waits for it.
         Threads.start("sweep", transfers::sweep);
         helper = new Helper(identity, timers, children, phone, TcpCork::new, transfers, OwnScreen::read,

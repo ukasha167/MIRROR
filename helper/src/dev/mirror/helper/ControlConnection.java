@@ -67,11 +67,18 @@ final class ControlConnection implements ControlLink {
             for (LinkMessage message = reader.next(); message != null; message = reader.next()) {
                 Session current = session;
                 if (current != null) current.heard(this);
-                if (!handle(message, current)) return;
+                if (Share.takes(message)) {
+                    String mistake = registry.share().handle(this, message);
+                    if (mistake != null) {
+                        fail(ErrorCode.MALFORMED_MESSAGE, mistake);
+                        return;
+                    }
+                } else if (!handle(message, current)) return;
             }
         } finally {
             Session current = session;
             if (current != null) current.lost(this);
+            registry.share().lost(this);
         }
     }
 

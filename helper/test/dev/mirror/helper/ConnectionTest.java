@@ -63,7 +63,7 @@ public final class ConnectionTest {
         try {
             HelperFiles files = new HelperFiles(root);
             test.goal = Files.createDirectory(root.resolve("Download"));
-            test.transfers = new Transfers(test.goal, test.shown::add);
+            test.transfers = new Transfers(test.goal, root.resolve("shared"), test.shown::add);
             Files.write(files.macCertificate, test.certificate.getEncoded());
             test.identity = Identity.load(files);
             test.helper = new Helper(test.identity, new SystemTimers(), test.starter, Samples.phone(test.home), test.corks, test.transfers, () -> test.screen.get(), 0, "1.0-test", "Test phone");

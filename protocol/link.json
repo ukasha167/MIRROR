@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 14 },
+  "version": { "major": 1, "minor": 15 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536, "files": 4198400 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3, "files": 4 },
@@ -17,7 +17,8 @@
     "TouchpadAction": { "begin": 0, "end": 1, "move": 2, "stop": 3 },
     "TextAction": { "insert": 0, "mark": 1, "unmark": 2 },
     "TextKind": { "none": 0, "text": 1, "password": 2 },
-    "FileOutcome": { "done": 1, "badName": 2, "noSpace": 3, "badBlock": 4, "failed": 5 }
+    "FileOutcome": { "done": 1, "badName": 2, "noSpace": 3, "badBlock": 4, "failed": 5 },
+    "DragStep": { "ready": 1, "started": 2, "accepted": 3, "refused": 4, "failed": 5 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -149,6 +150,39 @@
       ["task", "u32"], ["screens", "u16"] ] },
     { "name": "BackTarget", "type": 107, "since": 13, "channel": "control", "from": "phone", "fields": [
       ["task", "u32"], ["previousScreen", "bool"] ] },
+    { "name": "ShareFile", "type": 108, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["file", "id"], ["name", "string"], ["mime", "string"], ["size", "u64"] ] },
+    { "name": "PrepareDrag", "type": 109, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["drag", "u32"], ["display", "u32"], ["files", "u8"] ] },
+    { "name": "DragState", "type": 110, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["drag", "u32"], ["step", "DragStep"] ] },
+    { "name": "WantFile", "type": 111, "since": 15, "channel": "control", "from": "phone", "fields": [ ["file", "id"] ] },
+    { "name": "FileUnavailable", "type": 112, "since": 15, "channel": "control", "from": "mac", "fields": [ ["file", "id"] ] },
+    { "name": "PhoneDrag", "type": 113, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["display", "u32"], ["active", "bool"] ] },
+    { "name": "PhoneItem", "type": 114, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["file", "id"], ["name", "string"], ["mime", "string"], ["size", "u64"] ] },
+    { "name": "PhoneDragTaken", "type": 115, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["display", "u32"], ["files", "u8"], ["text", "bytes"] ] },
+    { "name": "ListRecents", "type": 116, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["most", "u8"] ] },
+    { "name": "RecentFile", "type": 117, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["file", "id"], ["name", "string"], ["mime", "string"], ["size", "u64"], ["modifiedMs", "u64"] ] },
+    { "name": "RecentList", "type": 118, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["outcome", "TaskOutcome"], ["count", "u8"], ["detail", "string"] ] },
+    { "name": "GetThumbnail", "type": 119, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["request", "u32"], ["file", "id"] ] },
+    { "name": "Thumbnail", "type": 120, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["request", "u32"], ["jpeg", "bytes"] ] },
+    { "name": "WatchClipboard", "type": 121, "since": 15, "channel": "control", "from": "mac", "fields": [ ["on", "bool"] ] },
+    { "name": "SetClipboard", "type": 122, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["text", "bytes"], ["html", "bytes"], ["files", "u8"] ] },
+    { "name": "PhoneClipboard", "type": 123, "since": 15, "channel": "control", "from": "phone", "fields": [
+      ["text", "bytes"], ["html", "bytes"], ["files", "u8"] ] },
+    { "name": "ShowProgress", "type": 124, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["title", "string"], ["toPhone", "bool"], ["done", "u64"], ["total", "u64"] ] },
+    { "name": "ShowSaved", "type": 125, "since": 15, "channel": "control", "from": "mac", "fields": [
+      ["display", "u32"], ["name", "string"], ["mime", "string"], ["share", "bool"] ] },
     { "name": "OpenTransfer", "type": 128, "since": 14, "channel": "files", "from": "mac", "fields": [ ["transfer", "id"] ] },
     { "name": "TransferOpened", "type": 129, "since": 14, "channel": "files", "from": "phone", "fields": [
       ["resumed", "bool"], ["savedName", "string"] ] },
@@ -168,6 +202,12 @@
     { "name": "FinishTransfer", "type": 137, "since": 14, "channel": "files", "from": "mac", "fields": [ ["files", "u32"] ] },
     { "name": "TransferFinished", "type": 138, "since": 14, "channel": "files", "from": "phone", "fields": [
       ["outcome", "FileOutcome"], ["savedName", "string"], ["detail", "string"] ] },
-    { "name": "DropTransfer", "type": 139, "since": 14, "channel": "files", "from": "mac", "fields": [] }
+    { "name": "DropTransfer", "type": 139, "since": 14, "channel": "files", "from": "mac", "fields": [] },
+    { "name": "OpenShared", "type": 140, "since": 15, "channel": "files", "from": "mac", "fields": [ ["file", "id"] ] },
+    { "name": "FetchFile", "type": 141, "since": 15, "channel": "files", "from": "mac", "fields": [ ["file", "id"], ["offset", "u64"] ] },
+    { "name": "FetchStarted", "type": 142, "since": 15, "channel": "files", "from": "phone", "fields": [ ["offset", "u64"] ] },
+    { "name": "FetchData", "type": 143, "since": 15, "channel": "files", "from": "phone", "fields": [ ["data", "bytes"] ] },
+    { "name": "FetchEnded", "type": 144, "since": 15, "channel": "files", "from": "phone", "fields": [
+      ["outcome", "FileOutcome"], ["hash", "bytes"], ["detail", "string"] ] }
   ]
 }

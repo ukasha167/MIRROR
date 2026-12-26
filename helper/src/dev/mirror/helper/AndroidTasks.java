@@ -4,6 +4,7 @@ import android.app.ActivityOptions;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
+import dev.mirror.link.ShareChannel;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +15,7 @@ import java.util.List;
 final class AndroidTasks implements AppTasks {
     private static final String SHELL = "com.android.shell";
     private static final ComponentName MIRROR_HOME = ComponentName.unflattenFromString(HomeLauncher.COMPONENT);
+    private static final ComponentName CORNER = ComponentName.unflattenFromString(ShareChannel.CORNER);
     private static final String CHANGE = "android.window.WindowContainerTransaction";
     private static final int PHONE_DISPLAY = 0;
     /** An app that has ended. Android can start it again where it was. */
@@ -79,8 +81,30 @@ final class AndroidTasks implements AppTasks {
         return base == null ? ((Intent) Hidden.field(info, "baseIntent")).getComponent() : base;
     }
 
-    /** What Android tells about each task. Top first. */
+    /** What Android tells about each task. Top first. The corner for drags is always on top and nobody's app. */
     List<?> tasks(int displayId) {
+        List<Object> tasks = new ArrayList<>();
+        for (Object info : all(displayId)) if (!CORNER.equals(base(info))) tasks.add(info);
+        return tasks;
+    }
+
+    /** The task of the corner on this display, or null. */
+    Object corner(int displayId) {
+        for (Object info : all(displayId)) {
+            if ((int) Hidden.field(info, "displayId") == displayId && CORNER.equals(base(info))) return info;
+        }
+        return null;
+    }
+
+    void keepOnTop(Object info) {
+        Object change = Hidden.create(CHANGE);
+        Object token = Hidden.field(info, "token");
+        Hidden.call(change, "setAlwaysOnTop", new Class<?>[] {Hidden.type("android.window.WindowContainerToken"), boolean.class}, token, true);
+        reorder(change, token, true);
+        apply(change);
+    }
+
+    private List<?> all(int displayId) {
         return (List<?>) Hidden.call(activityTasks(), "getTasks", new Class<?>[] {int.class, boolean.class, boolean.class, int.class},
             MOST_TASKS, false, false, displayId);
     }

@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 14;
+    public static final int MINOR = 15;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -270,6 +270,28 @@ public final class LinkMessages {
         }
     }
 
+    public enum DragStep {
+        READY(1),
+        STARTED(2),
+        ACCEPTED(3),
+        REFUSED(4),
+        FAILED(5);
+
+        public final int value;
+
+        DragStep(int value) {
+            this.value = value;
+        }
+
+        static DragStep read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (DragStep known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("DragStep", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -338,6 +360,24 @@ public final class LinkMessages {
         BACK_GESTURE(105, 13, Side.MAC, Channel.CONTROL),
         APP_DEPTH(106, 13, Side.PHONE, Channel.CONTROL),
         BACK_TARGET(107, 13, Side.PHONE, Channel.CONTROL),
+        SHARE_FILE(108, 15, Side.MAC, Channel.CONTROL),
+        PREPARE_DRAG(109, 15, Side.MAC, Channel.CONTROL),
+        DRAG_STATE(110, 15, Side.PHONE, Channel.CONTROL),
+        WANT_FILE(111, 15, Side.PHONE, Channel.CONTROL),
+        FILE_UNAVAILABLE(112, 15, Side.MAC, Channel.CONTROL),
+        PHONE_DRAG(113, 15, Side.PHONE, Channel.CONTROL),
+        PHONE_ITEM(114, 15, Side.PHONE, Channel.CONTROL),
+        PHONE_DRAG_TAKEN(115, 15, Side.PHONE, Channel.CONTROL),
+        LIST_RECENTS(116, 15, Side.MAC, Channel.CONTROL),
+        RECENT_FILE(117, 15, Side.PHONE, Channel.CONTROL),
+        RECENT_LIST(118, 15, Side.PHONE, Channel.CONTROL),
+        GET_THUMBNAIL(119, 15, Side.MAC, Channel.CONTROL),
+        THUMBNAIL(120, 15, Side.PHONE, Channel.CONTROL),
+        WATCH_CLIPBOARD(121, 15, Side.MAC, Channel.CONTROL),
+        SET_CLIPBOARD(122, 15, Side.MAC, Channel.CONTROL),
+        PHONE_CLIPBOARD(123, 15, Side.PHONE, Channel.CONTROL),
+        SHOW_PROGRESS(124, 15, Side.MAC, Channel.CONTROL),
+        SHOW_SAVED(125, 15, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -349,7 +389,12 @@ public final class LinkMessages {
         FILE_RESULT(136, 14, Side.PHONE, Channel.FILES),
         FINISH_TRANSFER(137, 14, Side.MAC, Channel.FILES),
         TRANSFER_FINISHED(138, 14, Side.PHONE, Channel.FILES),
-        DROP_TRANSFER(139, 14, Side.MAC, Channel.FILES);
+        DROP_TRANSFER(139, 14, Side.MAC, Channel.FILES),
+        OPEN_SHARED(140, 15, Side.MAC, Channel.FILES),
+        FETCH_FILE(141, 15, Side.MAC, Channel.FILES),
+        FETCH_STARTED(142, 15, Side.PHONE, Channel.FILES),
+        FETCH_DATA(143, 15, Side.PHONE, Channel.FILES),
+        FETCH_ENDED(144, 15, Side.PHONE, Channel.FILES);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -435,6 +480,24 @@ public final class LinkMessages {
                 case 105: return BACK_GESTURE;
                 case 106: return APP_DEPTH;
                 case 107: return BACK_TARGET;
+                case 108: return SHARE_FILE;
+                case 109: return PREPARE_DRAG;
+                case 110: return DRAG_STATE;
+                case 111: return WANT_FILE;
+                case 112: return FILE_UNAVAILABLE;
+                case 113: return PHONE_DRAG;
+                case 114: return PHONE_ITEM;
+                case 115: return PHONE_DRAG_TAKEN;
+                case 116: return LIST_RECENTS;
+                case 117: return RECENT_FILE;
+                case 118: return RECENT_LIST;
+                case 119: return GET_THUMBNAIL;
+                case 120: return THUMBNAIL;
+                case 121: return WATCH_CLIPBOARD;
+                case 122: return SET_CLIPBOARD;
+                case 123: return PHONE_CLIPBOARD;
+                case 124: return SHOW_PROGRESS;
+                case 125: return SHOW_SAVED;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -447,6 +510,11 @@ public final class LinkMessages {
                 case 137: return FINISH_TRANSFER;
                 case 138: return TRANSFER_FINISHED;
                 case 139: return DROP_TRANSFER;
+                case 140: return OPEN_SHARED;
+                case 141: return FETCH_FILE;
+                case 142: return FETCH_STARTED;
+                case 143: return FETCH_DATA;
+                case 144: return FETCH_ENDED;
                 default: return null;
             }
         }
@@ -521,6 +589,24 @@ public final class LinkMessages {
             case BACK_GESTURE: return new BackGesture(reader);
             case APP_DEPTH: return new AppDepth(reader);
             case BACK_TARGET: return new BackTarget(reader);
+            case SHARE_FILE: return new ShareFile(reader);
+            case PREPARE_DRAG: return new PrepareDrag(reader);
+            case DRAG_STATE: return new DragState(reader);
+            case WANT_FILE: return new WantFile(reader);
+            case FILE_UNAVAILABLE: return new FileUnavailable(reader);
+            case PHONE_DRAG: return new PhoneDrag(reader);
+            case PHONE_ITEM: return new PhoneItem(reader);
+            case PHONE_DRAG_TAKEN: return new PhoneDragTaken(reader);
+            case LIST_RECENTS: return new ListRecents(reader);
+            case RECENT_FILE: return new RecentFile(reader);
+            case RECENT_LIST: return new RecentList(reader);
+            case GET_THUMBNAIL: return new GetThumbnail(reader);
+            case THUMBNAIL: return new Thumbnail(reader);
+            case WATCH_CLIPBOARD: return new WatchClipboard(reader);
+            case SET_CLIPBOARD: return new SetClipboard(reader);
+            case PHONE_CLIPBOARD: return new PhoneClipboard(reader);
+            case SHOW_PROGRESS: return new ShowProgress(reader);
+            case SHOW_SAVED: return new ShowSaved(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -533,6 +619,11 @@ public final class LinkMessages {
             case FINISH_TRANSFER: return new FinishTransfer(reader);
             case TRANSFER_FINISHED: return new TransferFinished(reader);
             case DROP_TRANSFER: return new DropTransfer();
+            case OPEN_SHARED: return new OpenShared(reader);
+            case FETCH_FILE: return new FetchFile(reader);
+            case FETCH_STARTED: return new FetchStarted(reader);
+            case FETCH_DATA: return new FetchData(reader);
+            case FETCH_ENDED: return new FetchEnded(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -3242,6 +3333,711 @@ public final class LinkMessages {
         }
     }
 
+    public static final class ShareFile implements LinkMessage {
+        public final UUID file;
+        public final String name;
+        public final String mime;
+        public final long size;
+
+        public ShareFile(UUID file, String name, String mime, long size) {
+            this.file = file;
+            this.name = name;
+            this.mime = mime;
+            this.size = size;
+        }
+
+        ShareFile(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+            name = reader.string("name");
+            mime = reader.string("mime");
+            size = reader.u64("size");
+        }
+
+        @Override public Type type() {
+            return Type.SHARE_FILE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+            writer.string(name, "name");
+            writer.string(mime, "mime");
+            writer.u64(size, "size");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ShareFile)) return false;
+            ShareFile other = (ShareFile) object;
+            return Objects.equals(file, other.file)
+                && Objects.equals(name, other.name)
+                && Objects.equals(mime, other.mime)
+                && size == other.size;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SHARE_FILE, file, name, mime, size);
+        }
+    }
+
+    public static final class PrepareDrag implements LinkMessage {
+        public final long drag;
+        public final long display;
+        public final int files;
+
+        public PrepareDrag(long drag, long display, int files) {
+            this.drag = drag;
+            this.display = display;
+            this.files = files;
+        }
+
+        PrepareDrag(PayloadReader reader) throws LinkException {
+            drag = reader.u32("drag");
+            display = reader.u32("display");
+            files = reader.u8("files");
+        }
+
+        @Override public Type type() {
+            return Type.PREPARE_DRAG;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(drag, "drag");
+            writer.u32(display, "display");
+            writer.u8(files, "files");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PrepareDrag)) return false;
+            PrepareDrag other = (PrepareDrag) object;
+            return drag == other.drag
+                && display == other.display
+                && files == other.files;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PREPARE_DRAG, drag, display, files);
+        }
+    }
+
+    public static final class DragState implements LinkMessage {
+        public final long drag;
+        public final DragStep step;
+
+        public DragState(long drag, DragStep step) {
+            this.drag = drag;
+            this.step = step;
+        }
+
+        DragState(PayloadReader reader) throws LinkException {
+            drag = reader.u32("drag");
+            step = DragStep.read(reader, "step");
+        }
+
+        @Override public Type type() {
+            return Type.DRAG_STATE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(drag, "drag");
+            writer.u8(step.value, "step");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof DragState)) return false;
+            DragState other = (DragState) object;
+            return drag == other.drag
+                && Objects.equals(step, other.step);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.DRAG_STATE, drag, step);
+        }
+    }
+
+    public static final class WantFile implements LinkMessage {
+        public final UUID file;
+
+        public WantFile(UUID file) {
+            this.file = file;
+        }
+
+        WantFile(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+        }
+
+        @Override public Type type() {
+            return Type.WANT_FILE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof WantFile)) return false;
+            WantFile other = (WantFile) object;
+            return Objects.equals(file, other.file);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.WANT_FILE, file);
+        }
+    }
+
+    public static final class FileUnavailable implements LinkMessage {
+        public final UUID file;
+
+        public FileUnavailable(UUID file) {
+            this.file = file;
+        }
+
+        FileUnavailable(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+        }
+
+        @Override public Type type() {
+            return Type.FILE_UNAVAILABLE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FileUnavailable)) return false;
+            FileUnavailable other = (FileUnavailable) object;
+            return Objects.equals(file, other.file);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FILE_UNAVAILABLE, file);
+        }
+    }
+
+    public static final class PhoneDrag implements LinkMessage {
+        public final long display;
+        public final boolean active;
+
+        public PhoneDrag(long display, boolean active) {
+            this.display = display;
+            this.active = active;
+        }
+
+        PhoneDrag(PayloadReader reader) throws LinkException {
+            display = reader.u32("display");
+            active = reader.bool("active");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_DRAG;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(display, "display");
+            writer.bool(active, "active");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneDrag)) return false;
+            PhoneDrag other = (PhoneDrag) object;
+            return display == other.display
+                && active == other.active;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_DRAG, display, active);
+        }
+    }
+
+    public static final class PhoneItem implements LinkMessage {
+        public final UUID file;
+        public final String name;
+        public final String mime;
+        public final long size;
+
+        public PhoneItem(UUID file, String name, String mime, long size) {
+            this.file = file;
+            this.name = name;
+            this.mime = mime;
+            this.size = size;
+        }
+
+        PhoneItem(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+            name = reader.string("name");
+            mime = reader.string("mime");
+            size = reader.u64("size");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_ITEM;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+            writer.string(name, "name");
+            writer.string(mime, "mime");
+            writer.u64(size, "size");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneItem)) return false;
+            PhoneItem other = (PhoneItem) object;
+            return Objects.equals(file, other.file)
+                && Objects.equals(name, other.name)
+                && Objects.equals(mime, other.mime)
+                && size == other.size;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_ITEM, file, name, mime, size);
+        }
+    }
+
+    public static final class PhoneDragTaken implements LinkMessage {
+        public final long display;
+        public final int files;
+        public final byte[] text;
+
+        public PhoneDragTaken(long display, int files, byte[] text) {
+            this.display = display;
+            this.files = files;
+            this.text = text;
+        }
+
+        PhoneDragTaken(PayloadReader reader) throws LinkException {
+            display = reader.u32("display");
+            files = reader.u8("files");
+            text = reader.bytes("text");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_DRAG_TAKEN;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(display, "display");
+            writer.u8(files, "files");
+            writer.bytes(text, "text");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneDragTaken)) return false;
+            PhoneDragTaken other = (PhoneDragTaken) object;
+            return display == other.display
+                && files == other.files
+                && Arrays.equals(text, other.text);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_DRAG_TAKEN, display, files, Arrays.hashCode(text));
+        }
+    }
+
+    public static final class ListRecents implements LinkMessage {
+        public final long request;
+        public final int most;
+
+        public ListRecents(long request, int most) {
+            this.request = request;
+            this.most = most;
+        }
+
+        ListRecents(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            most = reader.u8("most");
+        }
+
+        @Override public Type type() {
+            return Type.LIST_RECENTS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(most, "most");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ListRecents)) return false;
+            ListRecents other = (ListRecents) object;
+            return request == other.request
+                && most == other.most;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.LIST_RECENTS, request, most);
+        }
+    }
+
+    public static final class RecentFile implements LinkMessage {
+        public final long request;
+        public final UUID file;
+        public final String name;
+        public final String mime;
+        public final long size;
+        public final long modifiedMs;
+
+        public RecentFile(long request, UUID file, String name, String mime, long size, long modifiedMs) {
+            this.request = request;
+            this.file = file;
+            this.name = name;
+            this.mime = mime;
+            this.size = size;
+            this.modifiedMs = modifiedMs;
+        }
+
+        RecentFile(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            file = reader.id("file");
+            name = reader.string("name");
+            mime = reader.string("mime");
+            size = reader.u64("size");
+            modifiedMs = reader.u64("modifiedMs");
+        }
+
+        @Override public Type type() {
+            return Type.RECENT_FILE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.id(file, "file");
+            writer.string(name, "name");
+            writer.string(mime, "mime");
+            writer.u64(size, "size");
+            writer.u64(modifiedMs, "modifiedMs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof RecentFile)) return false;
+            RecentFile other = (RecentFile) object;
+            return request == other.request
+                && Objects.equals(file, other.file)
+                && Objects.equals(name, other.name)
+                && Objects.equals(mime, other.mime)
+                && size == other.size
+                && modifiedMs == other.modifiedMs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.RECENT_FILE, request, file, name, mime, size, modifiedMs);
+        }
+    }
+
+    public static final class RecentList implements LinkMessage {
+        public final long request;
+        public final TaskOutcome outcome;
+        public final int count;
+        public final String detail;
+
+        public RecentList(long request, TaskOutcome outcome, int count, String detail) {
+            this.request = request;
+            this.outcome = outcome;
+            this.count = count;
+            this.detail = detail;
+        }
+
+        RecentList(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            outcome = TaskOutcome.read(reader, "outcome");
+            count = reader.u8("count");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.RECENT_LIST;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.u8(outcome.value, "outcome");
+            writer.u8(count, "count");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof RecentList)) return false;
+            RecentList other = (RecentList) object;
+            return request == other.request
+                && Objects.equals(outcome, other.outcome)
+                && count == other.count
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.RECENT_LIST, request, outcome, count, detail);
+        }
+    }
+
+    public static final class GetThumbnail implements LinkMessage {
+        public final long request;
+        public final UUID file;
+
+        public GetThumbnail(long request, UUID file) {
+            this.request = request;
+            this.file = file;
+        }
+
+        GetThumbnail(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            file = reader.id("file");
+        }
+
+        @Override public Type type() {
+            return Type.GET_THUMBNAIL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.id(file, "file");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof GetThumbnail)) return false;
+            GetThumbnail other = (GetThumbnail) object;
+            return request == other.request
+                && Objects.equals(file, other.file);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GET_THUMBNAIL, request, file);
+        }
+    }
+
+    public static final class Thumbnail implements LinkMessage {
+        public final long request;
+        public final byte[] jpeg;
+
+        public Thumbnail(long request, byte[] jpeg) {
+            this.request = request;
+            this.jpeg = jpeg;
+        }
+
+        Thumbnail(PayloadReader reader) throws LinkException {
+            request = reader.u32("request");
+            jpeg = reader.bytes("jpeg");
+        }
+
+        @Override public Type type() {
+            return Type.THUMBNAIL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(request, "request");
+            writer.bytes(jpeg, "jpeg");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof Thumbnail)) return false;
+            Thumbnail other = (Thumbnail) object;
+            return request == other.request
+                && Arrays.equals(jpeg, other.jpeg);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.THUMBNAIL, request, Arrays.hashCode(jpeg));
+        }
+    }
+
+    public static final class WatchClipboard implements LinkMessage {
+        public final boolean on;
+
+        public WatchClipboard(boolean on) {
+            this.on = on;
+        }
+
+        WatchClipboard(PayloadReader reader) throws LinkException {
+            on = reader.bool("on");
+        }
+
+        @Override public Type type() {
+            return Type.WATCH_CLIPBOARD;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(on, "on");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof WatchClipboard)) return false;
+            WatchClipboard other = (WatchClipboard) object;
+            return on == other.on;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.WATCH_CLIPBOARD, on);
+        }
+    }
+
+    public static final class SetClipboard implements LinkMessage {
+        public final byte[] text;
+        public final byte[] html;
+        public final int files;
+
+        public SetClipboard(byte[] text, byte[] html, int files) {
+            this.text = text;
+            this.html = html;
+            this.files = files;
+        }
+
+        SetClipboard(PayloadReader reader) throws LinkException {
+            text = reader.bytes("text");
+            html = reader.bytes("html");
+            files = reader.u8("files");
+        }
+
+        @Override public Type type() {
+            return Type.SET_CLIPBOARD;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(text, "text");
+            writer.bytes(html, "html");
+            writer.u8(files, "files");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SetClipboard)) return false;
+            SetClipboard other = (SetClipboard) object;
+            return Arrays.equals(text, other.text)
+                && Arrays.equals(html, other.html)
+                && files == other.files;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SET_CLIPBOARD, Arrays.hashCode(text), Arrays.hashCode(html), files);
+        }
+    }
+
+    public static final class PhoneClipboard implements LinkMessage {
+        public final byte[] text;
+        public final byte[] html;
+        public final int files;
+
+        public PhoneClipboard(byte[] text, byte[] html, int files) {
+            this.text = text;
+            this.html = html;
+            this.files = files;
+        }
+
+        PhoneClipboard(PayloadReader reader) throws LinkException {
+            text = reader.bytes("text");
+            html = reader.bytes("html");
+            files = reader.u8("files");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_CLIPBOARD;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(text, "text");
+            writer.bytes(html, "html");
+            writer.u8(files, "files");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneClipboard)) return false;
+            PhoneClipboard other = (PhoneClipboard) object;
+            return Arrays.equals(text, other.text)
+                && Arrays.equals(html, other.html)
+                && files == other.files;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_CLIPBOARD, Arrays.hashCode(text), Arrays.hashCode(html), files);
+        }
+    }
+
+    public static final class ShowProgress implements LinkMessage {
+        public final String title;
+        public final boolean toPhone;
+        public final long done;
+        public final long total;
+
+        public ShowProgress(String title, boolean toPhone, long done, long total) {
+            this.title = title;
+            this.toPhone = toPhone;
+            this.done = done;
+            this.total = total;
+        }
+
+        ShowProgress(PayloadReader reader) throws LinkException {
+            title = reader.string("title");
+            toPhone = reader.bool("toPhone");
+            done = reader.u64("done");
+            total = reader.u64("total");
+        }
+
+        @Override public Type type() {
+            return Type.SHOW_PROGRESS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(title, "title");
+            writer.bool(toPhone, "toPhone");
+            writer.u64(done, "done");
+            writer.u64(total, "total");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ShowProgress)) return false;
+            ShowProgress other = (ShowProgress) object;
+            return Objects.equals(title, other.title)
+                && toPhone == other.toPhone
+                && done == other.done
+                && total == other.total;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SHOW_PROGRESS, title, toPhone, done, total);
+        }
+    }
+
+    public static final class ShowSaved implements LinkMessage {
+        public final long display;
+        public final String name;
+        public final String mime;
+        public final boolean share;
+
+        public ShowSaved(long display, String name, String mime, boolean share) {
+            this.display = display;
+            this.name = name;
+            this.mime = mime;
+            this.share = share;
+        }
+
+        ShowSaved(PayloadReader reader) throws LinkException {
+            display = reader.u32("display");
+            name = reader.string("name");
+            mime = reader.string("mime");
+            share = reader.bool("share");
+        }
+
+        @Override public Type type() {
+            return Type.SHOW_SAVED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(display, "display");
+            writer.string(name, "name");
+            writer.string(mime, "mime");
+            writer.bool(share, "share");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ShowSaved)) return false;
+            ShowSaved other = (ShowSaved) object;
+            return display == other.display
+                && Objects.equals(name, other.name)
+                && Objects.equals(mime, other.mime)
+                && share == other.share;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SHOW_SAVED, display, name, mime, share);
+        }
+    }
+
     public static final class OpenTransfer implements LinkMessage {
         public final UUID transfer;
 
@@ -3664,6 +4460,171 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.DROP_TRANSFER);
+        }
+    }
+
+    public static final class OpenShared implements LinkMessage {
+        public final UUID file;
+
+        public OpenShared(UUID file) {
+            this.file = file;
+        }
+
+        OpenShared(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+        }
+
+        @Override public Type type() {
+            return Type.OPEN_SHARED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof OpenShared)) return false;
+            OpenShared other = (OpenShared) object;
+            return Objects.equals(file, other.file);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPEN_SHARED, file);
+        }
+    }
+
+    public static final class FetchFile implements LinkMessage {
+        public final UUID file;
+        public final long offset;
+
+        public FetchFile(UUID file, long offset) {
+            this.file = file;
+            this.offset = offset;
+        }
+
+        FetchFile(PayloadReader reader) throws LinkException {
+            file = reader.id("file");
+            offset = reader.u64("offset");
+        }
+
+        @Override public Type type() {
+            return Type.FETCH_FILE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.id(file, "file");
+            writer.u64(offset, "offset");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FetchFile)) return false;
+            FetchFile other = (FetchFile) object;
+            return Objects.equals(file, other.file)
+                && offset == other.offset;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FETCH_FILE, file, offset);
+        }
+    }
+
+    public static final class FetchStarted implements LinkMessage {
+        public final long offset;
+
+        public FetchStarted(long offset) {
+            this.offset = offset;
+        }
+
+        FetchStarted(PayloadReader reader) throws LinkException {
+            offset = reader.u64("offset");
+        }
+
+        @Override public Type type() {
+            return Type.FETCH_STARTED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u64(offset, "offset");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FetchStarted)) return false;
+            FetchStarted other = (FetchStarted) object;
+            return offset == other.offset;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FETCH_STARTED, offset);
+        }
+    }
+
+    public static final class FetchData implements LinkMessage {
+        public final byte[] data;
+
+        public FetchData(byte[] data) {
+            this.data = data;
+        }
+
+        FetchData(PayloadReader reader) throws LinkException {
+            data = reader.bytes("data");
+        }
+
+        @Override public Type type() {
+            return Type.FETCH_DATA;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(data, "data");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FetchData)) return false;
+            FetchData other = (FetchData) object;
+            return Arrays.equals(data, other.data);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FETCH_DATA, Arrays.hashCode(data));
+        }
+    }
+
+    public static final class FetchEnded implements LinkMessage {
+        public final FileOutcome outcome;
+        public final byte[] hash;
+        public final String detail;
+
+        public FetchEnded(FileOutcome outcome, byte[] hash, String detail) {
+            this.outcome = outcome;
+            this.hash = hash;
+            this.detail = detail;
+        }
+
+        FetchEnded(PayloadReader reader) throws LinkException {
+            outcome = FileOutcome.read(reader, "outcome");
+            hash = reader.bytes("hash");
+            detail = reader.string("detail");
+        }
+
+        @Override public Type type() {
+            return Type.FETCH_ENDED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(outcome.value, "outcome");
+            writer.bytes(hash, "hash");
+            writer.string(detail, "detail");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof FetchEnded)) return false;
+            FetchEnded other = (FetchEnded) object;
+            return Objects.equals(outcome, other.outcome)
+                && Arrays.equals(hash, other.hash)
+                && Objects.equals(detail, other.detail);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.FETCH_ENDED, outcome, Arrays.hashCode(hash), detail);
         }
     }
 }

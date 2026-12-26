@@ -34,6 +34,8 @@ final class HelperFiles {
     final Path macCertificate;
     final Path phoneKey;
     final Path phoneCertificate;
+    /** Files of the Mac that an app on the phone reads. */
+    final Path shared;
 
     HelperFiles(Path directory) {
         this.directory = directory;
@@ -41,6 +43,7 @@ final class HelperFiles {
         macCertificate = directory.resolve("mac.crt");
         phoneKey = directory.resolve("phone.key");
         phoneCertificate = directory.resolve("phone.crt");
+        shared = directory.resolve("shared");
     }
 
     /** Makes the directory if needed, and closes it and what the Mac put there to other users. */

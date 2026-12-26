@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The progress of a file between the Mac and the phone. The Mac grants the first one too. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- Lets Mirror Home see the apps that a launcher would show, and no others. -->
     <queries>
@@ -99,6 +102,30 @@
             android:name=".keyboard.KeyboardProvider"
             android:authorities="dev.mirror.companion.keyboard"
             android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+
+        <!-- 2 x 2 pixels on Mirror's display, where drags between the Mac and apps start and end. -->
+        <activity
+            android:name=".share.CornerActivity"
+            android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen"
+            android:documentLaunchMode="intoExisting"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:resizeableActivity="true"
+            android:showWhenLocked="true"
+            android:taskAffinity="dev.mirror.companion.corner"
+            android:theme="@style/Theme.MirrorCorner" />
+
+        <!--
+            Here the helper and the app meet for drags, copies and files. An app reads a file of the Mac here only
+            after Android gave it that one address, with a drop or a paste.
+        -->
+        <provider
+            android:name=".share.ShareProvider"
+            android:authorities="dev.mirror.companion.share"
+            android:exported="true"
+            android:grantUriPermissions="true"
             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
 
         <service

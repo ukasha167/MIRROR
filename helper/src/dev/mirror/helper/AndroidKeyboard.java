@@ -1,8 +1,6 @@
 package dev.mirror.helper;
 
-import android.content.AttributionSource;
 import android.os.Binder;
-import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.RemoteException;
@@ -14,9 +12,6 @@ import java.io.IOException;
 
 /** Selects the keyboard with Android's own command, and reaches Mirror Keyboard through the app's provider. */
 final class AndroidKeyboard implements PhoneKeyboard {
-    private static final int OWNER = 0;
-    private static final String SHELL = "com.android.shell";
-
     private final SystemCommand command;
 
     AndroidKeyboard(SystemCommand command) {
@@ -63,25 +58,8 @@ final class AndroidKeyboard implements PhoneKeyboard {
 
     @Override
     public Line connect(Events events) {
-        Object manager = AndroidService.find("activity", "android.app.IActivityManager");
-        IBinder token = new Binder();
-        Object holder = Hidden.call(manager, "getContentProviderExternal",
-            new Class<?>[] {String.class, int.class, IBinder.class, String.class}, KeyboardChannel.AUTHORITY, OWNER, token, null);
-        if (holder == null) throw new UnsupportedOperationException("The phone has no Mirror Keyboard.");
-        try {
-            Bundle ours = new Bundle();
-            ours.putBinder(KeyboardChannel.BINDER, new Ear(events));
-            AttributionSource shell = new AttributionSource.Builder(android.os.Process.myUid()).setPackageName(SHELL).build();
-            Bundle theirs = (Bundle) Hidden.call(Hidden.field(holder, "provider"), "call",
-                new Class<?>[] {AttributionSource.class, String.class, String.class, String.class, Bundle.class},
-                shell, KeyboardChannel.AUTHORITY, KeyboardChannel.METHOD, null, ours);
-            IBinder keyboard = theirs == null ? null : theirs.getBinder(KeyboardChannel.BINDER);
-            if (keyboard == null) throw new UnsupportedOperationException("Mirror's app gave no keyboard.");
-            return new BinderLine(keyboard, events);
-        } finally {
-            Hidden.call(manager, "removeContentProviderExternal", new Class<?>[] {String.class, IBinder.class},
-                KeyboardChannel.AUTHORITY, token);
-        }
+        IBinder keyboard = AppBridge.connect(KeyboardChannel.AUTHORITY, KeyboardChannel.METHOD, KeyboardChannel.BINDER, new Ear(events));
+        return new BinderLine(keyboard, events);
     }
 
     private static final class BinderLine implements Line {

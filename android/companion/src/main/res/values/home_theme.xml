@@ -8,4 +8,10 @@
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
     </style>
+
+    <!-- The corner for drags is seen by nobody. -->
+    <style name="Theme.MirrorCorner" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

@@ -45,6 +45,7 @@ final class Session implements ChildListener {
     final SessionApps apps;
     final SessionStatus status;
     private final SharedKeyboard keyboard;
+    private final Share share;
     final SessionKeys keys;
     private State state = State.STARTING;
     private Child child;
@@ -60,6 +61,7 @@ final class Session implements ChildListener {
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
         keyboard = phone.keyboard;
+        share = phone.share;
         keys = new SessionKeys(this, phone.hardKeys, timers, message -> answer(List.of(message)));
         sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers, keyboard::phoneTouched);
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
@@ -125,7 +127,7 @@ final class Session implements ChildListener {
     }
 
     synchronized void setBitRate(ControlLink link, int bitsPerSecond) {
-        if (link == control && state != State.ENDED) video.setBitRate(bitsPerSecond);
+        if (isDrivenBy(link)) video.setBitRate(bitsPerSecond);
     }
 
     /** The sound goes on. */
@@ -181,9 +183,7 @@ final class Session implements ChildListener {
         return queue;
     }
 
-    synchronized void detachVideo(VideoQueue queue) {
-        video.detach(queue);
-    }
+    synchronized void detachVideo(VideoQueue queue) { video.detach(queue); }
 
     /** The queue for a new sound connection, or null when the session has ended or has no sound. */
     synchronized AudioQueue attachAudio(Runnable onClose) {
@@ -193,9 +193,7 @@ final class Session implements ChildListener {
         return queue;
     }
 
-    synchronized void detachAudio(AudioQueue queue) {
-        sound.detach(queue);
-    }
+    synchronized void detachAudio(AudioQueue queue) { sound.detach(queue); }
 
     void end(EndReason reason) {
         synchronized (this) {
@@ -278,6 +276,7 @@ final class Session implements ChildListener {
             video.reportTo(control);
         }
         sound.open(child);
+        share.displayOpened(displayId);
         screen.open(displayId);
         apps.open(displayId);
         status.open();
@@ -343,6 +342,7 @@ final class Session implements ChildListener {
         sound.end();
         status.end();
         keyboard.end(displayId);
+        if (displayId >= 0) share.displayEnded(displayId);
         keys.end();
         tasks.end(child::stop);
     }

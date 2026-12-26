@@ -21,7 +21,7 @@ public final class TransferTest {
     static void inFolder(Body body) throws Exception {
         Path goal = Files.createTempDirectory("mirror-transfer-test");
         try {
-            body.run(goal, new Transfers(goal, item -> {}));
+            body.run(goal, new Transfers(goal, goal.resolveSibling("shared-of-" + goal.getFileName()), item -> {}));
         } finally {
             Transfer.delete(goal);
         }

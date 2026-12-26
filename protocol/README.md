@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.14
+# Mirror link protocol, version 1.15
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -256,6 +256,33 @@ The helper sends `LinkReport` once a second while video runs. The Mac decides an
 
 `ScrcpyControl` carries one scrcpy control message unchanged, and `ScrcpyDevice` one device message. M3 replaces them with Mirror's own input messages.
 
+## Drags, copies and recent files
+
+New in 1.15. These messages belong to no session, so they work without a window. The helper answers the `control` connection that sent one of them last. Files are named first and move later, when somebody asks for them.
+
+**From the Mac to an app.** `ShareFile` names one file: a random id, a name without a path, its MIME type, and its size, or all ones when nobody knows it. The message that uses the files follows and tells how many of them it takes, 100 at most.
+
+| Message | What it does |
+| --- | --- |
+| `PrepareDrag` | The next touch in the corner of the display, at 1, 1, starts a drag of Android's with these files |
+| `SetClipboard` | Text, HTML or files for the phone's clipboard. Text may have 400,000 bytes. |
+
+When an app opens a file, the helper sends `WantFile` and the app waits, 10 minutes at most. The Mac sends the file on the `files` channel after `OpenShared`, or answers `FileUnavailable`.
+
+`DragState` tells how a drag goes: `ready` for the touch, `started`, and then `accepted` or `refused` after the finger went up. `failed` ends it at any time. The Mac sends the touches as `ScrcpyControl`: down at 1, 1, moves over the app, up. To take a drag back it goes up at 1, 1.
+
+**From an app to the Mac.** `PhoneItem` names one file, as `ShareFile` does. The Mac gets it with `FetchFile`.
+
+| Message | When |
+| --- | --- |
+| `PhoneDrag` | An app on the display starts a drag, or it ends |
+| `PhoneDragTaken` | The finger went up at 1, 1, so the drag is the Mac's. It holds the text and the number of files. |
+| `PhoneClipboard` | Somebody copied something on the phone, after `WatchClipboard`. Never what the Mac sent, and never what an app marked as sensitive. |
+
+**Recent files.** `ListRecents` gives one `RecentFile` for each of the newest photos, videos and downloads, then `RecentList`. `GetThumbnail` gives a `Thumbnail`, a JPEG or nothing. A file keeps its id until it changes.
+
+**After a transfer.** `ShowSaved` opens a file of the Download folder on a display, or offers it to other apps. `ShowProgress` is what the phone's notice says. A `total` of 0 takes the notice away.
+
 ## Files
 
 New in 1.14, on the `files` channel. A helper of version 1.13 refuses the channel, so the Mac reads `Welcome.minor` on `control` first.
@@ -280,6 +307,11 @@ A transfer is one dropped file or folder with everything in it. The Mac makes it
 - **After a lost connection** the Mac opens the same transfer on any path and offers every file again that the phone has not confirmed. A new connection ends the old one of the same transfer.
 - After `TransferFinished` the Mac sends `DropTransfer`. If the answer got lost, `savedName` tells the Mac on the next connection. A `savedName` for a transfer that this run never finished is an older copy: the Mac drops it and starts again.
 - The phone closes a connection that is silent for 60 s, and deletes a transfer that nobody opened for 7 days.
+
+Since 1.15 the channel also carries files for apps, and files to the Mac:
+
+- `OpenShared` takes the place of `OpenTransfer` for a file that an app wants. Its id is the one of `ShareFile`. The phone keeps the file out of the user's sight and deletes it after a day.
+- `FetchFile` asks for a file of the phone from `offset` on. The answers are `FetchStarted` with the same offset, `FetchData` in parts of 1 MiB at most, and `FetchEnded` with the SHA-256 of the whole file, or why it failed. After a lost connection the Mac asks again from where it is.
 
 | `outcome` | Meaning |
 | --- | --- |

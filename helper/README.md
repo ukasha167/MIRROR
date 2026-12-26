@@ -21,6 +21,7 @@ All in `/data/local/tmp/mirror-helper/`. The helper sets the directory to mode 0
 | `scrcpy-server` | Mac | `build/scrcpy-server-v5.2` |
 | `mac.crt` | Mac, at pairing | The Mac's certificate, DER or PEM. This file is the pairing. |
 | `phone.key`, `phone.crt` | Helper, at the first start | The phone's key (PKCS #8) and certificate (DER) |
+| `shared/` | Mac, through the helper | Files that an app on the phone asked for, deleted after a day |
 | `server-*.jar` | Helper | One session's copy of `scrcpy-server`, deleted when the session is up |
 
 `scrcpy-server` has to come from our fork at commit `c893800c` or later: a stock or older one ends the session at the first message it does not know.
@@ -92,3 +93,5 @@ Pairing: push the three files, run `start`, and save `certificate`. After a new 
 - The helper closes TCP without a TLS `close_notify`.
 - At most 8 connections may be in their handshake, 6 from one address. All addresses of the phone itself, USB included, count as one. A new connection ends the oldest unfinished one. When the phone's own places are full, one more from an app is closed.
 - Connections over mobile data, over a VPN or at a public address, IPv6 included, are closed before TLS. The Mac has to use the phone's private or link-local address.
+- Drags start and end at an activity of the Android app with 2 x 2 pixels, in a task of its own in the corner of each display (`AndroidCorner.java`). Android 17 lets the first app that starts after it cover it, so the helper raises it once. The task lists leave it out.
+- The helper reads and writes the phone's clipboard as the shell user, which Android allows in the background. It listens only while a Mac asks for it. A copy with files goes through the Android app, because only an app can let others read its files.

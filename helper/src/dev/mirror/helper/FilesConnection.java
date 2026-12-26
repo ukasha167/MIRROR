@@ -7,6 +7,7 @@ import dev.mirror.helper.TransferPath.BadNameException;
 import dev.mirror.link.FrameReader;
 import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.BlockSaved;
+import dev.mirror.link.LinkMessages.FetchFile;
 import dev.mirror.link.LinkMessages.FileBlock;
 import dev.mirror.link.LinkMessages.FileHeld;
 import dev.mirror.link.LinkMessages.FileOutcome;
@@ -15,6 +16,7 @@ import dev.mirror.link.LinkMessages.FinishFile;
 import dev.mirror.link.LinkMessages.FinishTransfer;
 import dev.mirror.link.LinkMessages.MakeFolder;
 import dev.mirror.link.LinkMessages.OfferFile;
+import dev.mirror.link.LinkMessages.OpenShared;
 import dev.mirror.link.LinkMessages.OpenTransfer;
 import dev.mirror.link.LinkMessages.TransferFinished;
 import dev.mirror.link.LinkMessages.TransferOpened;
@@ -35,16 +37,19 @@ final class FilesConnection {
     static final int MOST_OFFERS = 1024;
 
     private final Transfers transfers;
+    private final Share share;
     private final Timers timers;
     private final OutputStream out;
     private final Runnable abort;
     private final Map<Long, Transfer.Incoming> offers = new HashMap<>();
     private Transfer transfer;
     private UUID id;
+    private boolean isShared;
     private boolean isDropped;
 
-    FilesConnection(Transfers transfers, Timers timers, OutputStream out, Runnable abort) {
+    FilesConnection(Transfers transfers, Share share, Timers timers, OutputStream out, Runnable abort) {
         this.transfers = transfers;
+        this.share = share;
         this.timers = timers;
         this.out = out;
         this.abort = abort;
@@ -71,7 +76,9 @@ final class FilesConnection {
     }
 
     private String answer(LinkMessage message) throws IOException {
-        if (message instanceof OpenTransfer) return open((OpenTransfer) message);
+        if (message instanceof OpenTransfer) return open(((OpenTransfer) message).transfer, false);
+        if (message instanceof OpenShared) return open(((OpenShared) message).file, true);
+        if (message instanceof FetchFile) return new FileFetch(share, timers, this::send, abort).run((FetchFile) message);
         if (transfer == null) return message.type() + " arrived before OPEN_TRANSFER.";
         switch (message.type()) {
             case OFFER_FILE: return offer((OfferFile) message);
@@ -79,15 +86,16 @@ final class FilesConnection {
             case FINISH_FILE: finish(((FinishFile) message).request); return null;
             case MAKE_FOLDER: makeFolder((MakeFolder) message); return null;
             case FINISH_TRANSFER: finishTransfer(((FinishTransfer) message).files); return null;
-            case DROP_TRANSFER: transfers.show(transfer.drop()); isDropped = true; return null;
+            case DROP_TRANSFER: drop(); isDropped = true; return null;
             default: return message.type() + " arrived after Welcome.";
         }
     }
 
-    private String open(OpenTransfer message) throws IOException {
-        if (transfer != null) return "A second OPEN_TRANSFER arrived. Expected one for each connection.";
-        transfer = transfers.open(message.transfer, abort);
-        id = message.transfer;
+    private String open(UUID wanted, boolean forApp) throws IOException {
+        if (transfer != null) return "A second transfer was opened. Expected one for each connection.";
+        transfer = forApp ? transfers.openShared(wanted, abort) : transfers.open(wanted, abort);
+        isShared = forApp;
+        id = wanted;
         send(new TransferOpened(transfer.isResumed(), transfer.savedName()));
         return null;
     }
@@ -134,12 +142,18 @@ final class FilesConnection {
         TransferFinished answer;
         try {
             Path item = transfer.finish(files);
-            transfers.show(item);
+            if (isShared) share.arrived(id, item);
+            else transfers.show(item);
             answer = new TransferFinished(FileOutcome.DONE, item.getFileName().toString(), "");
         } catch (IOException e) {
             answer = new TransferFinished(FileOutcome.FAILED, "", ControlConnection.shorten(reason(e)));
         }
         send(answer);
+    }
+
+    private void drop() throws IOException {
+        Path folder = transfer.drop();
+        if (!isShared) transfers.show(folder);
     }
 
     private interface Step {
@@ -173,7 +187,7 @@ final class FilesConnection {
     }
 
     /** A file system's error may hold only a path. */
-    private static String reason(Exception e) {
+    static String reason(Exception e) {
         return e instanceof java.nio.file.FileSystemException ? e.getClass().getSimpleName() + ": " + e.getMessage() : String.valueOf(e.getMessage());
     }
 
@@ -187,7 +201,7 @@ final class FilesConnection {
     }
 
     /** The network failed, not the phone's storage. */
-    private static final class LostConnectionException extends IOException {
+    static final class LostConnectionException extends IOException {
         private static final long serialVersionUID = 1;
 
         LostConnectionException(IOException cause) {

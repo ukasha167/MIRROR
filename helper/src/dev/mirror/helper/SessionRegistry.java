@@ -24,6 +24,11 @@ final class SessionRegistry {
         this.workers = workers;
     }
 
+    /** What the Mac and the apps give each other without a session. */
+    Share share() {
+        return phone.share;
+    }
+
     /** Resumes the session with this id or starts it. Null when it cannot, and then the link has failed. */
     synchronized Session open(SessionRequest request, ControlLink link) {
         if (stopping) {
