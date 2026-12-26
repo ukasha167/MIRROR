@@ -183,6 +183,20 @@ struct LinkWindowSessionTests {
         #expect(minor < 10 || sent.count == 4 && sent[2] == .touchPair(pair))
     }
 
+    @Test("Typing goes out in order with the input. An older helper gets none", arguments: [10, 11])
+    func typing(minor: UInt8) async throws {
+        await phone.change { $0.minor = minor }
+        try await start()
+        let edit = EditText(sequence: 1, action: .insert, before: 0, length: 0, text: "é", caret: 1)
+        let press = PressKey(sequence: 2, key: 67, modifiers: 0)
+        session.type(.edit(edit))
+        session.type(.press(press))
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { await phone.input.last == Data([2]) })
+        let sent = await phone.received.filter { [.scrcpyControl, .editText, .pressKey].contains($0.payload.messageType) }
+        #expect(minor == 10 ? sent.count == 1 : sent.prefix(2) == [.editText(edit), .pressKey(press)])
+    }
+
     @Test("Questions about the apps go out in order with the input, and the answers come back")
     func tasks() async throws {
         let app = TaskInfo(request: 1, task: 11, app: "com.example.app", label: "App", visible: true, hasPicture: true)

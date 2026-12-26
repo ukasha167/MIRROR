@@ -30,6 +30,7 @@ extension MirrorWindowController {
         status = .connecting(phone.transport)
         displayID = nil
         displayIsNew = false
+        surface.forgetText()
         isVideoPaused = false
         usesHome = soloApp == nil && session.hasHome
         lacksTasks = false

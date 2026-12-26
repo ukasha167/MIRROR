@@ -66,6 +66,8 @@ extension MirrorWindowController {
     func received(_ news: LinkSession.ScreenNews) {
         if case .front(let front) = news { appChanged(front) }
         switch news {
+        case .field(let field): return surface.received(field)
+        case .caret(let caret): return surface.received(caret)
         case .back(let answer) where answer.outcome != .done: onStatus?("The phone did not go back: \(answer.detail)")
         case .openedOnPhone(let answer) where answer.outcome != .done: onStatus?("The app stays here: \(answer.detail)")
         default: break

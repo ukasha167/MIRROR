@@ -34,6 +34,8 @@ public protocol WindowSession: AnyObject, Sendable {
     /// One step of a gesture with two fingers, in order with `sendControl`. `old` is the same step as plain
     /// touches, for a phone that does not know the message.
     func trackpad(_ step: TrackpadStep, old: [Data])
+    /// Typing in the phone's text field, in order with `sendControl`.
+    func type(_ input: TextInput)
     /// Stops the pictures, not the sound, and starts them again. It holds until the session ends.
     func pauseVideo(_ isPaused: Bool)
     /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
@@ -56,6 +58,8 @@ extension WindowSession {
     public var hasApps: Bool { false }
     /// Over adb there is no helper that knows it.
     public func trackpad(_ step: TrackpadStep, old: [Data]) { old.forEach(sendControl) }
+    /// Over adb no text field is reported, so nothing is typed into one.
+    public func type(_ input: TextInput) {}
     /// Over adb there is no such message.
     public func pauseVideo(_ isPaused: Bool) {}
     public func openHome() {}

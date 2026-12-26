@@ -87,6 +87,9 @@ extension LinkSession {
         /// The app in front asks for a fingerprint or a face, and the question is on the phone's own screen.
         case confirm(ConfirmOnPhone)
         case wallpaper(PhoneWallpaper)
+        /// The text field that is in use, after each change.
+        case field(TextField)
+        case caret(TextCaret)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -101,6 +104,8 @@ extension LinkSession {
             case .appOnPhone(let app): self = .appOnPhone(app)
             case .confirmOnPhone(let confirm): self = .confirm(confirm)
             case .phoneWallpaper(let wallpaper): self = .wallpaper(wallpaper)
+            case .textField(let field): self = .field(field)
+            case .textCaret(let caret): self = .caret(caret)
             default: return nil
             }
         }

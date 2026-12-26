@@ -21,6 +21,11 @@ public final class MirrorSurfaceView: NSView {
     /// One step of a gesture with two fingers, and the same step as plain touches, for an older helper.
     /// When nil, `onControl` gets the touches.
     public var onTrackpad: (@Sendable (TrackpadStep, [Data]) -> Void)?
+    /// Typing in the phone's text field. See MirrorSurfaceView+Text.swift.
+    public var onText: ((TextInput) -> Void)?
+    var phoneText = PhoneText()
+    /// The key press that the Mac's text input works on.
+    var typedKey: NSEvent?
     /// The dots per inch of the phone's display, when the Mac chose it.
     public var density: (() -> Int?)?
     /// Files dropped on the view. When nil, the view refuses drops.
@@ -62,6 +67,9 @@ public final class MirrorSurfaceView: NSView {
         layerContentsPlacement = .scaleProportionallyToFit
         registerForDraggedTypes([.fileURL])
     }
+
+    /// Without a text field no input method takes the keys.
+    public override var inputContext: NSTextInputContext? { phoneText.isActive ? super.inputContext : nil }
 
     // MARK: - A display that follows the window
 
@@ -140,6 +148,7 @@ public final class MirrorSurfaceView: NSView {
 
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        endMark()
         if !edgeDown(event) { press(event) }
     }
 
@@ -179,6 +188,7 @@ public final class MirrorSurfaceView: NSView {
             }
             return
         }
+        if phoneText.isActive { return type(event) }
 
         if !flags.contains(.command), !flags.contains(.control),
            let chars = event.characters, !chars.isEmpty,
@@ -215,6 +225,7 @@ public final class MirrorSurfaceView: NSView {
     /// The release of a held key goes to whoever has the keyboard next, not to this view.
     public override func resignFirstResponder() -> Bool {
         releaseKeys()
+        endMark()
         return super.resignFirstResponder()
     }
 

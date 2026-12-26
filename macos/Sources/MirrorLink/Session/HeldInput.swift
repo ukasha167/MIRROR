@@ -16,12 +16,14 @@ struct HeldInput: Sendable {
         case resize(ResizeDisplay, old: Data)
         /// `old` goes to a helper that does not know the step's message: the same as plain touches.
         case trackpad(TrackpadStep, old: [Data])
+        case text(TextInput)
 
         var isResize: Bool { if case .resize = self { true } else { false } }
         var size: Int {
             switch self {
             case .control(let data): data.count
             case .trackpad(_, let old): 32 + old.reduce(0) { $0 + $1.count }
+            case .text(.edit(let edit)): 32 + edit.text.utf8.count
             default: 0
             }
         }
