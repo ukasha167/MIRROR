@@ -124,6 +124,9 @@ struct ConnectScreen: Equatable, Sendable {
                           text: "Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\".")
         case .neverUnlocked:
             ConnectScreen(symbol: "lock.open", title: "Unlock your phone once", text: "After a restart nothing runs on it before that.")
+        case .tooOld:
+            ConnectScreen(symbol: "exclamationmark.triangle", title: "This Android is too old",
+                          text: "Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System.")
         case .lost:
             ConnectScreen(symbol: "cable.connector.slash", title: "Plug the cable in again",
                           text: "The phone is on the cable, but it does not answer this Mac. Unplug it and connect it again.")

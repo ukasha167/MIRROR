@@ -116,6 +116,16 @@ struct PhoneConnectorTests {
         }
     }
 
+    @Test("A phone with an Android that is too old hears so before anything is installed on it")
+    func tooOld() async throws {
+        try await bench { bench in
+            await bench.adb.set(android: 33)
+            await bench.adb.show(Self.cable)
+            #expect(await bench.shows("This Android is too old"))
+            #expect(await bench.adb.log.isEmpty)
+        }
+    }
+
     @Test("A phone that was restarted waits for its first unlock, and two phones for the user")
     func waits() async throws {
         try await bench { bench in

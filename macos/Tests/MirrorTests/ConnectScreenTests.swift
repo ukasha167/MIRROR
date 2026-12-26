@@ -108,6 +108,7 @@ struct ConnectScreenTests {
     @Test("What only the user can do at the cable, with a phone and without", arguments: [
         (ConnectFacts.Cable.chargingOnly, "The phone is only charging"), (.notAllowed, "Tap Allow on your phone"),
         (.neverUnlocked, "Unlock your phone once"), (.lost, "Plug the cable in again"), (.several, "Two phones are connected"),
+        (.tooOld, "This Android is too old"),
     ])
     func cable(_ cable: ConnectFacts.Cable, title: String) {
         #expect(screen { $0.cable = cable }?.title == title)

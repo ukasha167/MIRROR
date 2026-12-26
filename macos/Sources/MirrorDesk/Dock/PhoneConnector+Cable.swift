@@ -80,13 +80,21 @@ extension PhoneConnector {
         if isReset { judge() } else { cableChanged(to: .lost) }
     }
 
+    /// Android 14, as Android counts its versions.
+    private static let oldestAndroid = 34
+
     /// Reports the cable as ready once the phone's storage is open.
     private func waitForUnlock(_ serial: String) async {
         while !Task.isCancelled {
             // An error or an empty answer is no reason to stop here: pairing says what is wrong.
             let answer = try? await adb?.run("getprop sys.user.0.ce_available", serial: serial)
             guard !Task.isCancelled else { return }
-            guard answer?.contains("false") == true else { return cableChanged(to: .ready) }
+            guard answer?.contains("false") == true else {
+                let version = try? await adb?.run("getprop ro.build.version.sdk", serial: serial)
+                guard !Task.isCancelled else { return }
+                let isOld = version.flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }.map { $0 < Self.oldestAndroid } ?? false
+                return cableChanged(to: isOld ? .tooOld : .ready)
+            }
             cableChanged(to: .neverUnlocked)
             try? await clock.sleep(until: clock.now + Self.unlockPause)
         }

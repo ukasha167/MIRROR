@@ -13,6 +13,8 @@ struct ConnectFacts: Equatable, Sendable {
         case notAllowed
         /// Restarted and not unlocked since. Its storage is still encrypted, so nothing of ours can run.
         case neverUnlocked
+        /// Its Android is older than Mirror needs.
+        case tooOld
         case ready
         /// It offers USB debugging and adb does not list it. When the first exchange over USB fails, adb gives
         /// up on the phone until it is plugged in again.

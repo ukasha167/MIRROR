@@ -46,7 +46,11 @@ actor LinkFakeAdb: AdbBridge {
     /// What the phone says about its storage, and about its looks.
     private var unlocked = "true"
     private var look = ""
-    func set(unlocked: Bool? = nil, look: String? = nil, answers: [String]? = nil) {
+    /// Android's number of its version.
+    private var android = 37
+
+    func set(unlocked: Bool? = nil, look: String? = nil, answers: [String]? = nil, android: Int? = nil) {
+        if let android { self.android = android }
         if let unlocked { self.unlocked = "\(unlocked)" }
         if let look { self.look = look }
         if let answers { self.answers = answers }
@@ -57,6 +61,7 @@ actor LinkFakeAdb: AdbBridge {
     func hold(_ isHeld: Bool) { self.isHeld = isHeld }
 
     func run(_ command: String, serial: String) async throws -> String {
+        if command == "getprop ro.build.version.sdk" { return "\(android)\n" }
         if command.hasPrefix("getprop") { return unlocked }
         if command.hasSuffix(" look") {
             log.append("look")
