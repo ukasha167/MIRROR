@@ -18,6 +18,33 @@ struct LinkFakeFiles: Sendable {
     private(set) var download: [String: Data] = [:]
     private(set) var folders: Set<String> = []
     private(set) var blocks = 0
+    /// What the phone offers.
+    var offered: [UUID: Data] = [:]
+    /// The connection breaks after this many bytes of a fetched file, once.
+    var cutsFetchAt: Int?
+    private var hasCutFetch = false
+    /// A wrong hash at the end of a fetched file.
+    var damages = false
+
+    /// In parts of 1000 bytes.
+    mutating func fetch(_ message: FetchFile) -> [any LinkPayload] {
+        guard let data = offered[message.file] else { return [FetchEnded(outcome: .failed, hash: Data(), detail: "unknown")] }
+        var answers: [any LinkPayload] = [FetchStarted(offset: message.offset)]
+        let end = message.offset == 0 ? cutsFetchAt ?? data.count : data.count
+        for start in stride(from: Int(message.offset), to: end, by: 1000) {
+            answers.append(FetchData(data: data.subdata(in: start..<min(start + 1000, end))))
+        }
+        if end < data.count {
+            (hasCutFetch, cutsFetchAt) = (true, nil)
+            return answers
+        }
+        return answers + [FetchEnded(outcome: .done, hash: damages ? Data(count: 32) : Data(SHA256.hash(data: data)), detail: "")]
+    }
+
+    mutating func cutsFetch() -> Bool {
+        defer { hasCutFetch = false }
+        return hasCutFetch
+    }
     private(set) var mostOpen = 0
 
     // What a test can set
@@ -47,7 +74,7 @@ struct LinkFakeFiles: Sendable {
         var transfer = transfers[id] ?? Transfer()
         defer { transfers[id] = message.payload.messageType == .dropTransfer ? nil : transfer }
         switch message {
-        case .openTransfer:
+        case .openTransfer, .openShared:
             transfer.offers = [:]
             return [TransferOpened(resumed: !isNew, savedName: transfer.savedName)]
         case .offerFile(let offer):

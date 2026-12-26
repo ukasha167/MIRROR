@@ -86,6 +86,7 @@ enum MainMenu {
         return [
             button("Home", "1", .home), button("App Switcher", "2", .recents),
             CommandItem("Search", "3", if: hasPicture) { [weak dock] in dock?.perform(.search) },
+            button("Recent Files", "4", .shelf),
             button("Back", "[", .back),
             .separator(),
             CommandItem("Connect Again", "r", if: { [weak dock] in !(dock?.hasPicture ?? true) }) { [weak dock] in dock?.tryAgain() },

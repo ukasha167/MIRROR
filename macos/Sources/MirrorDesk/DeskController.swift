@@ -18,7 +18,7 @@ public final class DeskController: ObservableObject {
     /// Result of the last "Use Wi-Fi on This Network", for the menu.
     @Published public private(set) var wifiSetup: String?
     @Published public var clipboardEnabled = true {
-        didSet { clipboardEnabled ? startClipboardIfNeeded() : stopClipboard() }
+        didSet { clipboardChanged() }
     }
 
     public enum WindowKind: Hashable, Sendable {
@@ -36,6 +36,15 @@ public final class DeskController: ObservableObject {
     static let refreshInterval: UInt64 = 5
     /// Checks between reads of the Wi-Fi address while the cable stays in: once a minute.
     static let checksPerAddressRead = 12
+
+    /// Everything that moves now, for the Dock, the menu bar, Finder and the phone.
+    public let transfers = TransferCenter()
+    /// Drags, copies and files over the link (see DeskController+Share.swift).
+    private(set) lazy var share = ShareCenter(transfers: transfers)
+    private(set) lazy var linkClipboard = ShareClipboard(share)
+    var outlets: [AnyCancellable] = []
+    /// The window that got the files.
+    weak var dropWindow: MirrorWindowController?
 
     // The new link (see DeskController+Link.swift). All nil and false while it is turned off.
     var link: LinkService?
@@ -112,6 +121,7 @@ public final class DeskController: ObservableObject {
         target.onWaiting = { [weak self] waits in Task { @MainActor in self?.publish(\.transferWaits, waits) } }
         target.onMissing = { item, missing in Task { @MainActor in Self.explainMissing(missing, of: item) } }
         files.onRetry = { [weak self] in Task { await self?.refresh() } }
+        followTransfers()
         quickShareReceiver.onChange = { [weak self] in self?.quickShare = $0 }
     }
 
@@ -205,8 +215,9 @@ public final class DeskController: ObservableObject {
 
     // MARK: - Clipboard
 
-    private func startClipboardIfNeeded() {
-        guard clipboardEnabled, clipboard == nil, let adb, let server, let phone else { return }
+    /// Over adb, and only text. The link does it better where it reaches.
+    func startClipboardIfNeeded() {
+        guard clipboardEnabled, !share.isReady, clipboard == nil, let adb, let server, let phone else { return }
         let session = ScrcpyControlSession(adb: adb, serial: phone.serial, server: server)
         let bridge = ClipboardBridge(session: session)
         bridge.onStatus = { [weak self] message in
@@ -230,7 +241,7 @@ public final class DeskController: ObservableObject {
         }
     }
 
-    private func stopClipboard() {
+    func stopClipboard() {
         clipboard?.stop()
         clipboard = nil
         clipboardSerial = nil
@@ -249,6 +260,7 @@ public final class DeskController: ObservableObject {
 
     private func transferChanged(_ event: FileDropQueue.Event) {
         transferClear?.cancel()
+        note(event)
         if event == .idle {
             // Leave "sent" or "not sent" in the menu for a while, then clear it.
             transferClear = Task { [weak self] in
@@ -308,7 +320,12 @@ public final class DeskController: ObservableObject {
             self?.updateTarget()
         }
         window.onStatus = { [weak self] in self?.status = $0 }
-        window.onDropFiles = { [weak self] in self?.send($0) }
+        window.connectShare(share)
+        window.surface.onPaste = { [weak self, weak window] in window.map { self?.paste(into: $0) ?? false } ?? false }
+        window.onDropFiles = { [weak self, weak window] in
+            self?.dropWindow = window
+            self?.send($0)
+        }
         // The stream broke (cable pulled, Wi-Fi dropped): look for the phone now rather than
         // at the next 5 s check. `refresh` hands the endpoint to the window.
         window.onLost = { [weak self] in self?.windowLost() }

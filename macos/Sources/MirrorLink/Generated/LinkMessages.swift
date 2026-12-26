@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 14
+    public static let minor: UInt8 = 15
 }
 
 /// The largest payload in bytes.
@@ -109,6 +109,14 @@ public enum FileOutcome: UInt8, CaseIterable, Sendable {
     case failed = 5
 }
 
+public enum DragStep: UInt8, CaseIterable, Sendable {
+    case ready = 1
+    case started = 2
+    case accepted = 3
+    case refused = 4
+    case failed = 5
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -177,6 +185,24 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case backGesture = 105
     case appDepth = 106
     case backTarget = 107
+    case shareFile = 108
+    case prepareDrag = 109
+    case dragState = 110
+    case wantFile = 111
+    case fileUnavailable = 112
+    case phoneDrag = 113
+    case phoneItem = 114
+    case phoneDragTaken = 115
+    case listRecents = 116
+    case recentFile = 117
+    case recentList = 118
+    case getThumbnail = 119
+    case thumbnail = 120
+    case watchClipboard = 121
+    case setClipboard = 122
+    case phoneClipboard = 123
+    case showProgress = 124
+    case showSaved = 125
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -189,6 +215,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case finishTransfer = 137
     case transferFinished = 138
     case dropTransfer = 139
+    case openShared = 140
+    case fetchFile = 141
+    case fetchStarted = 142
+    case fetchData = 143
+    case fetchEnded = 144
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -241,6 +272,24 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: 13
         case .appDepth: 13
         case .backTarget: 13
+        case .shareFile: 15
+        case .prepareDrag: 15
+        case .dragState: 15
+        case .wantFile: 15
+        case .fileUnavailable: 15
+        case .phoneDrag: 15
+        case .phoneItem: 15
+        case .phoneDragTaken: 15
+        case .listRecents: 15
+        case .recentFile: 15
+        case .recentList: 15
+        case .getThumbnail: 15
+        case .thumbnail: 15
+        case .watchClipboard: 15
+        case .setClipboard: 15
+        case .phoneClipboard: 15
+        case .showProgress: 15
+        case .showSaved: 15
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -253,6 +302,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .finishTransfer: 14
         case .transferFinished: 14
         case .dropTransfer: 14
+        case .openShared: 15
+        case .fetchFile: 15
+        case .fetchStarted: 15
+        case .fetchData: 15
+        case .fetchEnded: 15
         default: 0
         }
     }
@@ -326,6 +380,24 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: .mac
         case .appDepth: .phone
         case .backTarget: .phone
+        case .shareFile: .mac
+        case .prepareDrag: .mac
+        case .dragState: .phone
+        case .wantFile: .phone
+        case .fileUnavailable: .mac
+        case .phoneDrag: .phone
+        case .phoneItem: .phone
+        case .phoneDragTaken: .phone
+        case .listRecents: .mac
+        case .recentFile: .phone
+        case .recentList: .phone
+        case .getThumbnail: .mac
+        case .thumbnail: .phone
+        case .watchClipboard: .mac
+        case .setClipboard: .mac
+        case .phoneClipboard: .phone
+        case .showProgress: .mac
+        case .showSaved: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -338,6 +410,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .finishTransfer: .mac
         case .transferFinished: .phone
         case .dropTransfer: .mac
+        case .openShared: .mac
+        case .fetchFile: .mac
+        case .fetchStarted: .phone
+        case .fetchData: .phone
+        case .fetchEnded: .phone
         }
     }
 
@@ -411,6 +488,24 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .backGesture: .control
         case .appDepth: .control
         case .backTarget: .control
+        case .shareFile: .control
+        case .prepareDrag: .control
+        case .dragState: .control
+        case .wantFile: .control
+        case .fileUnavailable: .control
+        case .phoneDrag: .control
+        case .phoneItem: .control
+        case .phoneDragTaken: .control
+        case .listRecents: .control
+        case .recentFile: .control
+        case .recentList: .control
+        case .getThumbnail: .control
+        case .thumbnail: .control
+        case .watchClipboard: .control
+        case .setClipboard: .control
+        case .phoneClipboard: .control
+        case .showProgress: .control
+        case .showSaved: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -423,6 +518,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .finishTransfer: .files
         case .transferFinished: .files
         case .dropTransfer: .files
+        case .openShared: .files
+        case .fetchFile: .files
+        case .fetchStarted: .files
+        case .fetchData: .files
+        case .fetchEnded: .files
         }
     }
 }
@@ -495,6 +595,24 @@ public enum LinkMessage: Sendable, Equatable {
     case backGesture(BackGesture)
     case appDepth(AppDepth)
     case backTarget(BackTarget)
+    case shareFile(ShareFile)
+    case prepareDrag(PrepareDrag)
+    case dragState(DragState)
+    case wantFile(WantFile)
+    case fileUnavailable(FileUnavailable)
+    case phoneDrag(PhoneDrag)
+    case phoneItem(PhoneItem)
+    case phoneDragTaken(PhoneDragTaken)
+    case listRecents(ListRecents)
+    case recentFile(RecentFile)
+    case recentList(RecentList)
+    case getThumbnail(GetThumbnail)
+    case thumbnail(Thumbnail)
+    case watchClipboard(WatchClipboard)
+    case setClipboard(SetClipboard)
+    case phoneClipboard(PhoneClipboard)
+    case showProgress(ShowProgress)
+    case showSaved(ShowSaved)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -507,6 +625,11 @@ public enum LinkMessage: Sendable, Equatable {
     case finishTransfer(FinishTransfer)
     case transferFinished(TransferFinished)
     case dropTransfer(DropTransfer)
+    case openShared(OpenShared)
+    case fetchFile(FetchFile)
+    case fetchStarted(FetchStarted)
+    case fetchData(FetchData)
+    case fetchEnded(FetchEnded)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -577,6 +700,24 @@ public enum LinkMessage: Sendable, Equatable {
         case .backGesture: self = .backGesture(try BackGesture(from: &reader))
         case .appDepth: self = .appDepth(try AppDepth(from: &reader))
         case .backTarget: self = .backTarget(try BackTarget(from: &reader))
+        case .shareFile: self = .shareFile(try ShareFile(from: &reader))
+        case .prepareDrag: self = .prepareDrag(try PrepareDrag(from: &reader))
+        case .dragState: self = .dragState(try DragState(from: &reader))
+        case .wantFile: self = .wantFile(try WantFile(from: &reader))
+        case .fileUnavailable: self = .fileUnavailable(try FileUnavailable(from: &reader))
+        case .phoneDrag: self = .phoneDrag(try PhoneDrag(from: &reader))
+        case .phoneItem: self = .phoneItem(try PhoneItem(from: &reader))
+        case .phoneDragTaken: self = .phoneDragTaken(try PhoneDragTaken(from: &reader))
+        case .listRecents: self = .listRecents(try ListRecents(from: &reader))
+        case .recentFile: self = .recentFile(try RecentFile(from: &reader))
+        case .recentList: self = .recentList(try RecentList(from: &reader))
+        case .getThumbnail: self = .getThumbnail(try GetThumbnail(from: &reader))
+        case .thumbnail: self = .thumbnail(try Thumbnail(from: &reader))
+        case .watchClipboard: self = .watchClipboard(try WatchClipboard(from: &reader))
+        case .setClipboard: self = .setClipboard(try SetClipboard(from: &reader))
+        case .phoneClipboard: self = .phoneClipboard(try PhoneClipboard(from: &reader))
+        case .showProgress: self = .showProgress(try ShowProgress(from: &reader))
+        case .showSaved: self = .showSaved(try ShowSaved(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -589,6 +730,11 @@ public enum LinkMessage: Sendable, Equatable {
         case .finishTransfer: self = .finishTransfer(try FinishTransfer(from: &reader))
         case .transferFinished: self = .transferFinished(try TransferFinished(from: &reader))
         case .dropTransfer: self = .dropTransfer(DropTransfer(from: &reader))
+        case .openShared: self = .openShared(try OpenShared(from: &reader))
+        case .fetchFile: self = .fetchFile(try FetchFile(from: &reader))
+        case .fetchStarted: self = .fetchStarted(try FetchStarted(from: &reader))
+        case .fetchData: self = .fetchData(try FetchData(from: &reader))
+        case .fetchEnded: self = .fetchEnded(try FetchEnded(from: &reader))
         }
     }
 
@@ -661,6 +807,24 @@ public enum LinkMessage: Sendable, Equatable {
         case .backGesture(let payload): payload
         case .appDepth(let payload): payload
         case .backTarget(let payload): payload
+        case .shareFile(let payload): payload
+        case .prepareDrag(let payload): payload
+        case .dragState(let payload): payload
+        case .wantFile(let payload): payload
+        case .fileUnavailable(let payload): payload
+        case .phoneDrag(let payload): payload
+        case .phoneItem(let payload): payload
+        case .phoneDragTaken(let payload): payload
+        case .listRecents(let payload): payload
+        case .recentFile(let payload): payload
+        case .recentList(let payload): payload
+        case .getThumbnail(let payload): payload
+        case .thumbnail(let payload): payload
+        case .watchClipboard(let payload): payload
+        case .setClipboard(let payload): payload
+        case .phoneClipboard(let payload): payload
+        case .showProgress(let payload): payload
+        case .showSaved(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -673,6 +837,11 @@ public enum LinkMessage: Sendable, Equatable {
         case .finishTransfer(let payload): payload
         case .transferFinished(let payload): payload
         case .dropTransfer(let payload): payload
+        case .openShared(let payload): payload
+        case .fetchFile(let payload): payload
+        case .fetchStarted(let payload): payload
+        case .fetchData(let payload): payload
+        case .fetchEnded(let payload): payload
         }
     }
 }
@@ -2377,6 +2546,444 @@ public struct BackTarget: LinkPayload {
     }
 }
 
+public struct ShareFile: LinkPayload {
+    public static let type = LinkMessageType.shareFile
+    public var file: UUID
+    public var name: String
+    public var mime: String
+    public var size: UInt64
+
+    public init(file: UUID, name: String, mime: String, size: UInt64) {
+        self.file = file
+        self.name = name
+        self.mime = mime
+        self.size = size
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+        name = try reader.string("name")
+        mime = try reader.string("mime")
+        size = try reader.u64("size")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+        try writer.string(name, "name")
+        try writer.string(mime, "mime")
+        try writer.u64(size, "size")
+    }
+}
+
+public struct PrepareDrag: LinkPayload {
+    public static let type = LinkMessageType.prepareDrag
+    public var drag: UInt32
+    public var display: UInt32
+    public var files: UInt8
+
+    public init(drag: UInt32, display: UInt32, files: UInt8) {
+        self.drag = drag
+        self.display = display
+        self.files = files
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        drag = try reader.u32("drag")
+        display = try reader.u32("display")
+        files = try reader.u8("files")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(drag, "drag")
+        try writer.u32(display, "display")
+        try writer.u8(files, "files")
+    }
+}
+
+public struct DragState: LinkPayload {
+    public static let type = LinkMessageType.dragState
+    public var drag: UInt32
+    public var step: DragStep
+
+    public init(drag: UInt32, step: DragStep) {
+        self.drag = drag
+        self.step = step
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        drag = try reader.u32("drag")
+        step = try reader.enumeration("step")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(drag, "drag")
+        try writer.enumeration(step, "step")
+    }
+}
+
+public struct WantFile: LinkPayload {
+    public static let type = LinkMessageType.wantFile
+    public var file: UUID
+
+    public init(file: UUID) {
+        self.file = file
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+    }
+}
+
+public struct FileUnavailable: LinkPayload {
+    public static let type = LinkMessageType.fileUnavailable
+    public var file: UUID
+
+    public init(file: UUID) {
+        self.file = file
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+    }
+}
+
+public struct PhoneDrag: LinkPayload {
+    public static let type = LinkMessageType.phoneDrag
+    public var display: UInt32
+    public var active: Bool
+
+    public init(display: UInt32, active: Bool) {
+        self.display = display
+        self.active = active
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        display = try reader.u32("display")
+        active = try reader.bool("active")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(display, "display")
+        try writer.bool(active, "active")
+    }
+}
+
+public struct PhoneItem: LinkPayload {
+    public static let type = LinkMessageType.phoneItem
+    public var file: UUID
+    public var name: String
+    public var mime: String
+    public var size: UInt64
+
+    public init(file: UUID, name: String, mime: String, size: UInt64) {
+        self.file = file
+        self.name = name
+        self.mime = mime
+        self.size = size
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+        name = try reader.string("name")
+        mime = try reader.string("mime")
+        size = try reader.u64("size")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+        try writer.string(name, "name")
+        try writer.string(mime, "mime")
+        try writer.u64(size, "size")
+    }
+}
+
+public struct PhoneDragTaken: LinkPayload {
+    public static let type = LinkMessageType.phoneDragTaken
+    public var display: UInt32
+    public var files: UInt8
+    public var text: Data
+
+    public init(display: UInt32, files: UInt8, text: Data) {
+        self.display = display
+        self.files = files
+        self.text = text
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        display = try reader.u32("display")
+        files = try reader.u8("files")
+        text = try reader.bytes("text")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(display, "display")
+        try writer.u8(files, "files")
+        try writer.bytes(text, "text")
+    }
+}
+
+public struct ListRecents: LinkPayload {
+    public static let type = LinkMessageType.listRecents
+    public var request: UInt32
+    public var most: UInt8
+
+    public init(request: UInt32, most: UInt8) {
+        self.request = request
+        self.most = most
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        most = try reader.u8("most")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.u8(most, "most")
+    }
+}
+
+public struct RecentFile: LinkPayload {
+    public static let type = LinkMessageType.recentFile
+    public var request: UInt32
+    public var file: UUID
+    public var name: String
+    public var mime: String
+    public var size: UInt64
+    public var modifiedMs: UInt64
+
+    public init(request: UInt32, file: UUID, name: String, mime: String, size: UInt64, modifiedMs: UInt64) {
+        self.request = request
+        self.file = file
+        self.name = name
+        self.mime = mime
+        self.size = size
+        self.modifiedMs = modifiedMs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        file = try reader.id("file")
+        name = try reader.string("name")
+        mime = try reader.string("mime")
+        size = try reader.u64("size")
+        modifiedMs = try reader.u64("modifiedMs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.id(file, "file")
+        try writer.string(name, "name")
+        try writer.string(mime, "mime")
+        try writer.u64(size, "size")
+        try writer.u64(modifiedMs, "modifiedMs")
+    }
+}
+
+public struct RecentList: LinkPayload {
+    public static let type = LinkMessageType.recentList
+    public var request: UInt32
+    public var outcome: TaskOutcome
+    public var count: UInt8
+    public var detail: String
+
+    public init(request: UInt32, outcome: TaskOutcome, count: UInt8, detail: String) {
+        self.request = request
+        self.outcome = outcome
+        self.count = count
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        outcome = try reader.enumeration("outcome")
+        count = try reader.u8("count")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.enumeration(outcome, "outcome")
+        try writer.u8(count, "count")
+        try writer.string(detail, "detail")
+    }
+}
+
+public struct GetThumbnail: LinkPayload {
+    public static let type = LinkMessageType.getThumbnail
+    public var request: UInt32
+    public var file: UUID
+
+    public init(request: UInt32, file: UUID) {
+        self.request = request
+        self.file = file
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        file = try reader.id("file")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.id(file, "file")
+    }
+}
+
+public struct Thumbnail: LinkPayload {
+    public static let type = LinkMessageType.thumbnail
+    public var request: UInt32
+    public var jpeg: Data
+
+    public init(request: UInt32, jpeg: Data) {
+        self.request = request
+        self.jpeg = jpeg
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        request = try reader.u32("request")
+        jpeg = try reader.bytes("jpeg")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(request, "request")
+        try writer.bytes(jpeg, "jpeg")
+    }
+}
+
+public struct WatchClipboard: LinkPayload {
+    public static let type = LinkMessageType.watchClipboard
+    public var on: Bool
+
+    public init(on: Bool) {
+        self.on = on
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        on = try reader.bool("on")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(on, "on")
+    }
+}
+
+public struct SetClipboard: LinkPayload {
+    public static let type = LinkMessageType.setClipboard
+    public var text: Data
+    public var html: Data
+    public var files: UInt8
+
+    public init(text: Data, html: Data, files: UInt8) {
+        self.text = text
+        self.html = html
+        self.files = files
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        text = try reader.bytes("text")
+        html = try reader.bytes("html")
+        files = try reader.u8("files")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(text, "text")
+        try writer.bytes(html, "html")
+        try writer.u8(files, "files")
+    }
+}
+
+public struct PhoneClipboard: LinkPayload {
+    public static let type = LinkMessageType.phoneClipboard
+    public var text: Data
+    public var html: Data
+    public var files: UInt8
+
+    public init(text: Data, html: Data, files: UInt8) {
+        self.text = text
+        self.html = html
+        self.files = files
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        text = try reader.bytes("text")
+        html = try reader.bytes("html")
+        files = try reader.u8("files")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(text, "text")
+        try writer.bytes(html, "html")
+        try writer.u8(files, "files")
+    }
+}
+
+public struct ShowProgress: LinkPayload {
+    public static let type = LinkMessageType.showProgress
+    public var title: String
+    public var toPhone: Bool
+    public var done: UInt64
+    public var total: UInt64
+
+    public init(title: String, toPhone: Bool, done: UInt64, total: UInt64) {
+        self.title = title
+        self.toPhone = toPhone
+        self.done = done
+        self.total = total
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        title = try reader.string("title")
+        toPhone = try reader.bool("toPhone")
+        done = try reader.u64("done")
+        total = try reader.u64("total")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(title, "title")
+        try writer.bool(toPhone, "toPhone")
+        try writer.u64(done, "done")
+        try writer.u64(total, "total")
+    }
+}
+
+public struct ShowSaved: LinkPayload {
+    public static let type = LinkMessageType.showSaved
+    public var display: UInt32
+    public var name: String
+    public var mime: String
+    public var share: Bool
+
+    public init(display: UInt32, name: String, mime: String, share: Bool) {
+        self.display = display
+        self.name = name
+        self.mime = mime
+        self.share = share
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        display = try reader.u32("display")
+        name = try reader.string("name")
+        mime = try reader.string("mime")
+        share = try reader.bool("share")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(display, "display")
+        try writer.string(name, "name")
+        try writer.string(mime, "mime")
+        try writer.bool(share, "share")
+    }
+}
+
 public struct OpenTransfer: LinkPayload {
     public static let type = LinkMessageType.openTransfer
     public var transfer: UUID
@@ -2632,4 +3239,101 @@ public struct DropTransfer: LinkPayload {
     public init(from reader: inout PayloadReader) {}
 
     public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct OpenShared: LinkPayload {
+    public static let type = LinkMessageType.openShared
+    public var file: UUID
+
+    public init(file: UUID) {
+        self.file = file
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+    }
+}
+
+public struct FetchFile: LinkPayload {
+    public static let type = LinkMessageType.fetchFile
+    public var file: UUID
+    public var offset: UInt64
+
+    public init(file: UUID, offset: UInt64) {
+        self.file = file
+        self.offset = offset
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        file = try reader.id("file")
+        offset = try reader.u64("offset")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.id(file, "file")
+        try writer.u64(offset, "offset")
+    }
+}
+
+public struct FetchStarted: LinkPayload {
+    public static let type = LinkMessageType.fetchStarted
+    public var offset: UInt64
+
+    public init(offset: UInt64) {
+        self.offset = offset
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        offset = try reader.u64("offset")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u64(offset, "offset")
+    }
+}
+
+public struct FetchData: LinkPayload {
+    public static let type = LinkMessageType.fetchData
+    public var data: Data
+
+    public init(data: Data) {
+        self.data = data
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        data = try reader.bytes("data")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(data, "data")
+    }
+}
+
+public struct FetchEnded: LinkPayload {
+    public static let type = LinkMessageType.fetchEnded
+    public var outcome: FileOutcome
+    public var hash: Data
+    public var detail: String
+
+    public init(outcome: FileOutcome, hash: Data, detail: String) {
+        self.outcome = outcome
+        self.hash = hash
+        self.detail = detail
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        outcome = try reader.enumeration("outcome")
+        hash = try reader.bytes("hash")
+        detail = try reader.string("detail")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(outcome, "outcome")
+        try writer.bytes(hash, "hash")
+        try writer.string(detail, "detail")
+    }
 }

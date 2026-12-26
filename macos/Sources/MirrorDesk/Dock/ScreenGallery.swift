@@ -36,7 +36,21 @@ public final class ScreenGallery {
             try await Task.sleep(for: .milliseconds(time))
             try save(window, as: "toolbar-\(time)ms")
         }
+        try await showShelf(window)
         window.close()
+    }
+
+    /// The Recents shelf with invented files.
+    private func showShelf(_ window: MirrorWindowController) async throws {
+        let shelf = RecentShelf(dock.desk.share)
+        guard let button = window.chrome.toolbar.button(.shelf) else { return }
+        shelf.toggle(from: button)
+        shelf.show(["Holiday.jpg", "Screenshot_20261226-101500.png", "Film.mp4", "Tickets.pdf", "Notes.txt"].enumerated().map {
+            RecentFile(request: 1, file: UUID(), name: $1, mime: ShareOffer.mime(of: URL(fileURLWithPath: $1)), size: 1, modifiedMs: UInt64($0))
+        })
+        try await Task.sleep(for: .milliseconds(700))
+        if let popover = window.window.childWindows?.first(where: { $0.className.contains("Popover") }) { try save(popover, as: "recent-files") }
+        shelf.toggle(from: button)
     }
 
     /// The Mac's own parts over a picture of one colour, light and dark.
@@ -52,6 +66,10 @@ public final class ScreenGallery {
             try await Task.sleep(for: .milliseconds(500))
             try save(window, as: name)
         }
+        window.chip.show("Holiday photo.jpg is in Download") { _ in }
+        try await Task.sleep(for: .milliseconds(600))
+        try save(window, as: "file-saved")
+        window.chip.hide()
         window.received(.style(PhoneStyle(textScale: 115, batteryPercent: true, backArrow: 0xFFD7_E3FF, backDisc: 0xFF3B_4858)))
         for (name, distance) in [("back-begins", CGFloat(12)), ("back-goes", 40), ("back-far", 250)] {
             window.backSwipe(.moved(fromLeft: true, distance: distance, y: 300, goesBack: distance > 16))
@@ -109,11 +127,13 @@ public final class ScreenGallery {
     }
 
     /// macOS asks once whether this program may record the screen.
-    func save(_ window: MirrorWindowController, as name: String) throws {
+    func save(_ window: MirrorWindowController, as name: String) throws { try save(window.window, as: name) }
+
+    private func save(_ window: NSWindow, as name: String) throws {
         let capture = Process()
         capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         // By window, never by a part of the screen: another program can be in front.
-        capture.arguments = ["-x", "-o", "-l\(window.window.windowNumber)", folder.appendingPathComponent("\(name).png").path]
+        capture.arguments = ["-x", "-o", "-l\(window.windowNumber)", folder.appendingPathComponent("\(name).png").path]
         try capture.run()
         capture.waitUntilExit()
     }

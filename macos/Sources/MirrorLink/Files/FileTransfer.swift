@@ -8,6 +8,8 @@ public protocol FileLink: Sendable {
 
 /// Sends one dropped file or folder to the phone's Download folder. A lost connection does not end it: it goes on
 /// at the last good block, on any path, until the phone was away for `patience`.
+///
+/// With an `offer`, the file goes to the app that asked for it and not to Download.
 public struct FileTransfer: Sendable {
     public struct Progress: Equatable, Sendable {
         /// Bytes that the phone has written down. They never go back.
@@ -35,9 +37,11 @@ public struct FileTransfer: Sendable {
 
     private let link: any FileLink
     private let clock: any LinkClock
+    private let offer: UUID?
 
-    public init(over link: any FileLink, clock: any LinkClock = SystemLinkClock()) {
+    public init(over link: any FileLink, for offer: UUID? = nil, clock: any LinkClock = SystemLinkClock()) {
         self.link = link
+        self.offer = offer
         self.clock = clock
     }
 
@@ -55,7 +59,7 @@ public struct FileTransfer: Sendable {
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Sending files to the phone")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
-        let id = Self.id(of: item)
+        let id = offer ?? Self.id(of: item)
         let manifest = try FileManifest(of: item)
         let reporter = Reporter(total: manifest.bytes, clock.now, progress)
         var board = FileUploadBoard(FileUpload(manifest), clock: clock)
@@ -67,7 +71,7 @@ public struct FileTransfer: Sendable {
                 let connection = try await link.openFiles()
                 // The old one's wake-ups ended with its connection.
                 board = FileUploadBoard(board.upload, clock: clock)
-                let sender = FileSender(connection, board, rate: rate) { [clock] in reporter.report($0, clock.now) }
+                let sender = FileSender(connection, board, isShared: offer != nil, rate: rate) { [clock] in reporter.report($0, clock.now) }
                 return Outcome(savedName: try await sender.run(id), missing: board.upload.missing)
             } catch {
                 try Task.checkCancellation()
@@ -94,11 +98,11 @@ public struct FileTransfer: Sendable {
     }
 
     /// Deletes what the phone holds of an unfinished transfer. Without a connection the phone does it after a week.
-    public func drop(_ item: URL) async { try? await drop(Self.id(of: item)) }
+    public func drop(_ item: URL) async { try? await drop(offer ?? Self.id(of: item)) }
 
     private func drop(_ id: UUID) async throws(LinkFailure) {
         let connection = try await link.openFiles()
-        try connection.send(OpenTransfer(transfer: id))
+        if offer == nil { try connection.send(OpenTransfer(transfer: id)) } else { try connection.send(OpenShared(file: id)) }
         connection.close(after: DropTransfer())
         // The phone closes when it is done.
         while try await connection.next() != nil {}

@@ -31,6 +31,9 @@ public actor PhoneLink {
     /// True when a search for the phone starts, false when it ended, with `lastFailure` set after a failed
     /// one. Only the newest value waits. For one reader.
     public nonisolated let searches: AsyncStream<Bool>
+    /// What the phone says about drags, copies and files. For one reader. See PhoneLink+Share.swift.
+    public nonisolated let shares: AsyncStream<ShareEvent>
+    let shareFeed: AsyncStream<ShareEvent>.Continuation
     public internal(set) var phone: PairedPhone?
     /// Why the last search found nothing. Nil after a success.
     public private(set) var lastFailure: LinkFailure?
@@ -54,7 +57,7 @@ public actor PhoneLink {
     var sessions: [UUID: Entry] = [:]
     var files: [OpenFiles] = []
     /// A control connection without a session. It proves that the helper answers.
-    private var idle: LinkConnection?
+    private(set) var idle: LinkConnection?
     private var search: (number: Int, scope: LinkEffect.Scope, task: Task<Void, Never>)?
     private var searchCount = 0
     var giveUp: Task<Void, Never>?
@@ -73,6 +76,7 @@ public actor PhoneLink {
         self.build = build
         self.clock = clock
         (states, stateFeed) = AsyncStream.makeStream()
+        (shares, shareFeed) = AsyncStream.makeStream()
         (searches, searchFeed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
         stateFeed.yield(.notSetUp)
     }
@@ -121,6 +125,7 @@ public actor PhoneLink {
         for watcher in watchers { await watcher.value }
         stateFeed.finish()
         searchFeed.finish()
+        shareFeed.finish()
     }
 
     /// Opens a display on the phone. Returns when its first key frame was delivered to `sink`.
@@ -269,11 +274,10 @@ public actor PhoneLink {
     private func keepIdle(_ connection: LinkConnection) {
         dropIdle()
         idle = connection
+        if connection.welcome.minor >= LinkMessageType.shareFile.since { shareFeed.yield(.connected) }
         Task { [weak self] in
-            // Here the phone tells only the size of its screen. Reading also shows when the connection ends.
-            while let message = try? await connection.next() {
-                if case .phoneScreen(let screen) = message { await self?.heard(screen) }
-            }
+            // The size of the phone's screen, drags and copies. Reading also shows when the connection ends.
+            while let message = try? await connection.next() { await self?.heard(message) }
             await self?.idleClosed(connection)
         }
     }

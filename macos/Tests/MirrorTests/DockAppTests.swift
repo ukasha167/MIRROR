@@ -52,7 +52,7 @@ struct DockAppTests {
         let window = window()
         window.phoneLearned(name: nil, size: nil, resizes: false)
         #expect(window.chrome.picture.layer?.cornerRadius == (IPhoneShape.corner * window.scale.zoom).rounded())
-        #expect(window.buttons == [.home, .recents] && window.chrome.toolbar.title == "")
+        #expect(window.buttons == [.home, .recents, .shelf] && window.chrome.toolbar.title == "")
     }
 
     @Test("The toolbar grows out of the phone, turns around from where it is, and can stay")

@@ -32,7 +32,7 @@ public enum DeskTasks {
     ///         topResumedActivity=ActivityRecord{38586927 u0 com.android.chrome/org.chromium...}
     ///         * Hist  #0: ActivityRecord{38586927 u0 com.android.chrome/org.chromium... t3318}
     ///
-    /// Home tasks (`type=home`) are left out. The package comes from the task's first activity,
+    /// Home tasks (`type=home`) and Mirror's own corner are left out. The package comes from the task's first activity,
     /// since `A=` holds the task affinity, which an app may set to any name.
     public static func parse(_ dump: String, displayId: Int) -> [DeskTask] {
         var tasks: [DeskTask] = []
@@ -52,6 +52,7 @@ public enum DeskTasks {
             }
             if let id = pendingTask, let package = activityPackage(in: line) {
                 pendingTask = nil
+                if line.contains(" \(PhoneApps.corner) ") { continue }
                 if !tasks.contains(where: { $0.id == id }) { tasks.append(DeskTask(id: id, package: package)) }
             }
         }

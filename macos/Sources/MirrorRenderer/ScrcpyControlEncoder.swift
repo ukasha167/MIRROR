@@ -225,6 +225,7 @@ public enum ScrcpyControlEncoder {
         case tab = 61
         case space = 62
         case enter = 66
+        case paste = 279
         case del = 67
         case pageUp = 92
         case pageDown = 93

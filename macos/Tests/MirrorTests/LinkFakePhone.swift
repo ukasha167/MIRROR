@@ -53,6 +53,8 @@ actor LinkFakePhone {
     private var frames: UInt32 = 0
     private(set) var received: [LinkMessage] = []
     private(set) var accepted = 0
+    /// The control connection that spoke last about drags and copies.
+    private var shares: LinkFakeSocket?
     /// What came over the files channel.
     private(set) var files = LinkFakeFiles()
 
@@ -106,6 +108,8 @@ actor LinkFakePhone {
         frames += 1
         for session in sessions.values { send(VideoFrame(timeUs: UInt64(frames), keyFrame: key, data: Data(count: 8)), to: session) }
     }
+
+    func share(_ messages: [any LinkPayload]) { for message in messages { shares?.send(message) } }
 
     /// Any message on the newest video connections, such as a real frame.
     func sendVideo(_ message: some LinkPayload) {
@@ -190,6 +194,16 @@ actor LinkFakePhone {
             received.append(message)
             if silentPaths.contains(path) { continue }
             if case .openTransfer(let open) = message { id = open.transfer }
+            if case .openShared(let open) = message { id = open.file }
+            if case .fetchFile(let fetch) = message {
+                for part in files.fetch(fetch) { socket.send(part) }
+                if files.cutsFetch() {
+                    // What was sent has to arrive first.
+                    try await Task.sleep(for: .milliseconds(100))
+                    return cut()
+                }
+                continue
+            }
             guard let id else { return }
             for answer in files.answer(message, id) { socket.send(answer) }
             if case .dropTransfer = message { return }
@@ -232,6 +246,7 @@ actor LinkFakePhone {
     }
 
     private func answer(_ message: LinkMessage, _ socket: LinkFakeSocket, _ path: UInt16) {
+        if message.payload.messageType.since >= 15 { shares = socket }
         switch message {
         case .ping(let ping):
             socket.send(Pong(sequence: ping.sequence, macTimeUs: ping.macTimeUs, phoneTimeUs: 1))

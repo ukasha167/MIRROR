@@ -54,6 +54,11 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Without the Mac's own Home: the App Switcher opened, and the hand is still down.
     var barHasRested = false
     var screen = ScreenState()
+    // See MirrorWindowController+Share.swift.
+    var share: ShareCenter?
+    var drags: WindowDrags?
+    var shelfOfRecents: RecentShelf?
+    let chip = SavedChip()
     /// See MirrorWindowController+Back.swift.
     var back = BackState()
     private(set) var watch: PictureWatch?
@@ -181,7 +186,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         usesHome = app == nil && self.session.hasHome
         let edges = isMain ? ChromeEdges.sheet : .pill
         window = PhoneWindow(picture: CGSize(width: 400, height: 800), edges: edges)
-        buttons = isMain ? [.home, .recents] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
+        buttons = isMain ? [.home, .recents, .shelf] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
         chrome = ChromeView(buttons: buttons, edges: edges)
         super.init()
         window.title = app?.name ?? (isDesk && !isPhone ? "\(phone.model) desk" : phone.model)
@@ -269,7 +274,6 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
             guard case .desk(_, _, let dpi) = self?.currentMode else { return nil }
             return dpi
         }
-        surface.onDropFiles = { [weak self] urls in self?.onDropFiles?(urls) }
         connectFrames()
         session.onEvent = { [weak self] event in
             Task { @MainActor in self?.received(event) }
@@ -290,6 +294,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // MARK: - Buttons
 
     func send(_ button: NavigationButtons.Button) {
+        if button == .shelf { return toggleShelf() }
         if button == .back, isOnMacHome { return switcher?.isShown == true ? switcher!.close(.back) : macHome!.closeOverlays() }
         if isDesk, deskHandles(button) { return }
         switch button {
@@ -298,7 +303,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         case .home: press(.home)
         case .recents: press(.appSwitch)
         case .notifications: session.sendControl(ScrcpyControlEncoder.expandNotificationPanel())
-        case .apps: break
+        case .apps, .shelf: break
         }
     }
 

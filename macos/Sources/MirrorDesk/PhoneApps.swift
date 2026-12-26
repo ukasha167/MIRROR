@@ -70,12 +70,16 @@ public enum PhoneApps {
         return parse(out.stdout)
     }
 
+    /// Where drags start and end: 2 x 2 pixels in a task of its own (`ShareChannel.CORNER` on the phone).
+    public static let corner = "dev.mirror.companion/.share.CornerActivity"
+
     /// The activity in front on `display`, such as `com.example/.Main`, from the output of
     /// `dumpsys activity activities`. It has a block for each display, `Display #57 (activities ...`,
-    /// with the line `topResumedActivity=ActivityRecord{<hash> u0 com.example/.Main t123}`.
+    /// with the line `topResumedActivity=ActivityRecord{<hash> u0 com.example/.Main t123}`. Mirror's own corner
+    /// lies above every app, so its line comes first and does not count.
     public static func front(onDisplay display: Int, in dump: String) -> String? {
         guard let block = dump.components(separatedBy: "Display #").first(where: { $0.hasPrefix("\(display) ") }),
-              let line = block.split(separator: "\n").first(where: { $0.contains("topResumedActivity=") }) else { return nil }
+              let line = block.split(separator: "\n").first(where: { $0.contains("topResumedActivity=") && !$0.contains(" \(corner) ") }) else { return nil }
         return line.split(separator: " ").first { $0.contains("/") }.map(String.init)
     }
 

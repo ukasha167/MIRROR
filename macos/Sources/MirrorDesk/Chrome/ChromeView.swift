@@ -9,6 +9,8 @@ final class ChromeView: NSView {
     let edges: ChromeEdges
     private let hover = HoverZone()
     let resizer = ResizeRing()
+    /// Files dropped where the picture of an app does not take them. When nil, nothing here takes files.
+    var onDropFiles: (([URL]) -> Void)? { didSet { if onDropFiles != nil { registerForDraggedTypes([.fileURL]) } } }
 
     /// The corner radius of the phone's screen, in points of this window.
     var phoneCorner = ChromeLayout.corner { didSet { if phoneCorner != oldValue { place() } } }
@@ -73,6 +75,19 @@ final class ChromeView: NSView {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         colour()
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { files(sender).isEmpty ? [] : .copy }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let files = files(sender)
+        guard let onDropFiles, !files.isEmpty else { return false }
+        onDropFiles(files)
+        return true
+    }
+
+    private func files(_ sender: any NSDraggingInfo) -> [URL] {
+        sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
     private func colour() {

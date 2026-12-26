@@ -15,7 +15,7 @@ struct CompanionSetupTests {
         return responses
     }
 
-    @Test("Grants the three permissions, then reads the approved network from am broadcast")
+    @Test("Grants the permissions, then reads the approved network from am broadcast")
     func approves() async {
         let runner = ScriptedRunner(granted([
             broadcast: CommandResult(exitCode: 0, stdout: """

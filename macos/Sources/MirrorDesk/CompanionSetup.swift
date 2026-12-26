@@ -9,6 +9,7 @@ import Foundation
 ///
 /// - `WRITE_SECURE_SETTINGS` to write `adb_wifi_enabled`.
 /// - Fine and background location, because Android hides the Wi-Fi name from apps without them.
+/// - Notifications, for the progress of files.
 ///
 /// Then the Mac asks the app to approve the network the phone is on now. Run this only when
 /// the user asks: any device on an approved network can reach the phone's adb port.
@@ -21,6 +22,8 @@ public struct CompanionSetup: Sendable {
         "android.permission.ACCESS_FINE_LOCATION",
         // Android only grants background location once fine location is granted.
         "android.permission.ACCESS_BACKGROUND_LOCATION",
+        // The progress of a file between the Mac and the phone.
+        "android.permission.POST_NOTIFICATIONS",
     ]
 
     public enum Outcome: Equatable, Sendable, CustomStringConvertible {

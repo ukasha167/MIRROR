@@ -6,13 +6,14 @@
 /// `WindowShortcut` reads the keys. Home and App switcher also have its symbols.
 enum NavigationButtons {
     enum Button: CaseIterable {
-        case back, home, recents, notifications, apps
+        case back, home, recents, shelf, notifications, apps
 
         var symbol: String {
             switch self {
             case .back: "arrowtriangle.backward"
             case .home: "square.grid.3x3"
             case .recents: "square.stack"
+            case .shelf: "photo.on.rectangle"
             case .notifications: "bell"
             case .apps: "magnifyingglass"
             }
@@ -23,6 +24,7 @@ enum NavigationButtons {
             case .back: "Back"
             case .home: "Home"
             case .recents: "App switcher"
+            case .shelf: "Recent files"
             case .notifications: "Notifications"
             case .apps: "Open an app"
             }
@@ -33,6 +35,7 @@ enum NavigationButtons {
             case .back: "b"
             case .home: "h"
             case .recents: "s"
+            case .shelf: "r"
             case .notifications: "n"
             case .apps: "k"
             }
@@ -43,6 +46,7 @@ enum NavigationButtons {
             switch self {
             case .home: "1"
             case .recents: "2"
+            case .shelf: "4"
             case .back, .notifications, .apps: nil
             }
         }
@@ -53,7 +57,7 @@ enum NavigationButtons {
         /// opens a Mac-drawn Overview (Android has none on a virtual display); Apps opens the
         /// Mac-drawn launcher.
         ///
-        /// Quick settings and the Recents shelf belong after `recents`, once they exist.
+        /// Quick settings belong after `recents`, once they exist. Only the Dock app has the shelf.
         static func forMode(desk: Bool) -> [Button] {
             desk ? [.back, .home, .recents, .apps] : [.back, .home, .recents, .notifications]
         }

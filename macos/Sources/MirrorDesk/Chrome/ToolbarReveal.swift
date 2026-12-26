@@ -12,6 +12,8 @@ final class ToolbarReveal {
         case keyboard
         /// The toolbar tells something about the connection.
         case notice
+        /// The Recents shelf hangs from one of its buttons.
+        case shelf
         /// "Always Show Toolbar" in the menu.
         case always
     }

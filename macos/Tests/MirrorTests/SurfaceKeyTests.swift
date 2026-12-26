@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+@testable import MirrorLink
 @testable import MirrorRenderer
 
 @MainActor
@@ -111,5 +112,30 @@ struct SurfaceKeyTests {
         view.keyDown(with: try key(.keyDown, "a", 0))
         view.keyUp(with: try key(.keyUp, "a", 0))
         #expect(sent.value == [ScrcpyControlEncoder.injectText("a")])
+    }
+
+    @Test("Command-V types text into a field, because a locked phone has no clipboard. All else goes another way.")
+    func paste() throws {
+        let pasteboard = NSPasteboard(name: .init("mirror-test-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        var typed: [String] = [], others = 0
+        view.pasteboard = pasteboard
+        view.onText = { if case .edit(let edit) = $0 { typed.append(edit.text) } }
+        view.onPaste = { others += 1; return true }
+        pasteboard.clearContents()
+        pasteboard.setString("hello", forType: .string)
+        view.keyDown(with: try key(.keyDown, "v", 9, .command))
+        #expect(typed.isEmpty && others == 1)
+        view.received(TextField(field: 1, kind: .text, sequence: 0, text: "", selectionStart: 0, selectionEnd: 0, marked: false))
+        view.keyDown(with: try key(.keyDown, "v", 9, .command))
+        #expect(typed == ["hello"] && others == 1)
+        // Finder adds the name of a copied file as text.
+        pasteboard.clearContents()
+        let file = NSPasteboardItem()
+        file.setString("file:///tmp/a.jpg", forType: .fileURL)
+        file.setString("a.jpg", forType: .string)
+        pasteboard.writeObjects([file])
+        view.keyDown(with: try key(.keyDown, "v", 9, .command))
+        #expect(typed == ["hello"] && others == 2 && sent.value.isEmpty)
     }
 }

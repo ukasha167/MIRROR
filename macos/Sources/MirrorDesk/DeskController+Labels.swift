@@ -22,8 +22,7 @@ extension DeskController {
     /// Short menu bar title while sending, such as "42%". The menu bar item draws it at a
     /// fixed width, so the icons beside it stay put while the number changes.
     public var transferBadge: String? {
-        if case .progress(let status) = transfer { return Self.percent(status.fraction) }
-        return nil
+        transfers.whole.map { Self.percent($0.fraction) }
     }
 
     /// "  4%", " 42%", "100%": padded with figure spaces (U+2007, as wide as a digit) so the
@@ -44,7 +43,7 @@ extension DeskController {
     /// Menu line for the transfer, or nil when there is nothing to show.
     public var transferLabel: String? {
         switch transfer {
-        case .idle: return nil
+        case .idle: return movingLabel
         case .progress(let s):
             if transferWaits { return "Waiting for the phone to send the rest of \(Self.short(s.fileName))" }
             let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
@@ -57,6 +56,14 @@ extension DeskController {
         case .failed(let name, let message): return "\(Self.short(name)) not sent: \(message)"
         case .stopped(let name): return "Stopped sending \(Self.short(name))"
         }
+    }
+
+    /// What moves outside the queue of dropped files.
+    private var movingLabel: String? {
+        guard let whole = transfers.whole else { return nil }
+        let name = whole.files == 1 ? Self.short(whole.name) : whole.name
+        if whole.waits { return "Waiting for the phone to go on with \(name)" }
+        return "\(name) \(whole.toPhone ? "to" : "from") the phone: \(Self.bytes(whole.done)) of \(Self.bytes(whole.total))"
     }
 
     public var isSending: Bool { if case .progress = transfer { true } else { false } }

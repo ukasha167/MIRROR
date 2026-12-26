@@ -129,11 +129,15 @@ struct FrontActivityTests {
         Display #0 (activities from top to bottom):
           * Task{a1 #1 type=home}
         Display #57 (activities from top to bottom):
+          * Task{d4 #10 type=standard}
+            topResumedActivity=ActivityRecord{d4 u0 dev.mirror.companion/.share.CornerActivity t4}
+            * Hist  #0: ActivityRecord{d4 u0 dev.mirror.companion/.share.CornerActivity t10}
           * Task{b2 #9 type=standard}
             topResumedActivity=ActivityRecord{c3 u0 dev.mirror.companion/.home.HomeActivity t9}
           Resumed activities in task display areas (from top to bottom):
         """
         #expect(PhoneApps.front(onDisplay: 57, in: dump) == "dev.mirror.companion/.home.HomeActivity")
+        #expect(DeskTasks.parse(dump, displayId: 57).map(\.id) == [9])
         #expect(PhoneApps.front(onDisplay: 0, in: dump) == nil && PhoneApps.front(onDisplay: 5, in: dump) == nil)
     }
 }

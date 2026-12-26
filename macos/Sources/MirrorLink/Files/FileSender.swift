@@ -4,6 +4,8 @@ import Foundation
 struct FileSender: Sendable {
     let connection: LinkConnection
     let board: FileUploadBoard
+    /// For an app that asked for the file, not for Download.
+    let isShared: Bool
     /// Bytes per second to stay under, or nil. Read before each part of a block.
     let rate: @Sendable () -> Int?
     let progress: @Sendable (FileUpload) -> Void
@@ -12,11 +14,12 @@ struct FileSender: Sendable {
     private let disk = DispatchQueue(label: "dev.mirror.files", qos: .utility)
 
     init(
-        _ connection: LinkConnection, _ board: FileUploadBoard, rate: @escaping @Sendable () -> Int?,
+        _ connection: LinkConnection, _ board: FileUploadBoard, isShared: Bool, rate: @escaping @Sendable () -> Int?,
         progress: @escaping @Sendable (FileUpload) -> Void
     ) {
         self.connection = connection
         self.board = board
+        self.isShared = isShared
         self.rate = rate
         self.progress = progress
     }
@@ -57,7 +60,7 @@ struct FileSender: Sendable {
     }
 
     private func send(_ id: UUID) async throws -> String {
-        try await send(OpenTransfer(transfer: id))
+        if isShared { try await send(OpenShared(file: id)) } else { try await send(OpenTransfer(transfer: id)) }
         let opened = try await board.opened()
         if !opened.savedName.isEmpty, board.upload.savedName == nil {
             try await send(DropTransfer())

@@ -32,8 +32,18 @@ public final class MirrorSurfaceView: NSView {
     var typedKey: NSEvent?
     /// The dots per inch of the phone's display, when the Mac chose it.
     public var density: (() -> Int?)?
-    /// Files dropped on the view. When nil, the view refuses drops.
-    public var onDropFiles: (([URL]) -> Void)?
+    // See MirrorSurfaceView+Drag.swift.
+    /// Takes files that are dropped on the view. When nil, the view refuses them.
+    public weak var drops: (any SurfaceDrops)?
+    var dropIsTaken = false
+    var lastDrop = CGPoint.zero
+    /// Gets each movement with a button down. True: it is not for the phone.
+    public var onDragOut: (NSEvent) -> Bool = { _ in false }
+    /// Tests replace it.
+    var pasteboard = NSPasteboard.general
+    /// Command-V for what cannot be typed. False: the view pastes text by itself.
+    public var onPaste: () -> Bool = { false }
+    public var onDragOutUp: () -> Bool = { false }
     /// A swipe back from an edge. The window draws the arrow and goes back.
     public var onBackSwipe: ((BackSwipe) -> Void)?
     /// False: the edges belong to the app, as on Home, which has nothing to go back to.
@@ -147,23 +157,7 @@ public final class MirrorSurfaceView: NSView {
         frames.setVisible(window.occlusionState.contains(.visible))
     }
 
-    // MARK: - File drop
-
-    public override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        onDropFiles != nil && !droppedFiles(sender).isEmpty ? .copy : []
-    }
-
-    public override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        let urls = droppedFiles(sender)
-        guard let onDropFiles, !urls.isEmpty else { return false }
-        onDropFiles(urls)
-        return true
-    }
-
-    private func droppedFiles(_ sender: any NSDraggingInfo) -> [URL] {
-        let objects = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-        return objects as? [URL] ?? []
-    }
+    // MARK: - Mouse
 
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
@@ -181,13 +175,13 @@ public final class MirrorSurfaceView: NSView {
     }
 
     public override func mouseDragged(with event: NSEvent) {
-        if longPressDragged(.left, event) || edgeDragged(event) { return }
+        if onDragOut(event) || longPressDragged(.left, event) || edgeDragged(event) { return }
         noteDrag(event)
         emitTouch(action: .move, event: event, pressure: 1.0, actionButton: 0, buttons: ScrcpyControlEncoder.primaryButtonMask)
     }
 
     public override func mouseUp(with event: NSEvent) {
-        if longPressUp(.left, event) || edgeUp() { return }
+        if onDragOutUp() || longPressUp(.left, event) || edgeUp() { return }
         pressed = nil
         emitTouch(action: .up, event: event, pressure: 0.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: 0)
     }
@@ -205,7 +199,8 @@ public final class MirrorSurfaceView: NSView {
         if !event.isARepeat { onInput() }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "v" {
-            if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+            if pasteAsText() || onPaste() { return }
+            if let text = pasteboard.string(forType: .string), !text.isEmpty {
                 onControl?(ScrcpyControlEncoder.setClipboard(text, paste: true))
             }
             return

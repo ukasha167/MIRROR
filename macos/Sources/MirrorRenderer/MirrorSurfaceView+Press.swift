@@ -43,9 +43,9 @@ extension MirrorSurfaceView {
         beginLongPress(.right, event)
     }
 
-    public override func rightMouseDragged(with event: NSEvent) { _ = longPressDragged(.right, event) }
+    public override func rightMouseDragged(with event: NSEvent) { _ = onDragOut(event) || longPressDragged(.right, event) }
 
-    public override func rightMouseUp(with event: NSEvent) { _ = longPressUp(.right, event) }
+    public override func rightMouseUp(with event: NSEvent) { _ = onDragOutUp() || longPressUp(.right, event) }
 
     /// The left button takes this way with Control, as everywhere on the Mac.
     func beginLongPress(_ button: LongPress.Button, _ event: NSEvent) {

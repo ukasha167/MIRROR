@@ -35,8 +35,9 @@ final class ToolbarView: NSView {
         self?.leaveIfFocused()
         self?.onWindowButton(kind)
     }
-    /// Quick settings and the Recents shelf get their buttons here, after App switcher.
+    /// Quick settings get their button here, after App switcher.
     private(set) var phoneButtons: [ChromeButton] = []
+    private let kinds: [NavigationButtons.Button]
     /// The buttons and the names, on the glass.
     private let content = NSView()
     private let names = NSStackView()
@@ -59,7 +60,10 @@ final class ToolbarView: NSView {
 
     var controls: [ChromeButton] { windowButtons.buttons + phoneButtons }
 
+    func button(_ kind: NavigationButtons.Button) -> ChromeButton? { zip(kinds, phoneButtons).first { $0.0 == kind }?.1 }
+
     init(buttons: [NavigationButtons.Button]) {
+        kinds = buttons
         super.init(frame: CGRect(x: 0, y: 0, width: 400, height: ChromeLayout.bar))
         phoneButtons = buttons.map { button in
             let view = ChromeButton.symbol(button)

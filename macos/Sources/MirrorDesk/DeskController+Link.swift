@@ -26,6 +26,7 @@ extension DeskController {
 
     func startLink(_ service: LinkService) async {
         link = service
+        share.link = service.link
         linkState = .notSetUp
         linkWatcher = Task { [weak self] in
             for await state in service.link.states {
@@ -49,6 +50,7 @@ extension DeskController {
         linkScreen = phone?.screen.map { CGSize(width: $0.width, height: $0.height) }
         if linkState != state { linkState = state }
         updateTarget()
+        if !linkReaches { share.lost() }
         onLinkState(state, phone)
         if state == .ready { restartLostWindows() }
     }

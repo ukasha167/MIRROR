@@ -27,7 +27,7 @@ enum WindowShortcut: Equatable {
         case ([.command], "m"): self = .minimize
         case ([.command], _):
             // French keyboards give a digit only with Shift, so its place on the keyboard counts too.
-            let digit = [18: "1", 19: "2", 20: "3", 25: "9", 29: "0"][Int(event.keyCode)] ?? key
+            let digit = [18: "1", 19: "2", 20: "3", 21: "4", 25: "9", 29: "0"][Int(event.keyCode)] ?? key
             if digit == "0" {
                 self = .defaultSize
             } else if digit == "9" {

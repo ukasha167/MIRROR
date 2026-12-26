@@ -107,6 +107,17 @@ extension MirrorSurfaceView: @preconcurrency NSTextInputClient {
         press(command)
     }
 
+    /// Command-V with text in a field. The keyboard types it, because Android keeps its clipboard from every app while
+    /// the phone is locked. So the text comes without its style.
+    func pasteAsText() -> Bool {
+        guard phoneText.isActive, pasteboard.availableType(from: [.fileURL]) == nil,
+              let text = pasteboard.string(forType: .string), !text.isEmpty, text.utf8.count <= Self.longestPaste else { return false }
+        insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        return true
+    }
+
+    private static let longestPaste = 100_000
+
     public func hasMarkedText() -> Bool { phoneText.marked != nil }
     public func markedRange() -> NSRange { phoneText.marked ?? NSRange(location: NSNotFound, length: 0) }
     public func selectedRange() -> NSRange { phoneText.isActive ? phoneText.selection : NSRange(location: NSNotFound, length: 0) }
