@@ -13,6 +13,7 @@ import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
 import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.SessionOpened;
+import dev.mirror.link.LinkMessages.TouchPair;
 import dev.mirror.link.LinkMessages.TouchpadAction;
 import dev.mirror.link.LinkMessages.TouchpadScroll;
 import dev.mirror.link.LinkMessages.Welcome;
@@ -52,6 +53,18 @@ public final class DisplayTest {
         });
     }
 
+    public static void twoFingersGoToTheChildTogether() throws Exception {
+        ConnectionTest.withHelper(test -> {
+            TestMac.Link control = test.mac.control();
+            open(test, control);
+            control.send(new TouchPair(TouchpadAction.BEGIN, 1, 2, 3, 4, 1080, 2340, 5));
+            control.send(new Ping(1, 1));
+            control.next(Pong.class);
+            Check.equal(new byte[] {120, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 4, 0x38, 9, 0x24, 0, 0, 0, 0, 0, 0, 0, 5},
+                test.starter.last().last(120));
+        });
+    }
+
     public static void onlyTheBeginOfAScrollShowsUse() {
         for (TouchpadAction action : TouchpadAction.values()) {
             byte[] message = ControlMessages.touchpadScroll(new TouchpadScroll(action, 1, 1, 10, 10, 0, 0, 0));
@@ -76,7 +89,7 @@ public final class DisplayTest {
 
     public static void whatIsAboutADisplayNeedsASession() throws Exception {
         for (LinkMessage message : List.of(new OpenHome(), new ListTasks(1), new GetTaskPicture(1, 11), new ResizeDisplay(674, 1462, 262),
-                new TouchpadScroll(TouchpadAction.BEGIN, 1, 1, 10, 10, 0, 0, 0))) {
+                new TouchpadScroll(TouchpadAction.BEGIN, 1, 1, 10, 10, 0, 0, 0), new TouchPair(TouchpadAction.BEGIN, 1, 1, 2, 2, 10, 10, 0))) {
             ConnectionTest.withHelper(test -> {
                 TestMac.Link control = test.mac.control();
                 control.send(message);

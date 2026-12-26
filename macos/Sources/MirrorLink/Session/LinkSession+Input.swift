@@ -1,5 +1,12 @@
 import Foundation
 
+/// One step of a gesture with two fingers on the Mac's trackpad.
+public enum TrackpadStep: Equatable, Sendable {
+    case scroll(TouchpadScroll)
+    /// A pinch or a rotation.
+    case pair(TouchPair)
+}
+
 /// Input while the session changes its path.
 ///
 /// The phone ignores the old control connection from the moment it reads `OpenSession` on the new
@@ -44,10 +51,10 @@ extension LinkSession {
         try sendInput(.resize(size, old: old))
     }
 
-    /// One step of a scroll with two fingers, in order with the other input. A helper that is too old gets
+    /// One step of a gesture on the trackpad, in order with the other input. A helper that is too old gets
     /// the scrcpy control messages `old` instead.
-    public func scroll(_ step: TouchpadScroll, old: [Data]) throws(LinkFailure) {
-        try sendInput(.scroll(step, old: old))
+    public func trackpad(_ step: TrackpadStep, old: [Data]) throws(LinkFailure) {
+        try sendInput(.trackpad(step, old: old))
     }
 
     private func sendInput(_ input: HeldInput.Input) throws(LinkFailure) {
@@ -83,9 +90,12 @@ extension LinkSession {
             } catch .notSupported {
                 try control.send(ScrcpyControl(message: old))
             }
-        case .scroll(let step, let old):
+        case .trackpad(let step, let old):
             do throws(LinkFailure) {
-                try control.send(step)
+                switch step {
+                case .scroll(let message): try control.send(message)
+                case .pair(let message): try control.send(message)
+                }
             } catch .notSupported {
                 for message in old { try control.send(ScrcpyControl(message: message)) }
             }

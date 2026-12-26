@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 9;
+    public static final int MINOR = 10;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -264,7 +264,8 @@ public final class LinkMessages {
         UNINSTALL_APP(94, 7, Side.MAC, Channel.CONTROL),
         UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL),
         CONFIRM_ON_PHONE(96, 8, Side.PHONE, Channel.CONTROL),
-        TOUCHPAD_SCROLL(97, 9, Side.MAC, Channel.CONTROL);
+        TOUCHPAD_SCROLL(97, 9, Side.MAC, Channel.CONTROL),
+        TOUCH_PAIR(98, 10, Side.MAC, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -340,6 +341,7 @@ public final class LinkMessages {
                 case 95: return UNINSTALL_RESULT;
                 case 96: return CONFIRM_ON_PHONE;
                 case 97: return TOUCHPAD_SCROLL;
+                case 98: return TOUCH_PAIR;
                 default: return null;
             }
         }
@@ -404,6 +406,7 @@ public final class LinkMessages {
             case UNINSTALL_RESULT: return new UninstallResult(reader);
             case CONFIRM_ON_PHONE: return new ConfirmOnPhone(reader);
             case TOUCHPAD_SCROLL: return new TouchpadScroll(reader);
+            case TOUCH_PAIR: return new TouchPair(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2650,6 +2653,71 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.TOUCHPAD_SCROLL, action, x, y, width, height, dx, dy, timeMs);
+        }
+    }
+
+    public static final class TouchPair implements LinkMessage {
+        public final TouchpadAction action;
+        public final int x0;
+        public final int y0;
+        public final int x1;
+        public final int y1;
+        public final int width;
+        public final int height;
+        public final long timeMs;
+
+        public TouchPair(TouchpadAction action, int x0, int y0, int x1, int y1, int width, int height, long timeMs) {
+            this.action = action;
+            this.x0 = x0;
+            this.y0 = y0;
+            this.x1 = x1;
+            this.y1 = y1;
+            this.width = width;
+            this.height = height;
+            this.timeMs = timeMs;
+        }
+
+        TouchPair(PayloadReader reader) throws LinkException {
+            action = TouchpadAction.read(reader, "action");
+            x0 = reader.u16("x0");
+            y0 = reader.u16("y0");
+            x1 = reader.u16("x1");
+            y1 = reader.u16("y1");
+            width = reader.u16("width");
+            height = reader.u16("height");
+            timeMs = reader.u64("timeMs");
+        }
+
+        @Override public Type type() {
+            return Type.TOUCH_PAIR;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(action.value, "action");
+            writer.u16(x0, "x0");
+            writer.u16(y0, "y0");
+            writer.u16(x1, "x1");
+            writer.u16(y1, "y1");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.u64(timeMs, "timeMs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TouchPair)) return false;
+            TouchPair other = (TouchPair) object;
+            return Objects.equals(action, other.action)
+                && x0 == other.x0
+                && y0 == other.y0
+                && x1 == other.x1
+                && y1 == other.y1
+                && width == other.width
+                && height == other.height
+                && timeMs == other.timeMs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TOUCH_PAIR, action, x0, y0, x1, y1, width, height, timeMs);
         }
     }
 }

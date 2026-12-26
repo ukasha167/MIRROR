@@ -14,14 +14,14 @@ struct HeldInput: Sendable {
         case apps(AppRequest)
         /// `old` goes to a helper that does not know `ResizeDisplay`.
         case resize(ResizeDisplay, old: Data)
-        /// `old` goes to a helper that does not know `TouchpadScroll`: the same as a finger that drags.
-        case scroll(TouchpadScroll, old: [Data])
+        /// `old` goes to a helper that does not know the step's message: the same as plain touches.
+        case trackpad(TrackpadStep, old: [Data])
 
         var isResize: Bool { if case .resize = self { true } else { false } }
         var size: Int {
             switch self {
             case .control(let data): data.count
-            case .scroll(_, let old): 32 + old.reduce(0) { $0 + $1.count }
+            case .trackpad(_, let old): 32 + old.reduce(0) { $0 + $1.count }
             default: 0
             }
         }

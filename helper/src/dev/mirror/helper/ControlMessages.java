@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.TouchPair;
 import dev.mirror.link.LinkMessages.TouchpadScroll;
 
 import java.nio.ByteBuffer;
@@ -36,7 +37,8 @@ import java.nio.charset.StandardCharsets;
 final class ControlMessages {
     private static final int LARGEST = 1 << 18;
     private static final int START_APP = 16;
-    /** 121 to 127 exist only in our fork. The helper alone sends 121 to 126, so the Mac may not. */
+    /** 120 to 127 exist only in our fork. The helper alone sends 120 to 126, so the Mac may not. */
+    private static final byte TOUCH_PAIR = 120;
     private static final byte TOUCHPAD_SCROLL = 121;
     private static final byte SOUND_ON_PHONE = 122;
     private static final byte RESIZE_DISPLAY = 123;
@@ -73,6 +75,12 @@ final class ControlMessages {
             .putFloat(pixels(step.dx)).putFloat(pixels(step.dy)).putLong(step.timeMs).array();
     }
 
+    /** Two fingers. Byte 1 is the action, then i32 x and y of each finger, u16 width, u16 height, u64 time in ms: 30 bytes. */
+    static byte[] touchPair(TouchPair step) {
+        return ByteBuffer.allocate(30).put(TOUCH_PAIR).put((byte) step.action.value).putInt(step.x0).putInt(step.y0)
+            .putInt(step.x1).putInt(step.y1).putShort((short) step.width).putShort((short) step.height).putLong(step.timeMs).array();
+    }
+
     /** From 1/256 of a pixel, signed, in a u32. */
     private static float pixels(long value) {
         return (int) value / 256f;
@@ -105,8 +113,8 @@ final class ControlMessages {
     static boolean showsUse(byte[] message) {
         switch (message[0]) {
             case 0: case 1: case 3: case 4: case START_APP: return true;
-            // Byte 1 is the action. 0 is a finger that goes down, or a scroll that begins.
-            case 2: case TOUCHPAD_SCROLL: return message[1] == 0;
+            // Byte 1 is the action. 0 is a finger that goes down, or a gesture that begins.
+            case 2: case TOUCHPAD_SCROLL: case TOUCH_PAIR: return message[1] == 0;
             default: return false;
         }
     }

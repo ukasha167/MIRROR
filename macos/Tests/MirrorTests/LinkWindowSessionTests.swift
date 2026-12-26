@@ -165,18 +165,22 @@ struct LinkWindowSessionTests {
         #expect(sent.count == 3 && (minor == 2 || sent[1] == .resizeDisplay(size)))
     }
 
-    @Test("A scroll goes out in order with the input. An older helper gets a finger that drags", arguments: [8, 9])
-    func scroll(minor: UInt8) async throws {
+    @Test("A scroll goes out in order with the input. An older helper gets plain touches", arguments: [8, 9, 10])
+    func trackpad(minor: UInt8) async throws {
         await phone.change { $0.minor = minor }
         try await start()
         let step = TouchpadScroll(action: .begin, x: 1, y: 2, width: 10, height: 20, dx: 0, dy: 0, timeMs: 7)
         session.sendControl(Data([1]))
-        session.scroll(step, old: [Data([5]), Data([6])])
+        let pair = TouchPair(action: .begin, x0: 1, y0: 2, x1: 3, y1: 4, width: 10, height: 20, timeMs: 7)
+        session.trackpad(.scroll(step), old: [Data([5]), Data([6])])
+        session.trackpad(.pair(pair), old: [Data([7])])
         session.sendControl(Data([2]))
         #expect(await linkEventually { await phone.input.last == Data([2]) })
-        #expect(await phone.input == (minor == 8 ? [1, 5, 6, 2] : [1, 2]).map { Data([$0]) })
-        let sent = await phone.received.filter { [.scrcpyControl, .touchpadScroll].contains($0.payload.messageType) }
-        #expect(minor == 8 || sent.count == 3 && sent[1] == .touchpadScroll(step))
+        let expected: [UInt8] = minor == 8 ? [1, 5, 6, 7, 2] : minor == 9 ? [1, 7, 2] : [1, 2]
+        #expect(await phone.input == expected.map { Data([$0]) })
+        let sent = await phone.received.filter { [.scrcpyControl, .touchpadScroll, .touchPair].contains($0.payload.messageType) }
+        #expect(minor == 8 || sent[1] == .touchpadScroll(step))
+        #expect(minor < 10 || sent.count == 4 && sent[2] == .touchPair(pair))
     }
 
     @Test("Questions about the apps go out in order with the input, and the answers come back")

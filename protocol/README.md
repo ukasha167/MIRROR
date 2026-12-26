@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.9
+# Mirror link protocol, version 1.10
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -193,11 +193,13 @@ New in 1.8. An older Mac skips it.
 
 New in 1.9. An older helper gets the scroll as a finger that drags, in `ScrcpyControl`.
 
-- **`TouchpadScroll`** is one step of a scroll with two fingers. The helper gives it to scrcpy-server, which makes the same events as Android does for a real touchpad.
+- **`TouchpadScroll`** is one step of a scroll with two fingers. The helper gives it to scrcpy-server, which drags one finger over the display. The finger may leave the display. It does not use Android's own events for touchpads, because Google Maps and Photos zoom with those.
 - `x` and `y` say where the pointer is, in a picture of `width` by `height`. They count for `begin` and `stop`.
 - `dx` and `dy` say how far the content moves with this step, right and down, in 1/256 of a pixel. They are signed: two's complement in the `u32`.
+- With `begin`, `dx` is the distance that apps ignore before they scroll (Android's touch slop), so that the content follows from the first step. The server adds it in the direction of that step, before the time that counts for a fling.
 - `timeMs` is when the Mac saw the fingers move, on the Mac's own clock since its start. The server keeps the distances between the times, so the network does not change the speed of a fling.
 - `stop` ends a scroll without a fling. With no scroll open, it stops a list that still flings, because the fingers rest on the touchpad.
+- **`TouchPair`**, new in 1.10, puts two fingers on the display for a pinch or a rotation. Both move in one event, so the middle between them does not shake. `stop` cancels them. An older helper gets two fingers in `ScrcpyControl`.
 
 ## Wallpaper
 

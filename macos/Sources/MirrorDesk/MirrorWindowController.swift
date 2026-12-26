@@ -259,7 +259,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     private func connectInput() {
         let session = self.session
         surface.onControl = { session.sendControl($0) }
-        surface.onScroll = { session.scroll($0, old: $1) }
+        surface.onTrackpad = { session.trackpad($0, old: $1) }
         surface.density = { [weak self] in
             guard case .desk(_, _, let dpi) = self?.currentMode else { return nil }
             return dpi

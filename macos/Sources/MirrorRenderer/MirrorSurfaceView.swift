@@ -18,9 +18,9 @@ public final class MirrorSurfaceView: NSView {
         }
     }
     public var onControl: (@Sendable (Data) -> Void)?
-    /// One step of a scroll with two fingers, and the same step as a finger that drags, for an older helper.
-    /// When nil, `onControl` gets the finger.
-    public var onScroll: (@Sendable (TouchpadScroll, [Data]) -> Void)?
+    /// One step of a gesture with two fingers, and the same step as plain touches, for an older helper.
+    /// When nil, `onControl` gets the touches.
+    public var onTrackpad: (@Sendable (TrackpadStep, [Data]) -> Void)?
     /// The dots per inch of the phone's display, when the Mac chose it.
     public var density: (() -> Int?)?
     /// Files dropped on the view. When nil, the view refuses drops.

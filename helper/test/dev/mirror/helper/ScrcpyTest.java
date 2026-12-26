@@ -132,7 +132,7 @@ public final class ScrcpyTest {
         for (byte[] bad : new byte[][] {control(0), control(31, 2), control(33, 2), control(2, 17), control(3, 1),
                 control(5, 1, 0xff, 0xff, 0xff, 0xff), control(5, 1, 0, 0, 0, 1), control(1, 23), control(1, 200),
                 // The helper's own: a Mac that sent them would leave it with a wrong idea of its child.
-                control(30, 121), control(7, 123), control(5, 124), control(1, 125), control(2, 126),
+                control(30, 120), control(30, 121), control(7, 123), control(5, 124), control(1, 125), control(2, 126),
                 control(10, 12, 0, 1, 0, 0, 0, 0, 5), control(6, 16, 4, '?', 'a', '.', 'b'), control(1, 16),
                 control((1 << 18) + 1, 1)}) {
             Check.isTrue(ControlMessages.problem(bad) != null, Arrays.toString(Arrays.copyOf(bad, Math.min(bad.length, 12))));

@@ -11,6 +11,8 @@ extension MirrorSurfaceView {
 
     /// `location` in the window, `delta` in points or, for a mouse wheel, in lines. `time` in seconds since the Mac started.
     package func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector, time: TimeInterval) {
+        // The fingers pinch or turn. Android knows one gesture at a time.
+        if twoFingers.isOpen, phase == .began || phase == .changed { return }
         guard let (x, y, w, h) = mappedPosition(location) else { return }
         let fit = videoRect
         // Points to phone pixels, so content moves under the fingers at the same speed.
@@ -18,7 +20,7 @@ extension MirrorSurfaceView {
         let pixels = CGVector(dx: delta.dx * scale, dy: delta.dy * scale)
         let outputs = scroll.handle(phase: phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)), delta: pixels, wheelDelta: delta)
         let messages = outputs.map { Self.message($0, w, h) }
-        guard let onScroll, phase != .none else {
+        guard let onTrackpad, phase != .none else {
             messages.forEach { onControl?($0) }
             return
         }
@@ -27,10 +29,10 @@ extension MirrorSurfaceView {
         if moves.isEmpty, !messages.isEmpty { moves = [.init(action: .move)] }
         let steps = moves.map { step in
             TouchpadScroll(action: step.action, x: UInt16(clamping: x), y: UInt16(clamping: y), width: w, height: h,
-                           dx: TouchpadScroller.fixed(step.delta.dx), dy: TouchpadScroller.fixed(step.delta.dy),
-                           timeMs: UInt64(max(0, time) * 1000))
+                           dx: TouchpadScroller.fixed(step.action == .begin ? TouchpadScroller.slop(phoneDensity) : step.delta.dx), dy: TouchpadScroller.fixed(step.delta.dy),
+                           timeMs: Self.milliseconds(time))
         }
-        for (index, step) in steps.enumerated() { onScroll(step, index == steps.count - 1 ? messages : []) }
+        for (index, step) in steps.enumerated() { onTrackpad(.scroll(step), index == steps.count - 1 ? messages : []) }
     }
 
     private static func message(_ output: TrackpadScrollTranslator.Output, _ w: UInt16, _ h: UInt16) -> Data {
@@ -55,21 +57,38 @@ extension MirrorSurfaceView {
         if event.phase.contains(.began) { phase = .began }
         else if event.phase.contains(.ended) || event.phase.contains(.cancelled) { phase = .ended }
         else { phase = .changed }
-        move(gesture, phase, at: event.locationInWindow, by: amount)
+        move(gesture, phase, at: event.locationInWindow, by: amount, time: event.timestamp)
     }
 
-    /// `location` in the window.
-    package func move(_ gesture: TwoFingers.Gesture, _ phase: TwoFingers.Phase, at location: CGPoint, by amount: CGFloat) {
+    /// `location` in the window. `time` in seconds since the Mac started.
+    package func move(_ gesture: TwoFingers.Gesture, _ phase: TwoFingers.Phase, at location: CGPoint, by amount: CGFloat,
+                      time: TimeInterval) {
         guard let (x, y, w, h) = mappedPosition(location) else { return }
-        if let density = density?() { twoFingers.density = CGFloat(density) }
-        for finger in twoFingers.handle(gesture, phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)), amount: amount) {
-            onControl?(ScrcpyControlEncoder.injectTouch(
-                action: finger.action, pointerId: finger.pointerId,
-                x: Int32(finger.point.x.rounded()), y: Int32(finger.point.y.rounded()),
-                screenWidth: w, screenHeight: h,
-                pressure: finger.action == .up ? 0 : 1, actionButton: 0, buttons: 0))
+        if phase == .began, !twoFingers.isOpen { scroll(.cancelled, at: location, by: .zero, time: time) }
+        twoFingers.density = phoneDensity
+        let steps = twoFingers.handle(gesture, phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)), amount: amount)
+        for step in steps {
+            func whole(_ value: CGFloat) -> UInt16 { UInt16(clamping: Int(value.rounded())) }
+            let action: ScrcpyControlEncoder.TouchAction = step.action == .begin ? .down : step.action == .move ? .move : .up
+            let old = zip([TwoFingers.pointerIds.0, TwoFingers.pointerIds.1], [step.first, step.second]).map { id, point in
+                ScrcpyControlEncoder.injectTouch(
+                    action: action, pointerId: id, x: Int32(point.x.rounded()), y: Int32(point.y.rounded()),
+                    screenWidth: w, screenHeight: h, pressure: action == .up ? 0 : 1, actionButton: 0, buttons: 0)
+            }
+            guard let onTrackpad else {
+                old.forEach { onControl?($0) }
+                continue
+            }
+            onTrackpad(.pair(TouchPair(
+                action: step.action, x0: whole(step.first.x), y0: whole(step.first.y), x1: whole(step.second.x), y1: whole(step.second.y),
+                width: w, height: h, timeMs: Self.milliseconds(time))), old)
         }
     }
+
+    /// 420 where the Mac did not choose the display.
+    private var phoneDensity: CGFloat { CGFloat(density?() ?? 420) }
+
+    private static func milliseconds(_ time: TimeInterval) -> UInt64 { UInt64(max(0, time) * 1000) }
 
     static func phase(of event: NSEvent) -> TrackpadScrollTranslator.Phase {
         if !event.momentumPhase.isEmpty { return .momentum }

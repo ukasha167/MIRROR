@@ -109,9 +109,9 @@ struct FlingCheck {
                     screenHeight: UInt16(Self.height), pressure: finger == .up ? 0 : 1, actionButton: 0, buttons: 0))
             }
             let dy = action == .move ? UInt32(bitPattern: Int32((step * 256).rounded())) : 0
-            try await session.scroll(TouchpadScroll(
+            try await session.trackpad(.scroll(TouchpadScroll(
                 action: action, x: UInt16(Self.x), y: UInt16(Self.from), width: UInt16(Self.width), height: UInt16(Self.height),
-                dx: 0, dy: dy, timeMs: UInt64(1_000_000 + index * Self.stepMs)), old: [])
+                dx: 0, dy: dy, timeMs: UInt64(1_000_000 + index * Self.stepMs))), old: [])
         }
         try await send(0, .begin, .down)
         for index in 1...Self.steps { try await send(index, .move, .move) }

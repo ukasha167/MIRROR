@@ -12,7 +12,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case screen(ScreenRequest)
         case apps(AppRequest)
         case resize(ResizeDisplay)
-        case scroll(TouchpadScroll, old: [Data])
+        case trackpad(TrackpadStep, old: [Data])
         case pause(Bool)
     }
 
@@ -115,7 +115,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
                 case .resize(let size):
                     let old = ScrcpyControlEncoder.resizeDisplay(width: Int(size.width), height: Int(size.height))
                     try? await session.resize(size, old: old)
-                case .scroll(let step, let old): try? await session.scroll(step, old: old)
+                case .trackpad(let step, let old): try? await session.trackpad(step, old: old)
                 }
             }
         }
@@ -151,8 +151,8 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         _ = lock.withLock { run?.input }?.yield(.resize(size))
     }
 
-    public func scroll(_ step: TouchpadScroll, old: [Data]) {
-        _ = lock.withLock { run?.input }?.yield(.scroll(step, old: old))
+    public func trackpad(_ step: TrackpadStep, old: [Data]) {
+        _ = lock.withLock { run?.input }?.yield(.trackpad(step, old: old))
     }
 
     public func pauseVideo(_ isPaused: Bool) {

@@ -8,6 +8,7 @@ import Testing
 struct TouchpadScrollTests {
     typealias Step = TouchpadScroller.Step
     private let sent = LinkBox<[TouchpadScroll]>([])
+    private let pairs = LinkBox<[TouchPair]>([])
     private let old = LinkBox<[Data]>([])
     private let view = MirrorSurfaceView(frame: CGRect(x: 0, y: 0, width: 100, height: 200))
 
@@ -18,8 +19,11 @@ struct TouchpadScrollTests {
     }
 
     private func useTouchpad() {
-        view.onScroll = { [sent, old] step, messages in
-            sent.edit { $0.append(step) }
+        view.onTrackpad = { [sent, pairs, old] step, messages in
+            switch step {
+            case .scroll(let step): sent.edit { $0.append(step) }
+            case .pair(let step): pairs.edit { $0.append(step) }
+            }
             old.edit { $0 += messages }
         }
     }
@@ -43,7 +47,8 @@ struct TouchpadScrollTests {
         #expect(sent.value.map(\.timeMs) == times)
         for step in sent.value {
             #expect([step.x, step.y, step.width, step.height] == [100, 200, 200, 400])
-            #expect(step.dx == 0)
+            // Begin carries the distance that Android ignores: 8 dp at 420 dpi, and one pixel.
+            #expect(step.dx == (step.action == .begin ? 22 * 256 : 0))
         }
     }
 
@@ -60,6 +65,22 @@ struct TouchpadScrollTests {
         useTouchpad()
         play()
         #expect(alone.count > 30 && old.value == alone)
+    }
+
+    @Test("A pinch cancels a scroll, and no scroll starts until it ends")
+    func pinchTakesOver() {
+        useTouchpad()
+        scroll(.began)
+        scroll(.changed, 0, -10)
+        let at = CGPoint(x: 50, y: 100)
+        view.move(.pinch, .began, at: at, by: 0.1, time: 2)
+        scroll(.changed, 0, -10)
+        #expect(sent.value.map(\.action) == [.begin, .move, .stop])
+        view.move(.pinch, .ended, at: at, by: 0, time: 3)
+        #expect(pairs.value.map(\.action) == [.begin, .move, .move, .end])
+        #expect(pairs.value.map(\.timeMs) == [2000, 2000, 2000, 3000])
+        scroll(.changed, 0, -10)
+        #expect(sent.value.count == 5)
     }
 
     @Test("A mouse wheel stays a wheel")

@@ -1,10 +1,10 @@
 import CoreGraphics
 import MirrorLink
 
-/// Turns the Mac's scroll with two fingers into the steps of a scroll on an Android touchpad.
+/// Turns the Mac's scroll with two fingers into the steps of a `TouchpadScroll`.
 ///
-/// The phone makes the events from them that a real touchpad makes, so there is no edge to run into, and no
-/// app takes them for a tap. Android flings with the speed it reads from the times.
+/// The phone drags one finger with them, which may leave the display, so there is no edge to run into. The finger
+/// touches with the first movement, so resting fingers are no tap. Android flings with the speed it reads from the times.
 struct TouchpadScroller: Sendable {
     /// A step without its place on the display.
     struct Step: Equatable {
@@ -44,6 +44,9 @@ struct TouchpadScroller: Sendable {
         guard delta != .zero, let step = lane?.step(delta), step != .zero else { return [] }
         return [Step(action: .move, delta: step)]
     }
+
+    /// Phone pixels that an app ignores before it scrolls: Android's 8 dp, and one more to pass it.
+    static func slop(_ density: CGFloat) -> CGFloat { density / 20 + 1 }
 
     /// 1/256 of a pixel, two's complement.
     static func fixed(_ pixels: CGFloat) -> UInt32 {

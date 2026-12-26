@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 9
+    public static let minor: UInt8 = 10
 }
 
 /// The largest payload in bytes.
@@ -145,6 +145,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case uninstallResult = 95
     case confirmOnPhone = 96
     case touchpadScroll = 97
+    case touchPair = 98
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -187,6 +188,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .uninstallResult: 7
         case .confirmOnPhone: 8
         case .touchpadScroll: 9
+        case .touchPair: 10
         default: 0
         }
     }
@@ -250,6 +252,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .uninstallResult: .phone
         case .confirmOnPhone: .phone
         case .touchpadScroll: .mac
+        case .touchPair: .mac
         }
     }
 
@@ -313,6 +316,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .uninstallResult: .control
         case .confirmOnPhone: .control
         case .touchpadScroll: .control
+        case .touchPair: .control
         }
     }
 }
@@ -375,6 +379,7 @@ public enum LinkMessage: Sendable, Equatable {
     case uninstallResult(UninstallResult)
     case confirmOnPhone(ConfirmOnPhone)
     case touchpadScroll(TouchpadScroll)
+    case touchPair(TouchPair)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -435,6 +440,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .uninstallResult: self = .uninstallResult(try UninstallResult(from: &reader))
         case .confirmOnPhone: self = .confirmOnPhone(try ConfirmOnPhone(from: &reader))
         case .touchpadScroll: self = .touchpadScroll(try TouchpadScroll(from: &reader))
+        case .touchPair: self = .touchPair(try TouchPair(from: &reader))
         }
     }
 
@@ -497,6 +503,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .uninstallResult(let payload): payload
         case .confirmOnPhone(let payload): payload
         case .touchpadScroll(let payload): payload
+        case .touchPair(let payload): payload
         }
     }
 }
@@ -1899,6 +1906,51 @@ public struct TouchpadScroll: LinkPayload {
         try writer.u16(height, "height")
         try writer.u32(dx, "dx")
         try writer.u32(dy, "dy")
+        try writer.u64(timeMs, "timeMs")
+    }
+}
+
+public struct TouchPair: LinkPayload {
+    public static let type = LinkMessageType.touchPair
+    public var action: TouchpadAction
+    public var x0: UInt16
+    public var y0: UInt16
+    public var x1: UInt16
+    public var y1: UInt16
+    public var width: UInt16
+    public var height: UInt16
+    public var timeMs: UInt64
+
+    public init(action: TouchpadAction, x0: UInt16, y0: UInt16, x1: UInt16, y1: UInt16, width: UInt16, height: UInt16, timeMs: UInt64) {
+        self.action = action
+        self.x0 = x0
+        self.y0 = y0
+        self.x1 = x1
+        self.y1 = y1
+        self.width = width
+        self.height = height
+        self.timeMs = timeMs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        action = try reader.enumeration("action")
+        x0 = try reader.u16("x0")
+        y0 = try reader.u16("y0")
+        x1 = try reader.u16("x1")
+        y1 = try reader.u16("y1")
+        width = try reader.u16("width")
+        height = try reader.u16("height")
+        timeMs = try reader.u64("timeMs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(action, "action")
+        try writer.u16(x0, "x0")
+        try writer.u16(y0, "y0")
+        try writer.u16(x1, "x1")
+        try writer.u16(y1, "y1")
+        try writer.u16(width, "width")
+        try writer.u16(height, "height")
         try writer.u64(timeMs, "timeMs")
     }
 }
