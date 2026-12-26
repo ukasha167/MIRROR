@@ -7,10 +7,12 @@ public enum TrackpadStep: Equatable, Sendable {
     case pair(TouchPair)
 }
 
-/// What the Mac's text input does in the phone's text field.
+/// What the keyboard does: in the phone's text field, or as a hardware keyboard on the phone.
 public enum TextInput: Equatable, Sendable {
     case edit(EditText)
     case press(PressKey)
+    /// All keys that are down now. Only after `ScreenNews.hardKeyboard`.
+    case keys(HardKeys)
 }
 
 /// Input while the session changes its path.
@@ -63,7 +65,7 @@ extension LinkSession {
         try sendInput(.trackpad(step, old: old))
     }
 
-    /// Typing in the text field that `ScreenNews.field` told about, in order with the other input.
+    /// Typing in the text field that `ScreenNews.field` told about, or on the hardware keyboard, in order with the other input.
     public func type(_ input: TextInput) throws(LinkFailure) {
         try sendInput(.text(input))
     }
@@ -97,6 +99,7 @@ extension LinkSession {
         case .apps(.uninstall(let message)): try control.send(message)
         case .text(.edit(let message)): try control.send(message)
         case .text(.press(let message)): try control.send(message)
+        case .text(.keys(let message)): try control.send(message)
         case .resize(let size, let old):
             do throws(LinkFailure) {
                 try control.send(size)

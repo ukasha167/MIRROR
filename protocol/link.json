@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 11 },
+  "version": { "major": 1, "minor": 12 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -138,6 +138,9 @@
       ["field", "u32"], ["kind", "TextKind"], ["sequence", "u32"], ["text", "string"], ["selectionStart", "u16"],
       ["selectionEnd", "u16"], ["marked", "bool"] ] },
     { "name": "TextCaret", "type": 102, "since": 11, "channel": "control", "from": "phone", "fields": [
-      ["field", "u32"], ["x", "u16"], ["top", "u16"], ["bottom", "u16"] ] }
+      ["field", "u32"], ["x", "u16"], ["top", "u16"], ["bottom", "u16"] ] },
+    { "name": "HardKeyboard", "type": 103, "since": 12, "channel": "control", "from": "phone", "fields": [ ["ready", "bool"] ] },
+    { "name": "HardKeys", "type": 104, "since": 12, "channel": "control", "from": "mac", "fields": [
+      ["modifiers", "u8"], ["capsLock", "bool"], ["keys", "bytes"] ] }
   ]
 }

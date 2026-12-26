@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 11;
+    public static final int MINOR = 12;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -309,7 +309,9 @@ public final class LinkMessages {
         EDIT_TEXT(99, 11, Side.MAC, Channel.CONTROL),
         PRESS_KEY(100, 11, Side.MAC, Channel.CONTROL),
         TEXT_FIELD(101, 11, Side.PHONE, Channel.CONTROL),
-        TEXT_CARET(102, 11, Side.PHONE, Channel.CONTROL);
+        TEXT_CARET(102, 11, Side.PHONE, Channel.CONTROL),
+        HARD_KEYBOARD(103, 12, Side.PHONE, Channel.CONTROL),
+        HARD_KEYS(104, 12, Side.MAC, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -390,6 +392,8 @@ public final class LinkMessages {
                 case 100: return PRESS_KEY;
                 case 101: return TEXT_FIELD;
                 case 102: return TEXT_CARET;
+                case 103: return HARD_KEYBOARD;
+                case 104: return HARD_KEYS;
                 default: return null;
             }
         }
@@ -459,6 +463,8 @@ public final class LinkMessages {
             case PRESS_KEY: return new PressKey(reader);
             case TEXT_FIELD: return new TextField(reader);
             case TEXT_CARET: return new TextCaret(reader);
+            case HARD_KEYBOARD: return new HardKeyboard(reader);
+            case HARD_KEYS: return new HardKeys(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2970,6 +2976,76 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.TEXT_CARET, field, x, top, bottom);
+        }
+    }
+
+    public static final class HardKeyboard implements LinkMessage {
+        public final boolean ready;
+
+        public HardKeyboard(boolean ready) {
+            this.ready = ready;
+        }
+
+        HardKeyboard(PayloadReader reader) throws LinkException {
+            ready = reader.bool("ready");
+        }
+
+        @Override public Type type() {
+            return Type.HARD_KEYBOARD;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(ready, "ready");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof HardKeyboard)) return false;
+            HardKeyboard other = (HardKeyboard) object;
+            return ready == other.ready;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HARD_KEYBOARD, ready);
+        }
+    }
+
+    public static final class HardKeys implements LinkMessage {
+        public final int modifiers;
+        public final boolean capsLock;
+        public final byte[] keys;
+
+        public HardKeys(int modifiers, boolean capsLock, byte[] keys) {
+            this.modifiers = modifiers;
+            this.capsLock = capsLock;
+            this.keys = keys;
+        }
+
+        HardKeys(PayloadReader reader) throws LinkException {
+            modifiers = reader.u8("modifiers");
+            capsLock = reader.bool("capsLock");
+            keys = reader.bytes("keys");
+        }
+
+        @Override public Type type() {
+            return Type.HARD_KEYS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(modifiers, "modifiers");
+            writer.bool(capsLock, "capsLock");
+            writer.bytes(keys, "keys");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof HardKeys)) return false;
+            HardKeys other = (HardKeys) object;
+            return modifiers == other.modifiers
+                && capsLock == other.capsLock
+                && Arrays.equals(keys, other.keys);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HARD_KEYS, modifiers, capsLock, Arrays.hashCode(keys));
         }
     }
 }

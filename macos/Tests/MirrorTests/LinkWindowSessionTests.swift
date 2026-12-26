@@ -197,6 +197,19 @@ struct LinkWindowSessionTests {
         #expect(minor == 10 ? sent.count == 1 : sent.prefix(2) == [.editText(edit), .pressKey(press)])
     }
 
+    @Test("The window hears of the hardware keyboard, and its keys go out in order with the input")
+    func hardKeys() async throws {
+        await phone.change { $0.minor = 12 }
+        try await start()
+        let keys = HardKeys(modifiers: 1, capsLock: false, keys: Data([4]))
+        session.type(.keys(keys))
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { await phone.input.last == Data([2]) })
+        let sent = await phone.received.filter { $0.payload.messageType == .hardKeys }
+        #expect(sent == [.hardKeys(keys)])
+        #expect(LinkSession.ScreenNews(.hardKeyboard(HardKeyboard(ready: true))) == .hardKeyboard(HardKeyboard(ready: true)))
+    }
+
     @Test("Questions about the apps go out in order with the input, and the answers come back")
     func tasks() async throws {
         let app = TaskInfo(request: 1, task: 11, app: "com.example.app", label: "App", visible: true, hasPicture: true)

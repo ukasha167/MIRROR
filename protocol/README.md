@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.11
+# Mirror link protocol, version 1.12
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -213,6 +213,15 @@ New in 1.11. While a text field on the session's display is in use, the Mac's ow
 - **`EditText`** changes the text. `length` units, from `before` units left of the caret, go away first. Then `insert` puts `text` in place of the marked or selected text, and `mark` does the same with text that stays marked, with the caret `caret` units into it. `unmark` keeps the marked text as it is.
 - **`PressKey`** presses and releases a key by Android's number, with Android's modifiers. It goes the same way as the text, so the two cannot overtake each other.
 - Between two fields there is none for a moment. The phone holds what arrives then for a second, and drops it when no field opens.
+
+## Hardware keyboard
+
+New in 1.12, for shortcuts, games and apps that want keys only. The helper gives the session's display a keyboard that Android takes for a real one (UHID), so an app sees when a key goes down and when it goes up.
+
+- **`HardKeyboard`** says that it is there. The helper sends it when the session opens or resumes. An older helper never does, nor does one on Android 14 or on a phone that refuses such a keyboard. Then the Mac sends keys with `ScrcpyControl`.
+- **`HardKeys`** names all keys that are down now, 6 at most, as usages of HID page 7 from 4 to 101. In `modifiers`, 1 is Control, 2 is Shift and 4 is Alt. The Mac sends it after each change, and again with each repeat of a held key.
+- `capsLock` is the state on the Mac. The helper presses Caps Lock on the phone before the next key when the two differ.
+- Android repeats a held key by itself. So the helper lets go of all keys after 1 s without a message from the Mac, when the control connection closes and when another one takes over.
 
 ## Wallpaper
 

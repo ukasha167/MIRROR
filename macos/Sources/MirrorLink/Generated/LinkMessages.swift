@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 11
+    public static let minor: UInt8 = 12
 }
 
 /// The largest payload in bytes.
@@ -162,6 +162,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case pressKey = 100
     case textField = 101
     case textCaret = 102
+    case hardKeyboard = 103
+    case hardKeys = 104
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -209,6 +211,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .pressKey: 11
         case .textField: 11
         case .textCaret: 11
+        case .hardKeyboard: 12
+        case .hardKeys: 12
         default: 0
         }
     }
@@ -277,6 +281,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .pressKey: .mac
         case .textField: .phone
         case .textCaret: .phone
+        case .hardKeyboard: .phone
+        case .hardKeys: .mac
         }
     }
 
@@ -345,6 +351,8 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .pressKey: .control
         case .textField: .control
         case .textCaret: .control
+        case .hardKeyboard: .control
+        case .hardKeys: .control
         }
     }
 }
@@ -412,6 +420,8 @@ public enum LinkMessage: Sendable, Equatable {
     case pressKey(PressKey)
     case textField(TextField)
     case textCaret(TextCaret)
+    case hardKeyboard(HardKeyboard)
+    case hardKeys(HardKeys)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -477,6 +487,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .pressKey: self = .pressKey(try PressKey(from: &reader))
         case .textField: self = .textField(try TextField(from: &reader))
         case .textCaret: self = .textCaret(try TextCaret(from: &reader))
+        case .hardKeyboard: self = .hardKeyboard(try HardKeyboard(from: &reader))
+        case .hardKeys: self = .hardKeys(try HardKeys(from: &reader))
         }
     }
 
@@ -544,6 +556,8 @@ public enum LinkMessage: Sendable, Equatable {
         case .pressKey(let payload): payload
         case .textField(let payload): payload
         case .textCaret(let payload): payload
+        case .hardKeyboard(let payload): payload
+        case .hardKeys(let payload): payload
         }
     }
 }
@@ -2124,5 +2138,47 @@ public struct TextCaret: LinkPayload {
         try writer.u16(x, "x")
         try writer.u16(top, "top")
         try writer.u16(bottom, "bottom")
+    }
+}
+
+public struct HardKeyboard: LinkPayload {
+    public static let type = LinkMessageType.hardKeyboard
+    public var ready: Bool
+
+    public init(ready: Bool) {
+        self.ready = ready
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        ready = try reader.bool("ready")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(ready, "ready")
+    }
+}
+
+public struct HardKeys: LinkPayload {
+    public static let type = LinkMessageType.hardKeys
+    public var modifiers: UInt8
+    public var capsLock: Bool
+    public var keys: Data
+
+    public init(modifiers: UInt8, capsLock: Bool, keys: Data) {
+        self.modifiers = modifiers
+        self.capsLock = capsLock
+        self.keys = keys
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        modifiers = try reader.u8("modifiers")
+        capsLock = try reader.bool("capsLock")
+        keys = try reader.bytes("keys")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(modifiers, "modifiers")
+        try writer.bool(capsLock, "capsLock")
+        try writer.bytes(keys, "keys")
     }
 }

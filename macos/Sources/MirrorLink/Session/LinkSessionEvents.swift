@@ -90,6 +90,8 @@ extension LinkSession {
         /// The text field that is in use, after each change.
         case field(TextField)
         case caret(TextCaret)
+        /// The display has a keyboard that takes `HardKeys`.
+        case hardKeyboard(HardKeyboard)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -106,6 +108,7 @@ extension LinkSession {
             case .phoneWallpaper(let wallpaper): self = .wallpaper(wallpaper)
             case .textField(let field): self = .field(field)
             case .textCaret(let caret): self = .caret(caret)
+            case .hardKeyboard(let keyboard): self = .hardKeyboard(keyboard)
             default: return nil
             }
         }
