@@ -50,7 +50,16 @@ public final class ScreenGallery {
         })
         try await Task.sleep(for: .milliseconds(700))
         if let popover = window.window.childWindows?.first(where: { $0.className.contains("Popover") }) { try save(popover, as: "recent-files") }
+        let picture = URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Teal.png")
+        dock.desk.transfers.update(
+            .init(name: "Trip.mov", toPhone: true, done: 70, total: 100, place: picture), .init(name: "Waiting.pdf", toPhone: true, total: 40),
+            .init(name: "Film.mp4", toPhone: false, done: 30, total: 100, file: shelf.files[2].file))
+        try await Task.sleep(for: .milliseconds(900))
+        if let popover = window.window.childWindows?.first(where: { $0.className.contains("Popover") }) { try save(popover, as: "files-moving") }
         shelf.toggle(from: button)
+        try await Task.sleep(for: .milliseconds(500))
+        try save(window, as: "toolbar-ring")
+        dock.desk.transfers.jobs.forEach { dock.desk.transfers.end($0.id) }
     }
 
     /// The Mac's own parts over a picture of one colour, light and dark.

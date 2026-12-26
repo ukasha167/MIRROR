@@ -93,17 +93,21 @@ public final class ShareCenter {
         guard !sending.contains(id) else { return }
         guard let offer = offers[id], let link else { return send([FileUnavailable(file: id)]) }
         sending.insert(id)
-        Task {
+        var isThere = false
+        var job = TransferCenter.Job(id: id, name: offer.name, toPhone: true, total: Int64(clamping: offer.size ?? 0))
+        if case .file(let url) = offer.source { job.place = url }
+        Task { [job] in
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mirror-offer-\(id.uuidString)")
             defer {
                 sending.remove(id)
-                transfers.end(id)
+                transfers.end(id, isThere: isThere)
                 try? FileManager.default.removeItem(at: folder)
             }
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let file = try await Task.detached { try offer.file(in: folder) }.value
-                _ = try await FileTransfer(over: link, for: id).send(file, progress: report(id, offer.name, toPhone: true))
+                _ = try await FileTransfer(over: link, for: id).send(file, progress: report(job))
+                isThere = true
             } catch {
                 send([FileUnavailable(file: id)])
             }
@@ -111,13 +115,13 @@ public final class ShareCenter {
     }
 
     /// Tells the list about a job that moves for longer than a moment.
-    private func report(_ id: UUID, _ name: String, toPhone: Bool) -> @Sendable (FileTransfer.Progress) -> Void {
+    private func report(_ job: TransferCenter.Job) -> @Sendable (FileTransfer.Progress) -> Void {
         let throttle = ProgressThrottle(interval: 0.05)
         return { [weak transfers] state in
             guard throttle.shouldFire(done: state.isWaiting) else { return }
-            var job = TransferCenter.Job(id: id, name: name, toPhone: toPhone, done: Int64(clamping: state.sent), total: Int64(clamping: state.total))
-            job.waits = state.isWaiting
-            Task { @MainActor [job] in if self.isMoving(id) { transfers?.update(job) } }
+            var job = job
+            (job.done, job.total, job.waits) = (Int64(clamping: state.sent), Int64(clamping: state.total), state.isWaiting)
+            Task { @MainActor [job] in if self.isMoving(job.id) { transfers?.update(job) } }
         }
     }
 
@@ -131,19 +135,17 @@ public final class ShareCenter {
     @discardableResult
     func fetch(_ file: PhoneFile, to place: URL) async throws -> URL {
         guard let link else { throw LinkFailure.notConnected }
-        let id = UUID()
-        fetching.insert(id)
-        defer {
-            fetching.remove(id)
-            transfers.end(id)
-        }
+        let job = job(for: file)
+        var isThere = false
+        defer { ended(job.id, isThere) }
         let finder = FinderProgress(size: file.size)
         defer { finder.end() }
-        let show = report(id, file.name, toPhone: false)
+        let show = report(job)
         try await PhoneFetch(over: link).fetch(file, to: place, onStart: { finder.begin($0) }) { state in
             finder.show(state)
             show(state)
         }
+        isThere = true
         return place
     }
 
@@ -154,23 +156,28 @@ public final class ShareCenter {
             wait.end(nil)
             return wait
         }
-        let id = UUID()
-        fetching.insert(id)
-        let show = report(id, file.name, toPhone: false)
+        let job = job(for: file)
+        let show = report(job)
         Task.detached {
             let isHere: Void? = try? await PhoneFetch(over: link).fetch(file, to: place, progress: { state in
                 wait.show(state)
                 show(state)
             })
             wait.end(isHere == nil ? nil : place)
-            await self.ended(id)
+            await self.ended(job.id, isHere != nil)
         }
         return wait
     }
 
-    private func ended(_ id: UUID) {
+    private func job(for file: PhoneFile) -> TransferCenter.Job {
+        let job = TransferCenter.Job(name: file.name, toPhone: false, total: Int64(clamping: file.size ?? 0), file: file.id)
+        fetching.insert(job.id)
+        return job
+    }
+
+    private func ended(_ id: UUID, _ isThere: Bool) {
         fetching.remove(id)
-        transfers.end(id)
+        transfers.end(id, isThere: isThere)
     }
 
     // MARK: - Recent files

@@ -14,15 +14,21 @@ public final class TransferCenter: ObservableObject {
         public var total: Int64
         /// The phone is out of reach.
         public var waits = false
-        /// Files that wait behind this one.
-        public var more = 0
+        /// The file on the Mac that goes to the phone, for its picture.
+        public var place: URL?
+        /// The file of the phone that comes, as in `RecentFile.file`.
+        public var file: UUID?
 
-        public init(id: UUID = UUID(), name: String, toPhone: Bool, done: Int64 = 0, total: Int64) {
+        public init(id: UUID = UUID(), name: String, toPhone: Bool, done: Int64 = 0, total: Int64, place: URL? = nil, file: UUID? = nil) {
             (self.id, self.name, self.toPhone, self.done, self.total) = (id, name, toPhone, done, total)
+            (self.place, self.file) = (place, file)
         }
+
+        public var fraction: Double { total > 0 ? (Double(done) / Double(total)).clamped(to: 0...1) : 0 }
     }
 
-    /// All jobs as one.
+    /// All jobs as one, with those that ended since nothing moved the last time. So the numbers do not go back when one
+    /// of several files is there.
     public struct Whole: Equatable, Sendable {
         public var name: String
         public var files: Int
@@ -37,25 +43,50 @@ public final class TransferCenter: ObservableObject {
         public var percent: Int { Int((fraction * 100).rounded(.down)) }
     }
 
+    /// Also the ones that wait for their turn.
     @Published public private(set) var jobs: [Job] = []
+    /// Changes after `jobs`. Nil while nothing moves.
+    @Published public private(set) var whole: Whole?
+    private var ended = (files: 0, bytes: Int64(0))
 
     public init() {}
 
-    public var whole: Whole? {
+    /// Adds jobs, or replaces what is known about them.
+    func update(_ new: Job...) { update(new) }
+
+    func update(_ new: [Job]) {
+        var all = jobs
+        for job in new {
+            if let index = all.firstIndex(where: { $0.id == job.id }) { all[index] = job } else { all.append(job) }
+        }
+        set(all)
+    }
+
+    /// `isThere`: the whole file arrived.
+    func end(_ id: UUID, isThere: Bool = false) {
+        guard let job = jobs.first(where: { $0.id == id }) else { return }
+        if isThere {
+            ended.files += 1
+            ended.bytes += max(job.total, 0)
+        }
+        set(jobs.filter { $0.id != id })
+    }
+
+    private func set(_ all: [Job]) {
+        guard all != jobs else { return }
+        jobs = all
+        if all.isEmpty { ended = (0, 0) }
+        whole = sum()
+    }
+
+    /// A job without a known size does not count into the bytes, unless there is no other.
+    private func sum() -> Whole? {
         guard let first = jobs.first else { return nil }
-        let files = jobs.reduce(0) { $0 + 1 + $1.more }
+        let files = jobs.count + ended.files
+        let known = jobs.filter { $0.total > 0 }
         return Whole(
             name: files == 1 ? first.name : "\(files) files", files: files, toPhone: jobs.contains(where: \.toPhone),
-            done: jobs.reduce(0) { $0 + $1.done }, total: jobs.reduce(0) { $0 + max($1.total, $1.done) }, waits: jobs.allSatisfy(\.waits))
-    }
-
-    /// Adds the job, or replaces what is known about it.
-    func update(_ job: Job) {
-        guard let index = jobs.firstIndex(where: { $0.id == job.id }) else { return jobs.append(job) }
-        if jobs[index] != job { jobs[index] = job }
-    }
-
-    func end(_ id: UUID) {
-        if jobs.contains(where: { $0.id == id }) { jobs.removeAll { $0.id == id } }
+            done: known.reduce(ended.bytes) { $0 + min($1.done, $1.total) }, total: known.reduce(ended.bytes) { $0 + $1.total },
+            waits: jobs.contains(where: \.waits))
     }
 }

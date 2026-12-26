@@ -23,10 +23,20 @@ public final class FileDropQueue {
         case idle
     }
 
+    /// One dropped file or folder.
+    public struct Item: Identifiable, Equatable, Sendable {
+        public let id = UUID()
+        public let url: URL
+    }
+
     /// Bytes sent and in all. False: stop.
     public typealias Progress = @Sendable (_ sent: Int64, _ total: Int64) -> Bool
 
     public var onEvent: ((Event) -> Void)?
+    /// New files, which wait for their turn.
+    public var onAdd: (([Item]) -> Void)?
+    /// A file left the queue. True: it is on the phone.
+    public var onEnd: ((Item, Bool) -> Void)?
     /// Called before the one automatic retry of a failed file, so the owner can look for the
     /// phone on another transport.
     public var onRetry: (() -> Void)?
@@ -37,17 +47,17 @@ public final class FileDropQueue {
     public var retryDelay: TimeInterval = 3
     /// The file that already used its retry. Cleared when an attempt moves the file forward,
     /// since a resumed push that keeps progressing is worth another try.
-    private var retried: URL?
+    private var retried: UUID?
     /// Bytes done when this attempt's first progress report came in.
     private var attemptStart: Int64?
 
     private let push: @Sendable (URL, @escaping Progress) async throws -> String
-    private var pending: [URL] = []
+    private var pending: [Item] = []
     private var running = false
     private var cancel = CancelFlag()
     /// The push of `current`.
     private var task: Task<Void, Never>?
-    private var current: URL?
+    public private(set) var current: Item?
     /// Set when the file in flight should start again on a new transport (USB plugged in).
     private var restart = false
     /// Id of the file in flight. Progress tasks for an older file are dropped, since one can
@@ -60,13 +70,17 @@ public final class FileDropQueue {
     }
 
     public func enqueue(_ urls: [URL]) {
-        pending += urls
+        let items = urls.map(Item.init)
+        pending += items
+        onAdd?(items)
         if !running { next() }
     }
 
     /// Stops the current file (adbd drops the partial copy) and clears the queue.
     public func cancelAll() {
+        let waiting = pending
         pending.removeAll()
+        waiting.forEach { onEnd?($0, false) }
         restart = false
         cancel.set()
         task?.cancel()
@@ -75,7 +89,8 @@ public final class FileDropQueue {
         // Report the stop now. The push thread may take seconds to notice on a slow link,
         // and the menu kept showing "Sending" until it did (hand test).
         currentID += 1
-        onEvent?(.stopped(fileName: current.lastPathComponent))
+        onEvent?(.stopped(fileName: current.url.lastPathComponent))
+        onEnd?(current, false)
     }
 
     /// Whether a file is in flight.
@@ -112,8 +127,9 @@ public final class FileDropQueue {
             return
         }
         running = true
-        let url = pending.removeFirst()
-        current = url
+        let item = pending.removeFirst()
+        current = item
+        let url = item.url
         let name = url.lastPathComponent
         let queued = pending.count
         let push = self.push
@@ -132,7 +148,7 @@ public final class FileDropQueue {
                         Task { @MainActor in
                             guard let self, self.currentID == id else { return }
                             if let start = self.attemptStart {
-                                if sent > start, self.retried == url { self.retried = nil }
+                                if sent > start, self.retried == item.id { self.retried = nil }
                             } else {
                                 self.attemptStart = sent
                             }
@@ -147,29 +163,33 @@ public final class FileDropQueue {
                 self.currentID += 1
                 self.current = nil
                 switch result {
-                case .success(let remote): self.onEvent?(.finished(fileName: name, remotePath: remote))
+                case .success(let remote):
+                    self.onEvent?(.finished(fileName: name, remotePath: remote))
+                    self.onEnd?(item, true)
                 case .failure(is CancellationError) where self.restart:
                     self.restart = false
-                    self.pending.insert(url, at: 0)
+                    self.pending.insert(item, at: 0)
                 case .failure where self.restart:
                     // The old transport died mid-write (cable pulled): send again on the new one.
                     self.restart = false
-                    self.pending.insert(url, at: 0)
+                    self.pending.insert(item, at: 0)
                 case .failure where cancel.isSet:
                     // Stopped by the user (already reported), possibly mid-write.
                     self.onDiscard?(url)
-                case .failure(let error) where self.retried != url && Self.mayRetry(error):
+                case .failure(let error) where self.retried != item.id && Self.mayRetry(error):
                     // Most failures mid-file are a lost transport (cable pulled, Wi-Fi dropped).
                     // Try once more after the controller has had time to find the phone again.
-                    self.retried = url
+                    self.retried = item.id
                     self.onRetry?()
-                    self.pending.insert(url, at: 0)
+                    self.pending.insert(item, at: 0)
                     Task { @MainActor in
                         try? await Task.sleep(nanoseconds: UInt64(self.retryDelay * 1_000_000_000))
                         self.next()
                     }
                     return
-                case .failure(let error): self.onEvent?(.failed(fileName: name, message: Self.describe(error)))
+                case .failure(let error):
+                    self.onEvent?(.failed(fileName: name, message: Self.describe(error)))
+                    self.onEnd?(item, false)
                 }
                 if case .success = result { self.retried = nil }
                 self.next()

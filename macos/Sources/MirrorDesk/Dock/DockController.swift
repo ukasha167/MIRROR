@@ -67,10 +67,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         usb.start()
         self.usb = usb
         let dock = DockProgress()
-        transfers = desk.transfers.$jobs.sink { [weak desk] _ in
-            // The published value changes after this.
-            Task { @MainActor in dock.show(desk?.transfers.whole) }
-        }
+        transfers = desk.transfers.$whole.sink { whole in MainActor.assumeIsolated { dock.show(whole) } }
         networks = desk.$wifiSetup.dropFirst().sink { [weak self] text in
             if let text, text.hasPrefix("Wi-Fi:") { Task { @MainActor in self?.explain("Wi-Fi on this network", text) } }
         }

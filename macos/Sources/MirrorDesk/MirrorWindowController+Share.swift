@@ -14,6 +14,7 @@ extension MirrorWindowController {
         // Home, the toolbar and the edges: no app is there.
         chrome.onDropFiles = { [weak self] in self?.onDropFiles?($0) }
         pin(chip: chip)
+        (chrome.toolbar.button(.shelf) as? TransferButton)?.follow(center.transfers)
     }
 
     private var takesDrops: Bool {

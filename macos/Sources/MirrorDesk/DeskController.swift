@@ -78,7 +78,7 @@ public final class DeskController: ObservableObject {
     private var look: Task<Void, Never>?
     private let quickShareReceiver = QuickShareReceiver()
     private let target = TransferTarget()
-    private let files: FileDropQueue
+    let files: FileDropQueue
     private var transferClear: Task<Void, Never>?
     private var quitWatcher: QuitWatcher?
     /// Checks in a row that found the phone on the cable.

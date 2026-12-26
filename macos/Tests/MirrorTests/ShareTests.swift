@@ -194,6 +194,66 @@ struct TransferCenterTests {
         #expect(center.whole == nil)
     }
 
+    @Test("A file that arrived still counts while others move. A failed one does not, nor one without a size.")
+    func ended() {
+        let center = TransferCenter()
+        let jobs = (0..<4).map { TransferCenter.Job(name: "\($0)", toPhone: true, done: $0 == 0 ? 90 : 0, total: $0 == 3 ? 0 : 100) }
+        center.update(jobs)
+        #expect(center.whole?.percent == 30)
+        center.end(jobs[0].id, isThere: true)
+        #expect(center.whole?.percent == 33 && center.whole?.files == 4)
+        center.end(jobs[1].id)
+        #expect(center.whole?.percent == 50 && center.whole?.files == 3)
+        center.end(jobs[2].id, isThere: true)
+        center.end(jobs[3].id, isThere: true)
+        #expect(center.whole == nil)
+        center.update(jobs[1])
+        #expect(center.whole?.percent == 0 && center.whole?.files == 1)
+    }
+
+    @Test("Each dropped file is a job, also the ones that wait, and stopping takes all away")
+    func queue() async throws {
+        let desk = DeskController(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) })
+        let gate = AsyncStream<Void>.makeStream()
+        let queue = FileDropQueue { _, progress in
+            _ = progress(50, 100)
+            for await _ in gate.stream { break }
+            return "/sdcard/Download/a"
+        }
+        var ended: [Bool] = []
+        queue.onAdd = { desk.transfers.update($0.map { .init(id: $0.id, name: $0.url.lastPathComponent, toPhone: true, total: 100) }) }
+        queue.onEnd = { desk.transfers.end($0.id, isThere: $1); ended.append($1) }
+        queue.enqueue(["a", "b", "c"].map { URL(fileURLWithPath: "/tmp/\($0)") })
+        #expect(desk.transfers.jobs.map(\.name) == ["a", "b", "c"] && queue.current?.id == desk.transfers.jobs[0].id)
+        gate.continuation.yield()
+        for _ in 0..<300 where ended.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(ended == [true] && desk.transfers.whole?.percent == 33)
+        queue.cancelAll()
+        #expect(ended == [true, false, false] && desk.transfers.whole == nil)
+        gate.continuation.finish()
+    }
+
+    @Test("The toolbar's button is a ring while files move, and the shelf shows them grey in their place")
+    func ringAndShelf() throws {
+        let center = ShareCenter(transfers: TransferCenter())
+        let button = try #require(ChromeButton.symbol(.shelf) as? TransferButton)
+        button.follow(center.transfers)
+        let plain = button.image
+        #expect(plain != nil && button.fraction == nil)
+        let shelf = RecentShelf(center)
+        let files = ["a.jpg", "b.mp4"].map { RecentFile(request: 1, file: UUID(), name: $0, mime: "", size: 100, modifiedMs: 0) }
+        shelf.show(files)
+        let coming = TransferCenter.Job(name: "b.mp4", toPhone: false, done: 20, total: 100, file: files[1].file)
+        let going = TransferCenter.Job(name: "c.pdf", toPhone: true, done: 80, total: 100)
+        center.transfers.update(coming, going)
+        #expect(button.image == nil && button.fraction == 0.5 && button.toolTip == "2 files: 50%")
+        #expect(shelf.entries.map(\.name) == ["c.pdf", "a.jpg", "b.mp4"])
+        #expect(shelf.entries.map { $0.job?.fraction } == [0.8, nil, 0.2])
+        center.transfers.end(going.id, isThere: true)
+        center.transfers.end(coming.id, isThere: true)
+        #expect(button.image === plain && button.fraction == nil && shelf.entries.allSatisfy { $0.job == nil })
+    }
+
     @Test("The menu bar and the menu use its numbers")
     func labels() {
         let desk = DeskController(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) })
@@ -202,9 +262,7 @@ struct TransferCenterTests {
         desk.transfers.update(job)
         #expect(desk.transferBadge?.hasSuffix("50%") == true)
         #expect(desk.transferLabel == "a.jpg from the phone: 1 MB of 2 MB")
-        desk.note(.progress(.init(fileName: "b", sent: 0, total: 2_000_000, queued: 1)))
-        #expect(desk.transfers.whole?.files == 3 && desk.transfers.whole?.percent == 25)
-        desk.note(.idle)
-        #expect(desk.transfers.jobs == [job])
+        desk.transfers.update(.init(name: "b", toPhone: true, total: 2_000_000))
+        #expect(desk.transferBadge?.hasSuffix("25%") == true)
     }
 }

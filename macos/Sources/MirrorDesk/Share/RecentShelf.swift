@@ -1,8 +1,10 @@
 import AppKit
+import Combine
 import MirrorLink
+import QuickLookThumbnailing
 
 /// The phone's newest photos, screenshots and downloads, behind a button of the toolbar. Each can be dragged out, and a
-/// double click saves it in Downloads. For apps that cannot drag.
+/// double click saves it in Downloads. For apps that cannot drag. What moves now is grey and has a ring.
 @MainActor
 final class RecentShelf: NSObject {
     static let size = CGSize(width: 340, height: 400)
@@ -13,7 +15,10 @@ final class RecentShelf: NSObject {
     private let grid = NSCollectionView()
     private let note = NSTextField(wrappingLabelWithString: "")
     private(set) var files: [RecentFile] = []
-    /// By the file's id, which changes with the file.
+    /// What the grid shows.
+    private(set) var entries: [ShelfEntry] = []
+    private var following: AnyCancellable?
+    /// By the file's id, which changes with the file, or by the job's.
     private var pictures: [UUID: NSImage] = [:]
     private var promises: [FilePromise] = []
     private var loading: Task<Void, Never>?
@@ -60,6 +65,7 @@ final class RecentShelf: NSObject {
         popover.contentViewController = controller
         popover.behavior = .transient
         popover.delegate = self
+        following = center.transfers.$jobs.sink { [weak self] jobs in MainActor.assumeIsolated { self?.follow(jobs) } }
     }
 
     var isShown: Bool { popover.isShown }
@@ -72,15 +78,57 @@ final class RecentShelf: NSObject {
         load()
     }
 
+    // MARK: - What moves
+
+    private func follow(_ jobs: [TransferCenter.Job]) {
+        let sent = entries.contains { entry in entry.job.map { job in job.toPhone && !jobs.contains { $0.id == job.id } } ?? false }
+        arrange(jobs)
+        // What went to the phone is a recent file there now.
+        if sent, isShown { load() }
+    }
+
+    /// Only what changed is drawn again, because the numbers change 20 times a second.
+    private func arrange(_ jobs: [TransferCenter.Job]) {
+        let old = entries
+        entries = ShelfEntry.list(files, jobs)
+        if !entries.isEmpty { note.stringValue = "" }
+        guard old.map(\.id) == entries.map(\.id) else { return grid.reloadData() }
+        for (index, entry) in entries.enumerated() where entry != old[index] { cell(at: index)?.show(entry, picture(of: entry)) }
+    }
+
+    private func cell(at index: Int) -> RecentCell? { grid.item(at: IndexPath(item: index, section: 0)) as? RecentCell }
+
+    private func picture(of entry: ShelfEntry) -> NSImage? {
+        if let known = pictures[entry.id] { return known }
+        guard let place = entry.job?.place else { return nil }
+        // Until the small picture is there.
+        let icon = NSWorkspace.shared.icon(forFile: place.path)
+        pictures[entry.id] = icon
+        let request = QLThumbnailGenerator.Request(fileAt: place, size: CGSize(width: 84, height: 84), scale: 2, representationTypes: .thumbnail)
+        Task {
+            guard let small = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage else { return }
+            drew(small, for: entry.id)
+        }
+        return icon
+    }
+
+    private func drew(_ picture: NSImage, for id: UUID) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        pictures[id] = picture
+        cell(at: index)?.show(entries[index], picture)
+    }
+
+    // MARK: - The phone's list
+
     /// The last list stays until the new one is there.
     func load() {
-        note.stringValue = files.isEmpty ? "Loading..." : ""
+        note.stringValue = entries.isEmpty ? "Loading..." : ""
         loading?.cancel()
         loading = Task {
             let new = await center.recents(Self.most)
             guard !Task.isCancelled else { return }
             guard let new else {
-                if files.isEmpty { note.stringValue = "The phone does not answer. Connect the cable once to update Mirror on the phone." }
+                if entries.isEmpty { note.stringValue = "The phone does not answer. Connect the cable once to update Mirror on the phone." }
                 return
             }
             show(new)
@@ -89,20 +137,16 @@ final class RecentShelf: NSObject {
                     if Task.isCancelled { return }
                     continue
                 }
-                pictures[file.file] = picture
-                if let index = files.firstIndex(where: { $0.file == file.file }) {
-                    (grid.item(at: IndexPath(item: index, section: 0)) as? RecentCell)?.show(file, picture)
-                }
+                drew(picture, for: file.file)
             }
         }
     }
 
     func show(_ new: [RecentFile]) {
-        note.stringValue = new.isEmpty ? "The phone has no photos, videos or downloads." : ""
-        guard new.map(\.file) != files.map(\.file) else { return }
         files = new
-        pictures = pictures.filter { picture in new.contains { $0.file == picture.key } }
-        grid.reloadData()
+        arrange(center.transfers.jobs)
+        note.stringValue = entries.isEmpty ? "The phone has no photos, videos or downloads." : ""
+        pictures = pictures.filter { picture in entries.contains { $0.id == picture.key } }
     }
 
     private func save(_ file: RecentFile) {
@@ -141,80 +185,30 @@ extension RecentShelf: NSPopoverDelegate {
 }
 
 extension RecentShelf: NSCollectionViewDataSource, NSCollectionViewDelegate {
-    func collectionView(_ view: NSCollectionView, numberOfItemsInSection section: Int) -> Int { files.count }
+    func collectionView(_ view: NSCollectionView, numberOfItemsInSection section: Int) -> Int { entries.count }
 
     func collectionView(_ view: NSCollectionView, itemForRepresentedObjectAt path: IndexPath) -> NSCollectionViewItem {
         let cell = view.makeItem(withIdentifier: RecentCell.id, for: path)
-        if let cell = cell as? RecentCell, files.indices.contains(path.item) {
-            let file = files[path.item]
-            cell.show(file, pictures[file.file])
-            cell.onOpen = { [weak self] in self?.save(file) }
+        if let cell = cell as? RecentCell, entries.indices.contains(path.item) {
+            let entry = entries[path.item]
+            cell.show(entry, picture(of: entry))
+            cell.onOpen = { [weak self] in
+                // It may have started to move since.
+                guard let self, let now = entries.first(where: { $0.id == entry.id }), now.job == nil, let file = now.file else { return }
+                save(file)
+            }
         }
         return cell
     }
 
-    func collectionView(_ view: NSCollectionView, canDragItemsAt paths: Set<IndexPath>, with event: NSEvent) -> Bool { true }
+    func collectionView(_ view: NSCollectionView, canDragItemsAt paths: Set<IndexPath>, with event: NSEvent) -> Bool {
+        paths.allSatisfy { entries.indices.contains($0.item) && entries[$0.item].job == nil }
+    }
 
     func collectionView(_ view: NSCollectionView, pasteboardWriterForItemAt path: IndexPath) -> (any NSPasteboardWriting)? {
-        guard files.indices.contains(path.item) else { return nil }
-        let promise = FilePromise(PhoneFile(files[path.item]), center)
+        guard entries.indices.contains(path.item), entries[path.item].job == nil, let file = entries[path.item].file else { return nil }
+        let promise = FilePromise(PhoneFile(file), center)
         promises.append(promise)
         return promise.provider
-    }
-}
-
-/// One file: its picture or the Mac's icon for its kind, and its name.
-final class RecentCell: NSCollectionViewItem {
-    static let id = NSUserInterfaceItemIdentifier("recent")
-    var onOpen: () -> Void = {}
-    private let picture = NSImageView()
-    private let name = NSTextField(labelWithString: "")
-
-    override func loadView() {
-        let view = CellView()
-        view.onOpen = { [weak self] in self?.onOpen() }
-        view.wantsLayer = true
-        view.layer?.cornerRadius = 10
-        picture.imageScaling = .scaleProportionallyUpOrDown
-        picture.wantsLayer = true
-        picture.layer?.cornerRadius = 6
-        picture.layer?.cornerCurve = .continuous
-        picture.layer?.masksToBounds = true
-        // The collection view drags, not the image view.
-        picture.unregisterDraggedTypes()
-        name.font = .systemFont(ofSize: 11)
-        name.alignment = .center
-        name.lineBreakMode = .byTruncatingMiddle
-        for part in [picture, name] as [NSView] {
-            part.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(part)
-        }
-        NSLayoutConstraint.activate([
-            picture.topAnchor.constraint(equalTo: view.topAnchor, constant: 5), picture.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            picture.widthAnchor.constraint(equalToConstant: 84), picture.heightAnchor.constraint(equalToConstant: 84),
-            name.topAnchor.constraint(equalTo: picture.bottomAnchor, constant: 5),
-            name.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 3), name.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -3),
-        ])
-        self.view = view
-    }
-
-    override var isSelected: Bool {
-        didSet { view.layer?.backgroundColor = isSelected ? NSColor.selectedContentBackgroundColor.withAlphaComponent(0.35).cgColor : nil }
-    }
-
-    func show(_ file: RecentFile, _ image: NSImage?) {
-        let phoneFile = PhoneFile(file)
-        picture.image = image ?? NSWorkspace.shared.icon(for: FilePromise.type(of: phoneFile))
-        name.stringValue = phoneFile.name
-        view.toolTip = phoneFile.name
-        view.setAccessibilityLabel(phoneFile.name)
-    }
-
-    private final class CellView: NSView {
-        var onOpen: () -> Void = {}
-        override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-        override func mouseDown(with event: NSEvent) {
-            if event.clickCount == 2 { onOpen() } else { super.mouseDown(with: event) }
-        }
     }
 }

@@ -45,7 +45,7 @@ class ChromeButton: NSButton {
 extension ChromeButton {
     /// Home, App switcher and the like: a symbol, with a background under the pointer.
     static func symbol(_ button: NavigationButtons.Button) -> ChromeButton {
-        let view = ChromeButton(label: button.label)
+        let view = button == .shelf ? TransferButton(label: button.label) : ChromeButton(label: button.label)
         view.image = NSImage(systemSymbolName: button.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
         view.imagePosition = .imageOnly
