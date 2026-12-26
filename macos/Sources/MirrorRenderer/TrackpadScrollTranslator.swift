@@ -29,7 +29,7 @@ public struct TrackpadScrollTranslator: Sendable {
 
     /// scrcpy's id for a finger that is not the mouse (`POINTER_ID_GENERIC_FINGER`). Keeps the
     /// scroll drag separate from a mouse click in progress.
-    public static let fingerPointerId = UInt64(bitPattern: -2)
+    public static let fingerPointerId = ScrcpyControlEncoder.fingerPointerId
 
     /// Phone pixels kept clear of each edge. A drag that reaches this margin lifts. An upright one
     /// starts again at its first point, so long scrolls never stall at the screen edge. A sideways one

@@ -69,7 +69,7 @@ extension MirrorSurfaceView {
         return true
     }
 
-    private func passClick() {
+    func passClick() {
         guard let held = heldClick, !held.swipe.isBack else { return }
         held.limit?.cancel()
         heldClick = nil

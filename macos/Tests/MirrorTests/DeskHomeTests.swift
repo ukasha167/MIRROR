@@ -96,16 +96,14 @@ struct DeskHomeTests {
         #expect(session.homes.count == 2 && !window.apps.launcherShown)
     }
 
-    @Test("The Back button and a right-click send whole messages one by one: the helper refuses two in one")
+    @Test("The Back button, also that of a mouse, sends whole messages one by one: the helper refuses two in one")
     func back() throws {
         let session = FakeSession(followsPhone: true, hasHome: true)
         let window = window(session)
         window.send(.back)
         #expect(session.sent.map(\.count) == [14, 14] && session.sent.map { $0[1] } == [0, 1])
-        window.surface.rightMouseDown(with: try #require(NSEvent.mouseEvent(
-            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 1)))
-        #expect(session.sent.dropFirst(2) == [Data([4, 0]), Data([4, 1])])
+        window.surface.onBackButton?()
+        #expect(session.sent.map(\.count) == [14, 14, 14, 14] && session.sent.map { $0[1] } == [0, 1, 0, 1])
     }
 
     @Test("Over adb the Mac's launcher shows as before, and a window of one app has neither")

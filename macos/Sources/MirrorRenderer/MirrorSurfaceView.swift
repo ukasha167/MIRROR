@@ -38,6 +38,13 @@ public final class MirrorSurfaceView: NSView {
     // See MirrorSurfaceView+Edge.swift.
     var heldClick: HeldClick?
     var heldScroll: HeldScroll?
+    // See MirrorSurfaceView+Press.swift.
+    var longPress: LongPress?
+    var pressed: Press?
+    /// Where the pointer hovers, in the phone's pixels.
+    var hovered: (x: Int32, y: Int32)?
+    /// The back button of a mouse.
+    public var onBackButton: (() -> Void)?
     // See MirrorSurfaceView+Scroll.swift.
     var scroll = TrackpadScrollTranslator(screen: .zero)
     var touchpad = TouchpadScroller()
@@ -67,6 +74,7 @@ public final class MirrorSurfaceView: NSView {
         layerContentsRedrawPolicy = .never
         layerContentsPlacement = .scaleProportionallyToFit
         registerForDraggedTypes([.fileURL])
+        pressureConfiguration = NSPressureConfiguration(pressureBehavior: .primaryDeepClick)
     }
 
     /// Without a text field no input method takes the keys.
@@ -150,26 +158,27 @@ public final class MirrorSurfaceView: NSView {
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         endMark()
+        cancelLongPress()
+        if event.modifierFlags.contains(.control) { return beginLongPress(.left, event) }
         if !edgeDown(event) { press(event) }
     }
 
     func press(_ event: NSEvent) {
+        leaveHover()
+        notePress(event)
         emitTouch(action: .down, event: event, pressure: 1.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: ScrcpyControlEncoder.primaryButtonMask)
     }
 
     public override func mouseDragged(with event: NSEvent) {
-        if edgeDragged(event) { return }
+        if longPressDragged(.left, event) || edgeDragged(event) { return }
+        noteDrag(event)
         emitTouch(action: .move, event: event, pressure: 1.0, actionButton: 0, buttons: ScrcpyControlEncoder.primaryButtonMask)
     }
 
     public override func mouseUp(with event: NSEvent) {
-        if edgeUp() { return }
+        if longPressUp(.left, event) || edgeUp() { return }
+        pressed = nil
         emitTouch(action: .up, event: event, pressure: 0.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: 0)
-    }
-
-    public override func rightMouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        ScrcpyControlEncoder.backOrScreenOnTap().forEach { onControl?($0) }
     }
 
     /// Where the video sits inside the view (the layer letterboxes with `.resizeAspect`).
@@ -246,7 +255,7 @@ public final class MirrorSurfaceView: NSView {
 
     private func emitTouch(action: ScrcpyControlEncoder.TouchAction, event: NSEvent, pressure: Float, actionButton: UInt32, buttons: UInt32) {
         guard let (x, y, w, h) = mappedPosition(from: event) else { return }
-        onControl?(ScrcpyControlEncoder.injectTouch(action: action, x: x, y: y, screenWidth: w, screenHeight: h, pressure: pressure, actionButton: actionButton, buttons: buttons))
+        onControl?(ScrcpyControlEncoder.injectTouch(action: action, pointerId: ScrcpyControlEncoder.fingerPointerId, x: x, y: y, screenWidth: w, screenHeight: h, pressure: pressure, actionButton: actionButton, buttons: buttons))
     }
 
     func mappedPosition(from event: NSEvent) -> (Int32, Int32, UInt16, UInt16)? { mappedPosition(event.locationInWindow) }

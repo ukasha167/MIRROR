@@ -4,6 +4,11 @@ import MirrorLink
 /// Two fingers on the trackpad: scroll, pinch and rotate. And the mouse wheel.
 extension MirrorSurfaceView {
     public override func scrollWheel(with event: NSEvent) {
+        // Two fingers that click seldom keep still.
+        if longPress != nil {
+            heldScroll = nil
+            return
+        }
         if edgeScrolled(event) { return }
         scroll(Self.phase(of: event), at: event.locationInWindow, by: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY),
                time: event.timestamp)
@@ -13,6 +18,8 @@ extension MirrorSurfaceView {
     package func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector, time: TimeInterval) {
         // The fingers pinch or turn. Android knows one gesture at a time.
         if twoFingers.isOpen, phase == .began || phase == .changed { return }
+        if longPress != nil { return }
+        if phase == .began { leaveHover() }
         guard let (x, y, w, h) = mappedPosition(location) else { return }
         let fit = videoRect
         // Points to phone pixels, so content moves under the fingers at the same speed.
@@ -64,6 +71,10 @@ extension MirrorSurfaceView {
     package func move(_ gesture: TwoFingers.Gesture, _ phase: TwoFingers.Phase, at location: CGPoint, by amount: CGFloat,
                       time: TimeInterval) {
         guard let (x, y, w, h) = mappedPosition(location) else { return }
+        if phase == .began {
+            cancelLongPress()
+            leaveHover()
+        }
         if phase == .began, !twoFingers.isOpen { scroll(.cancelled, at: location, by: .zero, time: time) }
         twoFingers.density = phoneDensity
         let steps = twoFingers.handle(gesture, phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)), amount: amount)

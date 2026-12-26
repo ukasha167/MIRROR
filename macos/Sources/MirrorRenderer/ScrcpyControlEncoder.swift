@@ -10,7 +10,6 @@ public enum ScrcpyControlEncoder {
         case injectText = 1
         case injectTouchEvent = 2
         case injectScrollEvent = 3
-        case backOrScreenOn = 4
         case expandNotificationPanel = 5
         case expandSettingsPanel = 6
         case collapsePanels = 7
@@ -28,6 +27,9 @@ public enum ScrcpyControlEncoder {
         case down = 0
         case up = 1
         case move = 2
+        case cancel = 3
+        case hoverMove = 7
+        case hoverExit = 10
     }
 
     public enum KeyAction: UInt8, Sendable {
@@ -37,7 +39,13 @@ public enum ScrcpyControlEncoder {
 
     /// Standard mouse pointer sentinel in scrcpy (`-1` as signed 64-bit / `0xffffffffffffffff`).
     public static let mousePointerId: UInt64 = UInt64(bitPattern: -1)
+    /// A finger that is no real one (`-2`).
+    public static let fingerPointerId: UInt64 = UInt64(bitPattern: -2)
     public static let primaryButtonMask: UInt32 = 1 << 0
+    public static let secondaryButtonMask: UInt32 = 1 << 1
+    /// Only our fork of the server knows it: in `buttons` of a finger that moves, it presses hard from now on. Other
+    /// servers take no notice of the buttons of a finger.
+    public static let hardPressMask: UInt32 = 1 << 31
     public static let injectTextMaxBytes = 300
 
     /// Encodes a `TYPE_INJECT_TOUCH_EVENT` (32 bytes).
@@ -66,6 +74,13 @@ public enum ScrcpyControlEncoder {
         appendBigEndian(actionButton, to: &data)
         appendBigEndian(buttons, to: &data)
         return data
+    }
+
+    /// A mouse pointer without a button, as a touch event. The secondary button "goes up" when the pointer leaves:
+    /// without that the server takes the event for a finger, and keeps the finger on the display.
+    public static func hover(x: Int32, y: Int32, screenWidth: UInt16, screenHeight: UInt16, leaves: Bool = false) -> Data {
+        injectTouch(action: leaves ? .hoverExit : .hoverMove, x: x, y: y, screenWidth: screenWidth, screenHeight: screenHeight,
+                    pressure: 0, actionButton: leaves ? secondaryButtonMask : 0, buttons: 0)
     }
 
     /// Encodes a `TYPE_INJECT_SCROLL_EVENT` (21 bytes).
@@ -121,16 +136,6 @@ public enum ScrcpyControlEncoder {
         appendBigEndian(UInt32(utf8.count), to: &data)
         data.append(utf8)
         return data
-    }
-
-    /// Encodes `TYPE_BACK_OR_SCREEN_ON` (2 bytes: `[0]=4`, `[1]=action`).
-    public static func backOrScreenOn(action: KeyAction) -> Data {
-        Data([MessageType.backOrScreenOn.rawValue, action.rawValue])
-    }
-
-    /// Down and up. Two messages, because the link takes one at a time.
-    public static func backOrScreenOnTap() -> [Data] {
-        [backOrScreenOn(action: .down), backOrScreenOn(action: .up)]
     }
 
     /// One press of a key: down, then up. Two messages, because the link takes one at a time.
