@@ -142,6 +142,7 @@ extension MirrorWindowController {
     func firstPictureCame() {
         guard !closing, !hasPicture, status != .lost else { return }
         hasPicture = true
+        coverChanged()
         // The picture may be faster than the news that the session is open.
         if status == .live || status == .weak { onSession(.live) }
     }
@@ -200,11 +201,6 @@ extension MirrorWindowController {
             window.removeChildWindow(shadow)
             shadow.close()
         }
-    }
-
-    public func windowDidChangeOcclusionState(_ notification: Notification) {
-        connect?.waves.setInView(window.occlusionState.contains(.visible))
-        runClock()
     }
 }
 

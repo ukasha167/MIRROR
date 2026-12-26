@@ -39,6 +39,8 @@ struct MirrorWindowStatusTests {
             self.hasHome = hasHome
         }
         func openHome() { homes.append(sent.count) }
+        private(set) var pauses: [Bool] = []
+        func pauseVideo(_ isPaused: Bool) { pauses.append(isPaused) }
         /// Runs at the beginning of `start`.
         var beforeStart: (@Sendable () async -> Void)?
         func start(_ config: NativeMirrorConfig, on phone: PhoneEndpoint, app: String?) async throws {

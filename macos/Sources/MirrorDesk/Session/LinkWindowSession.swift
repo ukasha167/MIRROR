@@ -12,6 +12,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case screen(ScreenRequest)
         case apps(AppRequest)
         case resize(ResizeDisplay)
+        case pause(Bool)
     }
 
     /// One start, from its request to its end.
@@ -105,6 +106,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
             for await input in inputs {
                 switch input {
                 case .control(let message): try? await session.sendControl(message)
+                case .pause(let isPaused): try? await session.setVideoPaused(isPaused)
                 case .home: await self?.openHome(session, in: number)
                 case .tasks(let request): await self?.ask(request, session, in: number)
                 case .screen(let request): await self?.ask(request, session, in: number)
@@ -145,6 +147,10 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
 
     public func resize(_ size: ResizeDisplay) {
         _ = lock.withLock { run?.input }?.yield(.resize(size))
+    }
+
+    public func pauseVideo(_ isPaused: Bool) {
+        _ = lock.withLock { run?.input }?.yield(.pause(isPaused))
     }
 
     public func openHome() {

@@ -103,6 +103,13 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// The picture's shape when full screen began. The phone may turn meanwhile.
     var shapeBeforeFullScreen: CGSize?
 
+    // A window that nobody sees (see MirrorWindowController+Cover.swift). Tests replace the first.
+    lazy var isCovered: () -> Bool = { [window] in window.isVisible && !window.occlusionState.contains(.visible) || window.isMiniaturized }
+    /// Seconds. Switching between windows or Spaces covers it for a moment, and the end of a pause costs a key frame.
+    var coverTime = 2.0
+    var coverWork: DispatchWorkItem?
+    var isVideoPaused = false
+
     // The window on its side (see MirrorWindowController+Turn.swift).
     var turn = DisplayTurn()
     var turnPanel: TurnPanel?
@@ -305,6 +312,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         resizeWork?.cancel()
         chrome.reveal.hideNow()
         turnWork?.cancel()
+        coverWork?.cancel()
         endTurnPanel()
         switcher?.model.close()
         session.stop()

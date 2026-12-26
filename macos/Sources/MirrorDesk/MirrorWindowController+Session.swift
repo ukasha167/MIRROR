@@ -30,6 +30,7 @@ extension MirrorWindowController {
         status = .connecting(phone.transport)
         displayID = nil
         displayIsNew = false
+        isVideoPaused = false
         usesHome = soloApp == nil && session.hasHome
         lacksTasks = false
         if isMain { forgetScreen() }
@@ -103,6 +104,7 @@ extension MirrorWindowController {
     }
 
     private func sessionStarted() {
+        coverChanged()
         if mode == .panelOff, panelOffWanted {
             session.sendControl(ScrcpyControlEncoder.setDisplayPower(on: false))
         }

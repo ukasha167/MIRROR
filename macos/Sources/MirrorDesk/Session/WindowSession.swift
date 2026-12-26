@@ -31,6 +31,8 @@ public protocol WindowSession: AnyObject, Sendable {
     func sendControl(_ message: Data)
     /// Gives the virtual display another size and density, in order with `sendControl`.
     func resize(_ size: ResizeDisplay)
+    /// Stops the pictures, not the sound, and starts them again. It holds until the session ends.
+    func pauseVideo(_ isPaused: Bool)
     /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
     /// `noHome` follows when the phone cannot.
     func openHome()
@@ -49,6 +51,8 @@ extension WindowSession {
     public var hasHome: Bool { false }
     public var hasTasks: Bool { false }
     public var hasApps: Bool { false }
+    /// Over adb there is no such message.
+    public func pauseVideo(_ isPaused: Bool) {}
     public func openHome() {}
     public func ask(_ request: TaskRequest) {}
     public func ask(_ request: ScreenRequest) {}

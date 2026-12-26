@@ -37,6 +37,26 @@ struct ScreenWindowTests {
         #expect(spaces.count == 3 && spaces.last?.top == PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41, height: 70)).request(dpi: dpi).top)
     }
 
+    @Test("A covered window pauses the video after a while, not for a moment, and not before the first picture")
+    func covered() async {
+        var isCovered = true
+        window.isCovered = { isCovered }
+        window.coverTime = 0.02
+        window.coverChanged()
+        #expect(window.coverWork == nil)
+        window.firstPictureCame()
+        #expect(await mainEventually { session.pauses == [true] })
+        isCovered = false
+        window.coverChanged()
+        #expect(session.pauses == [true, false])
+        isCovered = true
+        window.coverChanged()
+        isCovered = false
+        window.coverChanged()
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(session.pauses == [true, false])
+    }
+
     @Test("An app opened by a tap on Home comes back with the next session. After Home there is none")
     func lastApp() {
         window.received(.screen(.front(Parts.app())))
