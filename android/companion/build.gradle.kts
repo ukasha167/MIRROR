@@ -42,6 +42,9 @@ android {
         }
     }
 
+    // The codec of the link, which the helper shares.
+    sourceSets.getByName("main").java.srcDir("../../protocol/java")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

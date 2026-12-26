@@ -77,6 +77,30 @@
             </intent-filter>
         </receiver>
 
+        <!--
+            Types what the Mac's keyboard says, and shows nothing. The helper on the phone selects it while
+            the Mac is in use and the user's own keyboard after that. See helper/README.md.
+        -->
+        <service
+            android:name=".keyboard.MirrorKeyboard"
+            android:exported="true"
+            android:label="@string/keyboard_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/mirror_keyboard" />
+        </service>
+
+        <!-- Here the helper and the keyboard meet. It holds no data, and answers `adb shell` only. -->
+        <provider
+            android:name=".keyboard.KeyboardProvider"
+            android:authorities="dev.mirror.companion.keyboard"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+
         <service
             android:name=".UseOnMacTile"
             android:exported="true"
