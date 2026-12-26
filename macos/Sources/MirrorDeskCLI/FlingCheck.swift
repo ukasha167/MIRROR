@@ -69,12 +69,14 @@ struct FlingCheck {
             _ = try await ProcessCommandRunner().run(
                 adb.adbPath, ["-s", serial, "shell", "input -d \(display) swipe \(Self.x) \(from) \(Self.x) \(to) \(ms)"])
         }
+        // Over Wi-Fi the pictures may pause while the list still moves.
+        let quiet = Duration.milliseconds(wifi ? 1500 : 400)
         var went: [Way: [Int]] = [:]
         for _ in 0..<Self.rounds {
             for way in Way.allCases {
                 // Back to the top of the list, so that each fling starts at the same place.
                 try await swipe(700, 1900, 120)
-                try await last.rest()
+                try await last.rest(quiet)
                 let before = try ScrollShift.rows(of: last.picture())
                 switch way {
                 case .finger: try await swipe(Self.from, Self.from - Self.distance, Self.steps * Self.stepMs)
@@ -83,7 +85,7 @@ struct FlingCheck {
                     try await move(session, asTouchpad: way == .touchpad)
                 }
                 try await Task.sleep(for: .milliseconds(300))
-                try await last.rest()
+                try await last.rest(quiet)
                 let after = try ScrollShift.rows(of: last.picture())
                 // The status bar and the search field stay where they are.
                 guard let shift = ScrollShift.pixels(from: before, to: after, header: 420, footer: 60, most: 1500) else {
@@ -119,7 +121,7 @@ struct FlingCheck {
     private func report(_ went: [Way: [Int]]) throws {
         func median(_ way: Way) -> Double { Double((went[way] ?? []).sorted()[Self.rounds / 2]) }
         for way in Way.allCases {
-            print("\(way.rawValue): \(Int(median(way))) pixels in the middle, all \((went[way] ?? []).sorted())")
+            print("\(way.rawValue): \(Int(median(way))) pixels in the middle, in order \(went[way] ?? [])")
         }
         let finger = median(.finger)
         guard finger > Double(Self.distance) else { throw CheckFailure("the finger on the phone did not fling the list, so there is nothing to compare") }
@@ -142,10 +144,11 @@ private final class LastPicture: @unchecked Sendable {
         return picture
     }
 
-    /// Returns when nothing has moved for 0.4 s: the phone sends a picture only when something changes.
-    func rest() async throws {
+    /// Returns when no picture came for the time `quiet`, counted from now: the phone sends one only when something changes.
+    func rest(_ quiet: Duration) async throws {
+        let start = ContinuousClock.now
         for _ in 0..<100 {
-            if lock.withLock({ ContinuousClock.now - came }) > .milliseconds(400) { return }
+            if ContinuousClock.now - max(start, lock.withLock { came }) > quiet { return }
             try await Task.sleep(for: .milliseconds(50))
         }
         throw CheckFailure("the list still moved after 5 s")
