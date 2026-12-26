@@ -10,6 +10,8 @@ import os
 final class TLSSocket: @unchecked Sendable {
     /// More than any burst of input, so a connection that reaches it is dead. `SEND_LIMIT` in Rust.
     static let sendLimit = 4 * 1024 * 1024
+    /// What `sendAll` gives to the network at once.
+    private static let part = 256 * 1024
 
     private let endpoint: NWEndpoint
     private let credentials: LinkCredentials
@@ -79,13 +81,17 @@ final class TLSSocket: @unchecked Sendable {
 
     /// Queues `bytes` behind everything sent before. A connection that is gone takes them without a
     /// word: `read` reports it.
-    func send(_ bytes: Data) throws(LinkFailure) {
+    func send(_ bytes: Data) throws(LinkFailure) { try send(bytes, waits: false) }
+
+    private func send(_ bytes: Data, waits: Bool) throws(LinkFailure) {
         guard let tls = open else { return }
         var problem = mirror_tls_error()
         let result = bytes.withUnsafeBytes { bytes in
             bytes.bindMemory(to: UInt8.self).baseAddress.map { mirror_tls_write(tls, $0, bytes.count, &problem) } ?? 0
         }
         switch Int(result) {
+        case MIRROR_TLS_PENDING where waits:
+            flush()
         case MIRROR_TLS_PENDING:
             sending.async { [self] in flush() }
         case MIRROR_TLS_QUEUE_FULL:
@@ -94,6 +100,21 @@ final class TLSSocket: @unchecked Sendable {
         default:
             break
         }
+    }
+
+    /// Like `send`, but waits until the network has taken the bytes, so a file never fills the memory. For one
+    /// thread at a time that may wait. `each` runs before each part with the size of the last one.
+    func sendAll(_ bytes: Data, each: (Int) -> Void) throws(LinkFailure) {
+        var rest = bytes[...]
+        var last = 0
+        while !rest.isEmpty, !isClosed {
+            each(last)
+            let part = rest.prefix(Self.part)
+            try send(part, waits: true)
+            last = part.count
+            rest = rest.dropFirst(part.count)
+        }
+        each(last)
     }
 
     /// Ends every wait. Drops what was not sent yet.

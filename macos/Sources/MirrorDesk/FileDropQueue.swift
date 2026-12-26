@@ -1,4 +1,5 @@
 import Foundation
+import MirrorLink
 
 /// Sends dropped files to the phone one at a time and reports progress for the menu bar.
 @MainActor
@@ -22,6 +23,9 @@ public final class FileDropQueue {
         case idle
     }
 
+    /// Bytes sent and in all. False: stop.
+    public typealias Progress = @Sendable (_ sent: Int64, _ total: Int64) -> Bool
+
     public var onEvent: ((Event) -> Void)?
     /// Called before the one automatic retry of a failed file, so the owner can look for the
     /// phone on another transport.
@@ -37,10 +41,12 @@ public final class FileDropQueue {
     /// Bytes done when this attempt's first progress report came in.
     private var attemptStart: Int64?
 
-    private let push: @Sendable (URL, @escaping AdbSyncPush.Progress) throws -> String
+    private let push: @Sendable (URL, @escaping Progress) async throws -> String
     private var pending: [URL] = []
     private var running = false
     private var cancel = CancelFlag()
+    /// The push of `current`.
+    private var task: Task<Void, Never>?
     private var current: URL?
     /// Set when the file in flight should start again on a new transport (USB plugged in).
     private var restart = false
@@ -49,7 +55,7 @@ public final class FileDropQueue {
     private var currentID = 0
 
     /// `push` runs off the main thread; tests pass a fake.
-    public init(push: @escaping @Sendable (URL, @escaping AdbSyncPush.Progress) throws -> String) {
+    public init(push: @escaping @Sendable (URL, @escaping Progress) async throws -> String) {
         self.push = push
     }
 
@@ -63,6 +69,7 @@ public final class FileDropQueue {
         pending.removeAll()
         restart = false
         cancel.set()
+        task?.cancel()
         onAbort?()
         guard let current else { return }
         // Report the stop now. The push thread may take seconds to notice on a slow link,
@@ -82,6 +89,20 @@ public final class FileDropQueue {
         restart = true
         cancel.set()
         onAbort?()
+    }
+
+    private nonisolated static func result(_ work: () async throws -> String) async -> Result<String, any Error> {
+        do { return .success(try await work()) } catch { return .failure(error) }
+    }
+
+    /// A transfer over the link has tried again by itself, for minutes.
+    private static func mayRetry(_ error: any Error) -> Bool {
+        !(error is LinkFailure || error is FileTransferFailure || error is TransferTarget.FolderNeedsLink)
+    }
+
+    private static func describe(_ error: any Error) -> String {
+        guard let error = error as? any LocalizedError, let words = error.errorDescription else { return "\(error)" }
+        return [words, error.recoverySuggestion].compactMap(\.self).joined(separator: " ")
     }
 
     private func next() {
@@ -104,9 +125,9 @@ public final class FileDropQueue {
         // Progress fires per 64 KiB chunk; forward about 20 updates a second at most.
         let throttle = ProgressThrottle(interval: 0.05)
 
-        Task.detached { [weak self] in
-            let result = Result {
-                try push(url) { sent, total in
+        task = Task.detached { [weak self] in
+            let result = await Self.result {
+                try await push(url) { sent, total in
                     if throttle.shouldFire(done: sent >= total) {
                         Task { @MainActor in
                             guard let self, self.currentID == id else { return }
@@ -137,7 +158,7 @@ public final class FileDropQueue {
                 case .failure where cancel.isSet:
                     // Stopped by the user (already reported), possibly mid-write.
                     self.onDiscard?(url)
-                case .failure where self.retried != url:
+                case .failure(let error) where self.retried != url && Self.mayRetry(error):
                     // Most failures mid-file are a lost transport (cable pulled, Wi-Fi dropped).
                     // Try once more after the controller has had time to find the phone again.
                     self.retried = url
@@ -148,7 +169,7 @@ public final class FileDropQueue {
                         self.next()
                     }
                     return
-                case .failure(let error): self.onEvent?(.failed(fileName: name, message: "\(error)"))
+                case .failure(let error): self.onEvent?(.failed(fileName: name, message: Self.describe(error)))
                 }
                 if case .success = result { self.retried = nil }
                 self.next()

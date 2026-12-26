@@ -48,6 +48,7 @@ extension DeskController {
         linkModel = phone?.model
         linkScreen = phone?.screen.map { CGSize(width: $0.width, height: $0.height) }
         if linkState != state { linkState = state }
+        updateTarget()
         onLinkState(state, phone)
         if state == .ready { restartLostWindows() }
     }
@@ -66,7 +67,7 @@ extension DeskController {
     }
 
     /// True for a paired phone that the last search did not find.
-    private var linkIsAway: Bool { linkState == .away || linkState == .nearby }
+    var linkIsAway: Bool { linkState == .away || linkState == .nearby }
 
     /// After a while without the phone the link stops searching. Call this when something happened
     /// that makes another try worth it.

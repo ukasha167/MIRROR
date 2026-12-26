@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MirrorLink
 
 /// Sends a large file in segments so a push that stops (cable plugged in or pulled, Wi-Fi
 /// drop) continues where it stopped on the new transport instead of starting again.

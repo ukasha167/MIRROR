@@ -46,6 +46,7 @@ extension DeskController {
         switch transfer {
         case .idle: return nil
         case .progress(let s):
+            if transferWaits { return "Waiting for the phone to send the rest of \(Self.short(s.fileName))" }
             let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
             let via = phone?.transport == .usb ? "USB" : "Wi-Fi"
             return "Sending \(Self.short(s.fileName))\(more): \(Self.bytes(s.sent)) of \(Self.bytes(s.total)) over \(via)"

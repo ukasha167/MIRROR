@@ -53,6 +53,8 @@ actor LinkFakePhone {
     private var frames: UInt32 = 0
     private(set) var received: [LinkMessage] = []
     private(set) var accepted = 0
+    /// What came over the files channel.
+    private(set) var files = LinkFakeFiles()
 
     /// `quiet` leaves out what no test of single connections asks for.
     init(mac: MacIdentity, quiet: Bool = false) throws {
@@ -158,7 +160,7 @@ actor LinkFakePhone {
                 socket.send(other)
                 return try await wait(socket)
             }
-            if hello.channel != .control, sessions[hello.session] == nil {
+            if hello.channel != .control, hello.channel != .files, sessions[hello.session] == nil {
                 socket.send(Failure(code: .unknownSession, detail: "no such session"))
                 return try await wait(socket)
             }
@@ -167,6 +169,7 @@ actor LinkFakePhone {
             if hello.channel == .control, settings.minor >= 3, let screen = settings.screen { socket.send(screen) }
             if !settings.afterWelcome.isEmpty { socket.send(settings.afterWelcome) }
             attach(socket, hello, path)
+            if hello.channel == .files { return try await serveFiles(socket, path) }
             while let message = try await socket.next() {
                 // Like the helper: input counts only on the session's newest control connection.
                 if [.scrcpyControl, .openHome, .listTasks, .resizeDisplay].contains(message.payload.messageType) {
@@ -180,6 +183,21 @@ actor LinkFakePhone {
             // The Mac is gone, or a test cut the connection.
         }
     }
+
+    private func serveFiles(_ socket: LinkFakeSocket, _ path: UInt16) async throws {
+        var id: UUID?
+        while let message = try await socket.next() {
+            received.append(message)
+            if silentPaths.contains(path) { continue }
+            if case .openTransfer(let open) = message { id = open.transfer }
+            guard let id else { return }
+            for answer in files.answer(message, id) { socket.send(answer) }
+            if case .dropTransfer = message { return }
+            if files.cutsNow() { return cut() }
+        }
+    }
+
+    func changeFiles(_ edit: @Sendable (inout LinkFakeFiles) -> Void) { edit(&files) }
 
     private func drivesSession(_ socket: LinkFakeSocket) -> Bool { sessions.values.contains { $0.control?.socket === socket } }
 

@@ -44,6 +44,7 @@ extension PhoneLink {
         giveUp?.cancel()
         giveUp = nil
         dropIdle()
+        closeFiles()
         handle(.helperLost)
         for entry in sessions.values { await entry.session.dropConnections() }
     }

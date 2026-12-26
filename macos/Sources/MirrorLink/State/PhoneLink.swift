@@ -31,18 +31,18 @@ public actor PhoneLink {
     /// True when a search for the phone starts, false when it ended, with `lastFailure` set after a failed
     /// one. Only the newest value waits. For one reader.
     public nonisolated let searches: AsyncStream<Bool>
-    public private(set) var phone: PairedPhone?
+    public internal(set) var phone: PairedPhone?
     /// Why the last search found nothing. Nil after a success.
     public private(set) var lastFailure: LinkFailure?
     public var state: LinkState { status.state }
 
-    private let store: any PairingStore
+    let store: any PairingStore
     let finders: [any LinkFinder]
     private let triggers: [any LinkTrigger]
     private let macSleep: (any MacSleep)?
     private let build: String
     let clock: any LinkClock
-    private let stateFeed: AsyncStream<LinkState>.Continuation
+    let stateFeed: AsyncStream<LinkState>.Continuation
     private let searchFeed: AsyncStream<Bool>.Continuation
     /// How long each step of a reconnect takes, without addresses:
     /// `/usr/bin/log show --last 10m --predicate 'subsystem == "dev.mirror.link"'`
@@ -52,6 +52,7 @@ public actor PhoneLink {
     var credentials: LinkCredentials?
     private var watchers: [Task<Void, Never>] = []
     var sessions: [UUID: Entry] = [:]
+    var files: [OpenFiles] = []
     /// A control connection without a session. It proves that the helper answers.
     private var idle: LinkConnection?
     private var search: (number: Int, scope: LinkEffect.Scope, task: Task<Void, Never>)?
@@ -126,10 +127,7 @@ public actor PhoneLink {
     /// The session id in `request` is replaced by a new one.
     public func openSession(_ request: OpenSession, sink: any LinkMediaSink) async throws(LinkFailure) -> LinkSession {
         guard let credentials else { throw .notPaired }
-        if idle == nil, search?.scope != .everywhere, status.state != .reconnecting { startSearch(.everywhere) }
-        // A cable that arrives now replaces the search by another one.
-        while idle == nil, status.state != .reconnecting, let search { await search.task.value }
-        guard let path = idle?.path else { throw lastFailure ?? .notConnected }
+        let path = try await findPhone().path
 
         var request = request
         request.session = LinkSession.newID()
@@ -155,6 +153,15 @@ public actor PhoneLink {
         // A cable may have come in the meantime.
         if let better = idle?.path, better != path { await moveSessions(to: better) }
         return session
+    }
+
+    /// The connection that proves where the phone is. Searches when there is none.
+    func findPhone() async throws(LinkFailure) -> LinkConnection {
+        if idle == nil, search?.scope != .everywhere, status.state != .reconnecting { startSearch(.everywhere) }
+        // A cable that arrives now replaces the search by another one.
+        while idle == nil, status.state != .reconnecting, let search { await search.task.value }
+        guard let idle else { throw lastFailure ?? .notConnected }
+        return idle
     }
 
     // State
@@ -190,6 +197,7 @@ public actor PhoneLink {
     private func forgetEverything() {
         stopSearch()
         dropIdle()
+        closeFiles()
         giveUp?.cancel()
         for entry in sessions.values { Task { await entry.session.close() } }
         sessions = [:]
@@ -246,6 +254,7 @@ public actor PhoneLink {
             handle(.helperFound)
             // The first answer wins, and Wi-Fi often answers before adb. The cable is still better.
             if scope == .everywhere, connection.path.kind != .usb { startSearch(.cable) }
+            moveFiles(to: connection.path)
             await remember(connection)
             await moveSessions(to: connection.path)
         case .failure(let failure) where scope == .everywhere:
@@ -255,24 +264,6 @@ public actor PhoneLink {
         case .failure:
             break
         }
-    }
-
-    private func remember(_ connection: LinkConnection) async {
-        guard var phone else { return }
-        if connection.path.kind != .usb, let host = connection.remoteHost { phone.remember(host) }
-        if let port = connection.path.helperPort { phone.port = port }
-        phone.model = connection.welcome.model
-        phone.lastSeen = Date()
-        self.phone = phone
-        // Losing this costs one slower search. The link works without it.
-        try? await store.save(phone)
-    }
-
-    private func heard(_ message: PhoneScreen) async {
-        guard let screen = ScreenSize(message), phone != nil, phone?.screen != screen else { return }
-        phone?.screen = screen
-        stateFeed.yield(status.state)
-        try? await store.save(phone)
     }
 
     private func keepIdle(_ connection: LinkConnection) {

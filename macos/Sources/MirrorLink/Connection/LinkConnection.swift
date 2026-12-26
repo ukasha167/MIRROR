@@ -120,6 +120,22 @@ public final class LinkConnection: Sendable {
         }
     }
 
+    /// Sends a message that may be larger than what `send` may queue, and returns when the network has taken it. The
+    /// wait is on `queue`, one call at a time. Bytes go out at `rate` per second or less, and `sign` runs after each
+    /// part. Cancelling the task closes the connection.
+    func sendAll(
+        _ message: some LinkPayload, on queue: DispatchQueue, rate: @escaping @Sendable () -> Int?, sign: @escaping @Sendable () -> Void
+    ) async throws {
+        try await Self.wait(for: socket, on: queue) { [socket] in
+            var pacer = Pacer()
+            try socket.sendAll(try message.frame()) { sent in
+                pacer.sent(sent)
+                if sent > 0 { sign() }
+                pacer.wait(rate: rate())
+            }
+        }
+    }
+
     /// Closes at once. A second call does nothing.
     public func close() {
         socket.close()

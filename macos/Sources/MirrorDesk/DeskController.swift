@@ -13,6 +13,8 @@ public final class DeskController: ObservableObject {
     @Published public private(set) var quickShare: QuickShareReceiver.State = .off
     /// Latest file push event, for the menu bar. `.idle` once the last message has been shown.
     @Published public private(set) var transfer: FileDropQueue.Event = .idle
+    /// The phone is out of reach in the middle of a transfer.
+    @Published public private(set) var transferWaits = false
     /// Result of the last "Use Wi-Fi on This Network", for the menu.
     @Published public private(set) var wifiSetup: String?
     @Published public var clipboardEnabled = true {
@@ -100,13 +102,15 @@ public final class DeskController: ObservableObject {
         self.locator = locator
         let target = self.target
         files = FileDropQueue { url, progress in
-            try target.pusher().push(url, progress: progress)
+            try await target.send(url, progress: progress)
         }
         files.onEvent = { [weak self] in self?.transferChanged($0) }
         files.onAbort = { target.abort() }
         files.onDiscard = { url in
-            DispatchQueue.global(qos: .utility).async { target.pusher().discard(url) }
+            Task.detached(priority: .utility) { await target.discard(url) }
         }
+        target.onWaiting = { [weak self] waits in Task { @MainActor in self?.publish(\.transferWaits, waits) } }
+        target.onMissing = { item, missing in Task { @MainActor in Self.explainMissing(missing, of: item) } }
         files.onRetry = { [weak self] in Task { await self?.refresh() } }
         quickShareReceiver.onChange = { [weak self] in self?.quickShare = $0 }
     }
@@ -161,7 +165,7 @@ public final class DeskController: ObservableObject {
             updateTarget()
             // A push over Wi-Fi moves to the cable, about 5 times faster here, and continues
             // from the last finished segment.
-            if switchedToUsb, files.isSending { files.restartCurrent() }
+            if switchedToUsb, files.isSending, !target.movesByItself { files.restartCurrent() }
             windows.values.forEach { $0.use(found) }
             if server != nil { publish(\.status, "Ready") }
             if clipboardSerial != nil && clipboardSerial != found.serial {
@@ -235,13 +239,10 @@ public final class DeskController: ObservableObject {
 
     // MARK: - File transfers
 
-    /// Files dropped on any mirror window. They go to the phone's Download folder in order.
+    /// Files and folders dropped on any mirror window. They go to the phone's Download folder in order.
     public func send(_ urls: [URL]) {
         updateTarget()
-        let (folders, sendable) = Self.splitFolders(urls)
-        files.enqueue(sendable)
-        // After the drop finishes: an alert inside it would hold up the app the drag came from.
-        if !folders.isEmpty { Task { Self.explainFolders(folders) } }
+        files.enqueue(urls)
     }
 
     public func stopSending() { files.cancelAll() }
@@ -259,10 +260,11 @@ public final class DeskController: ObservableObject {
         }
     }
 
-    private func updateTarget() {
-        guard let phone else { return }
-        let limited = phone.transport == .wifi && !windows.isEmpty
-        target.set(serial: phone.serial, limit: limited ? Self.wifiPushLimitWithMirror : nil)
+    func updateTarget() {
+        let usesLink = linkReaches || (phone == nil && linkIsAway)
+        let isWifi = phone?.transport != .usb
+        target.set(.init(serial: phone?.serial ?? "", limit: isWifi && !windows.isEmpty ? Self.wifiPushLimitWithMirror : nil,
+                         link: usesLink ? link?.link : nil))
     }
 
     // MARK: - Mirror windows
@@ -319,6 +321,8 @@ public final class DeskController: ObservableObject {
         refreshTask?.cancel()
         cableTask?.cancel()
         windows.values.forEach { $0.close() }
+        // What the phone holds stays there, and dropping the item again goes on from it.
+        files.onDiscard = nil
         files.cancelAll()
         stopClipboard()
         linkWatcher?.cancel()

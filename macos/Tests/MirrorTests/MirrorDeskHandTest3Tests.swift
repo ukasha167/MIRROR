@@ -194,7 +194,7 @@ struct FileDropStopTests {
     @Test("Stop reports at once, aborts the socket, and discards the partial copy")
     func stop() async {
         let queue = FileDropQueue { _, progress in
-            while progress(1, 10) { Thread.sleep(forTimeInterval: 0.01) }
+            while progress(1, 10) { try? await Task.sleep(for: .milliseconds(10)) }
             throw CancellationError()
         }
         var aborted = 0

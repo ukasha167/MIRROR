@@ -1,21 +1,22 @@
 import AppKit
+import MirrorLink
 
-/// Folders dropped on a mirror window. Sending them comes with milestone M4.
+/// Folders dropped on a mirror window.
 extension DeskController {
-    static func splitFolders(_ urls: [URL]) -> (folders: [URL], files: [URL]) {
-        let isFolder = { (url: URL) in
-            (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? url.hasDirectoryPath
-        }
-        return (urls.filter(isFolder), urls.filter { !isFolder($0) })
-    }
-
-    static func explainFolders(_ folders: [URL]) {
+    /// The rest of the folder is on the phone.
+    static func explainMissing(_ missing: [FileTransfer.Missing], of item: URL) {
         let alert = NSAlert()
-        alert.messageText = folders.count == 1
-            ? "\(short(folders[0].lastPathComponent)) is a folder, and Mirror cannot send folders yet"
-            : "Mirror cannot send folders yet (\(folders.count) skipped)"
-        alert.informativeText = "Compress it in Finder and drop the zip file instead."
+        let name = short(item.lastPathComponent)
+        alert.messageText = missing.count == 1
+            ? "One file in \(name) was not sent" : "\(missing.count) files in \(name) were not sent"
+        alert.informativeText = missingText(missing)
         NSApp.activate()
         alert.runModal()
+    }
+
+    static func missingText(_ missing: [FileTransfer.Missing]) -> String {
+        let shown = missing.prefix(8).map { "\(short($0.path, limit: 60)): \($0.reason)" }
+        let rest = missing.count - shown.count
+        return (shown + (rest > 0 ? ["and \(rest) more"] : [])).joined(separator: "\n")
     }
 }

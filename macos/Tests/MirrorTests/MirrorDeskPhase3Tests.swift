@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import MirrorLink
 @testable import MirrorDesk
 @testable import MirrorRenderer
 
@@ -84,7 +85,7 @@ struct FileDropRestartTests {
             let attempt = attempts.next()
             if attempt == 1 {
                 // First attempt waits for the restart, as a slow Wi-Fi push would.
-                while progress(1, 10) { Thread.sleep(forTimeInterval: 0.01) }
+                while progress(1, 10) { try? await Task.sleep(for: .milliseconds(10)) }
                 throw CancellationError()
             }
             _ = progress(10, 10)

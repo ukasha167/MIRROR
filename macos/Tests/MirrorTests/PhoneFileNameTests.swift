@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import MirrorLink
 @testable import MirrorDesk
 
 /// Stands in for the phone: sync writes a local file and shell commands run in /bin/sh, so
@@ -93,11 +94,11 @@ struct PhoneFileNameTests {
         #expect(try folders.onPhone() == ["Makefile": "", "Makefile (1)": "b"])
     }
 
-    @Test("Characters Android forbids become underscores (B6)")
+    @Test("Characters Android forbids become similar ones (B6)")
     func forbidden() throws {
         let folders = try Folders()
         let remote = try folders.send("say \"hi\": what? <a|b>*\\.txt", "x")
-        #expect(remote == folders.phone.path + "/say _hi__ what_ _a_b___.txt")
+        #expect(remote == folders.phone.path + "/say 'hi'- what_ (a-b)_-.txt")
         #expect(try folders.onPhone().count == 1)
     }
 
@@ -108,15 +109,5 @@ struct PhoneFileNameTests {
         #expect(name.hasSuffix(".jpg"))
         let partial = AdbResumablePush.partialPath(for: URL(fileURLWithPath: "/" + String(repeating: "a", count: 255)))
         #expect((partial as NSString).lastPathComponent.utf8.count < 200)
-    }
-
-    @Test("Dropped folders are set aside so the user can be told (B6)") @MainActor
-    func folders() throws {
-        let folders = try Folders()
-        let file = folders.mac.appendingPathComponent("a.txt")
-        try Data().write(to: file)
-        let split = DeskController.splitFolders([folders.phone, file])
-        #expect(split.folders == [folders.phone])
-        #expect(split.files == [file])
     }
 }
