@@ -11,12 +11,13 @@ import MirrorRenderer
 struct TypeCheck {
     let adb: AdbClient
     let server: ScrcpyServer
-    let wifi: Bool
+    enum Route { case usb, wifi, moves }
+    let route: Route
 
     static let search = "com.google.android.settings.intelligence"
     private static let mirror = "dev.mirror.companion/.keyboard.MirrorKeyboard"
     /// Faster than anybody types: 100 keys a second.
-    private static let keyPause = Duration.milliseconds(10)
+    static let keyPause = Duration.milliseconds(10)
     static let (backspace, letterA, control): (UInt16, UInt16, UInt32) = (67, 29, 0x1000)
 
     func callAsFunction() async throws {
@@ -38,8 +39,8 @@ struct TypeCheck {
                 session: UUID(), width: 1080, height: 2340, dpi: 420, maxFps: 60, systemBars: false, videoCodec: .h265,
                 bitRate: 8_000_000, audioCodec: .none, startApp: ""), sink: player)
             session = opened
-            if wifi { try await temporary.link.moveSessions(to: .lastAddress) }
-            try await type(in: opened, serial, tasks)
+            if route == .wifi { try await temporary.link.moveSessions(to: .lastAddress) }
+            try await type(in: opened, temporary.link, serial, tasks)
         } catch {
             await tasks.endAll()
             await session?.close()
@@ -50,10 +51,10 @@ struct TypeCheck {
         await session?.close()
         try await returned(own, serial)
         try await temporary.remove()
-        print("PASS: every text arrived whole over \(wifi ? "Wi-Fi" : "USB"), and the owner's keyboard is back")
+        print("PASS: every text arrived whole \(route == .moves ? "during moves between USB and Wi-Fi" : route == .wifi ? "over Wi-Fi" : "over USB"), and the owner's keyboard is back")
     }
 
-    private func type(in session: LinkSession, _ serial: String, _ tasks: OwnTasks) async throws {
+    private func type(in session: LinkSession, _ link: PhoneLink, _ serial: String, _ tasks: OwnTasks) async throws {
         let news = FieldNews()
         let events = Task { for await event in session.events { news.received(event) } }
         defer { events.cancel() }
@@ -64,6 +65,7 @@ struct TypeCheck {
         guard field.text.isEmpty else { throw CheckFailure("the search field is not empty, so it is not ours") }
         let front = FrontApp(adb: adb, serial: serial)
         var typist = Typist(session: session)
+        if route == .moves { return try await moves(session, link, &typist, news, front, display) }
 
         func expect(_ wanted: String, _ name: String) async throws {
             let last = typist.sequence
@@ -182,6 +184,7 @@ final class FieldNews: @unchecked Sendable {
     private let lock = NSLock()
     private var state = State()
 
+    var text: String { lock.withLock { state.field?.text ?? "" } }
     var hasCaret: Bool { lock.withLock { state.caret != nil } }
 
     func received(_ event: LinkSession.Event) {
