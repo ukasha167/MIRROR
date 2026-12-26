@@ -44,11 +44,13 @@ import MirrorRenderer
 //   swift run mirror-desk back-check          swipes back in Settings: the app has to follow the swipe, stay when
 //                                             it is taken back, and go back at its end
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
+//   swift run mirror-desk files-check [wifi] [gate]  a file and a folder over the new link, with three broken
+//                                             connections: speed and every hash. gate sends 5 GB in 10,000 files
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -133,6 +135,12 @@ case "session-check":
 
 case "usb-reset-check":
     await usbResetCheck(AdbServer(adbPath: makeAdb().adbPath))
+
+case "files-check":
+    let adb = makeAdb()
+    let check = FilesCheck(adb: adb, server: makeServer(), isWifi: args.contains("wifi"),
+                           size: args.contains("gate") ? .gate : args.contains("wifi") ? .wifi : .init())
+    await KeptPairing(adb: adb).around { try await check() }
 
 case "link-check":
     let adb = makeAdb()

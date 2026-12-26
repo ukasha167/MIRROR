@@ -24,6 +24,7 @@ struct KeptPairing {
         var problem: String?
         var serial: String?
         do {
+            guard Self.isOnlyCheck() else { throw CheckFailure("another check runs. Two of them replace each other's pairing, so nothing ran.") }
             guard let phone = try await adb.devices().first(where: { $0.transport == .usb && $0.isReady }) else {
                 throw CheckFailure("no phone on the cable")
             }
@@ -39,6 +40,12 @@ struct KeptPairing {
             print("note: the pairing is not back. Open Mirror with the cable in and choose Pair This Phone.")
         }
         if let problem { fail(problem) }
+    }
+
+    /// The lock ends with this process, however it ends.
+    private static func isOnlyCheck() -> Bool {
+        let file = open(NSTemporaryDirectory() + "mirror-desk-check.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        return file >= 0 && flock(file, LOCK_EX | LOCK_NB) == 0
     }
 
     private func run(_ script: String, _ serial: String) async throws -> Bool {
