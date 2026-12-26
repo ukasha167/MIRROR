@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.10
+# Mirror link protocol, version 1.11
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -200,6 +200,19 @@ New in 1.9. An older helper gets the scroll as a finger that drags, in `ScrcpyCo
 - `timeMs` is when the Mac saw the fingers move, on the Mac's own clock since its start. The server keeps the distances between the times, so the network does not change the speed of a fling.
 - `stop` ends a scroll without a fling. With no scroll open, it stops a list that still flings, because the fingers rest on the touchpad.
 - **`TouchPair`**, new in 1.10, puts two fingers on the display for a pinch or a rotation. Both move in one event, so the middle between them does not shake. `stop` cancels them. An older helper gets two fingers in `ScrcpyControl`.
+
+## Typing
+
+New in 1.11. While a text field on the session's display is in use, the Mac's own text input works on it, and Mirror Keyboard on the phone does the changes. An older helper never sends `TextField`, so the Mac sends none of this and types with `ScrcpyControl`.
+
+- **`TextField`** says which text field is in use, after each change. `kind` is `none` when there is none, or when the app wants keys only. `field` is another number for each field.
+- `text` holds up to 1000 UTF-16 units before the selection, the first 2000 of the selection and up to 200 after it. `selectionStart` and `selectionEnd` count in it. All positions count UTF-16 units. For a `password` the text is empty.
+- `sequence` is the number of the last `EditText` or `PressKey` that the phone has done. The Mac ignores an answer from before its last change, for 1.5 s at most.
+- `marked` is false once the text that an input method still works on is over, also when the app ended it.
+- **`TextCaret`** is where the caret stands, in pixels of the display. Candidate windows open there. Some apps never tell it.
+- **`EditText`** changes the text. `length` units, from `before` units left of the caret, go away first. Then `insert` puts `text` in place of the marked or selected text, and `mark` does the same with text that stays marked, with the caret `caret` units into it. `unmark` keeps the marked text as it is.
+- **`PressKey`** presses and releases a key by Android's number, with Android's modifiers. It goes the same way as the text, so the two cannot overtake each other.
+- Between two fields there is none for a moment. The phone holds what arrives then for a second, and drops it when no field opens.
 
 ## Wallpaper
 

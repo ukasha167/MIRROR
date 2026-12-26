@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 10;
+    public static final int MINOR = 11;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -207,6 +207,46 @@ public final class LinkMessages {
         }
     }
 
+    public enum TextAction {
+        INSERT(0),
+        MARK(1),
+        UNMARK(2);
+
+        public final int value;
+
+        TextAction(int value) {
+            this.value = value;
+        }
+
+        static TextAction read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (TextAction known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("TextAction", field, value);
+        }
+    }
+
+    public enum TextKind {
+        NONE(0),
+        TEXT(1),
+        PASSWORD(2);
+
+        public final int value;
+
+        TextKind(int value) {
+            this.value = value;
+        }
+
+        static TextKind read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (TextKind known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("TextKind", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -265,7 +305,11 @@ public final class LinkMessages {
         UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL),
         CONFIRM_ON_PHONE(96, 8, Side.PHONE, Channel.CONTROL),
         TOUCHPAD_SCROLL(97, 9, Side.MAC, Channel.CONTROL),
-        TOUCH_PAIR(98, 10, Side.MAC, Channel.CONTROL);
+        TOUCH_PAIR(98, 10, Side.MAC, Channel.CONTROL),
+        EDIT_TEXT(99, 11, Side.MAC, Channel.CONTROL),
+        PRESS_KEY(100, 11, Side.MAC, Channel.CONTROL),
+        TEXT_FIELD(101, 11, Side.PHONE, Channel.CONTROL),
+        TEXT_CARET(102, 11, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -342,6 +386,10 @@ public final class LinkMessages {
                 case 96: return CONFIRM_ON_PHONE;
                 case 97: return TOUCHPAD_SCROLL;
                 case 98: return TOUCH_PAIR;
+                case 99: return EDIT_TEXT;
+                case 100: return PRESS_KEY;
+                case 101: return TEXT_FIELD;
+                case 102: return TEXT_CARET;
                 default: return null;
             }
         }
@@ -407,6 +455,10 @@ public final class LinkMessages {
             case CONFIRM_ON_PHONE: return new ConfirmOnPhone(reader);
             case TOUCHPAD_SCROLL: return new TouchpadScroll(reader);
             case TOUCH_PAIR: return new TouchPair(reader);
+            case EDIT_TEXT: return new EditText(reader);
+            case PRESS_KEY: return new PressKey(reader);
+            case TEXT_FIELD: return new TextField(reader);
+            case TEXT_CARET: return new TextCaret(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2718,6 +2770,206 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.TOUCH_PAIR, action, x0, y0, x1, y1, width, height, timeMs);
+        }
+    }
+
+    public static final class EditText implements LinkMessage {
+        public final long sequence;
+        public final TextAction action;
+        public final int before;
+        public final int length;
+        public final String text;
+        public final int caret;
+
+        public EditText(long sequence, TextAction action, int before, int length, String text, int caret) {
+            this.sequence = sequence;
+            this.action = action;
+            this.before = before;
+            this.length = length;
+            this.text = text;
+            this.caret = caret;
+        }
+
+        EditText(PayloadReader reader) throws LinkException {
+            sequence = reader.u32("sequence");
+            action = TextAction.read(reader, "action");
+            before = reader.u16("before");
+            length = reader.u16("length");
+            text = reader.string("text");
+            caret = reader.u16("caret");
+        }
+
+        @Override public Type type() {
+            return Type.EDIT_TEXT;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(sequence, "sequence");
+            writer.u8(action.value, "action");
+            writer.u16(before, "before");
+            writer.u16(length, "length");
+            writer.string(text, "text");
+            writer.u16(caret, "caret");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof EditText)) return false;
+            EditText other = (EditText) object;
+            return sequence == other.sequence
+                && Objects.equals(action, other.action)
+                && before == other.before
+                && length == other.length
+                && Objects.equals(text, other.text)
+                && caret == other.caret;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.EDIT_TEXT, sequence, action, before, length, text, caret);
+        }
+    }
+
+    public static final class PressKey implements LinkMessage {
+        public final long sequence;
+        public final int key;
+        public final long modifiers;
+
+        public PressKey(long sequence, int key, long modifiers) {
+            this.sequence = sequence;
+            this.key = key;
+            this.modifiers = modifiers;
+        }
+
+        PressKey(PayloadReader reader) throws LinkException {
+            sequence = reader.u32("sequence");
+            key = reader.u16("key");
+            modifiers = reader.u32("modifiers");
+        }
+
+        @Override public Type type() {
+            return Type.PRESS_KEY;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(sequence, "sequence");
+            writer.u16(key, "key");
+            writer.u32(modifiers, "modifiers");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PressKey)) return false;
+            PressKey other = (PressKey) object;
+            return sequence == other.sequence
+                && key == other.key
+                && modifiers == other.modifiers;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PRESS_KEY, sequence, key, modifiers);
+        }
+    }
+
+    public static final class TextField implements LinkMessage {
+        public final long field;
+        public final TextKind kind;
+        public final long sequence;
+        public final String text;
+        public final int selectionStart;
+        public final int selectionEnd;
+        public final boolean marked;
+
+        public TextField(long field, TextKind kind, long sequence, String text, int selectionStart, int selectionEnd, boolean marked) {
+            this.field = field;
+            this.kind = kind;
+            this.sequence = sequence;
+            this.text = text;
+            this.selectionStart = selectionStart;
+            this.selectionEnd = selectionEnd;
+            this.marked = marked;
+        }
+
+        TextField(PayloadReader reader) throws LinkException {
+            field = reader.u32("field");
+            kind = TextKind.read(reader, "kind");
+            sequence = reader.u32("sequence");
+            text = reader.string("text");
+            selectionStart = reader.u16("selectionStart");
+            selectionEnd = reader.u16("selectionEnd");
+            marked = reader.bool("marked");
+        }
+
+        @Override public Type type() {
+            return Type.TEXT_FIELD;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(field, "field");
+            writer.u8(kind.value, "kind");
+            writer.u32(sequence, "sequence");
+            writer.string(text, "text");
+            writer.u16(selectionStart, "selectionStart");
+            writer.u16(selectionEnd, "selectionEnd");
+            writer.bool(marked, "marked");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TextField)) return false;
+            TextField other = (TextField) object;
+            return field == other.field
+                && Objects.equals(kind, other.kind)
+                && sequence == other.sequence
+                && Objects.equals(text, other.text)
+                && selectionStart == other.selectionStart
+                && selectionEnd == other.selectionEnd
+                && marked == other.marked;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TEXT_FIELD, field, kind, sequence, text, selectionStart, selectionEnd, marked);
+        }
+    }
+
+    public static final class TextCaret implements LinkMessage {
+        public final long field;
+        public final int x;
+        public final int top;
+        public final int bottom;
+
+        public TextCaret(long field, int x, int top, int bottom) {
+            this.field = field;
+            this.x = x;
+            this.top = top;
+            this.bottom = bottom;
+        }
+
+        TextCaret(PayloadReader reader) throws LinkException {
+            field = reader.u32("field");
+            x = reader.u16("x");
+            top = reader.u16("top");
+            bottom = reader.u16("bottom");
+        }
+
+        @Override public Type type() {
+            return Type.TEXT_CARET;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(field, "field");
+            writer.u16(x, "x");
+            writer.u16(top, "top");
+            writer.u16(bottom, "bottom");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TextCaret)) return false;
+            TextCaret other = (TextCaret) object;
+            return field == other.field
+                && x == other.x
+                && top == other.top
+                && bottom == other.bottom;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TEXT_CARET, field, x, top, bottom);
         }
     }
 }

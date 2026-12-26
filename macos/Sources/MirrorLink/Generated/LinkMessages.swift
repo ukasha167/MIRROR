@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 10
+    public static let minor: UInt8 = 11
 }
 
 /// The largest payload in bytes.
@@ -87,6 +87,18 @@ public enum TouchpadAction: UInt8, CaseIterable, Sendable {
     case stop = 3
 }
 
+public enum TextAction: UInt8, CaseIterable, Sendable {
+    case insert = 0
+    case mark = 1
+    case unmark = 2
+}
+
+public enum TextKind: UInt8, CaseIterable, Sendable {
+    case none = 0
+    case text = 1
+    case password = 2
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -146,6 +158,10 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case confirmOnPhone = 96
     case touchpadScroll = 97
     case touchPair = 98
+    case editText = 99
+    case pressKey = 100
+    case textField = 101
+    case textCaret = 102
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -189,6 +205,10 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .confirmOnPhone: 8
         case .touchpadScroll: 9
         case .touchPair: 10
+        case .editText: 11
+        case .pressKey: 11
+        case .textField: 11
+        case .textCaret: 11
         default: 0
         }
     }
@@ -253,6 +273,10 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .confirmOnPhone: .phone
         case .touchpadScroll: .mac
         case .touchPair: .mac
+        case .editText: .mac
+        case .pressKey: .mac
+        case .textField: .phone
+        case .textCaret: .phone
         }
     }
 
@@ -317,6 +341,10 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .confirmOnPhone: .control
         case .touchpadScroll: .control
         case .touchPair: .control
+        case .editText: .control
+        case .pressKey: .control
+        case .textField: .control
+        case .textCaret: .control
         }
     }
 }
@@ -380,6 +408,10 @@ public enum LinkMessage: Sendable, Equatable {
     case confirmOnPhone(ConfirmOnPhone)
     case touchpadScroll(TouchpadScroll)
     case touchPair(TouchPair)
+    case editText(EditText)
+    case pressKey(PressKey)
+    case textField(TextField)
+    case textCaret(TextCaret)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -441,6 +473,10 @@ public enum LinkMessage: Sendable, Equatable {
         case .confirmOnPhone: self = .confirmOnPhone(try ConfirmOnPhone(from: &reader))
         case .touchpadScroll: self = .touchpadScroll(try TouchpadScroll(from: &reader))
         case .touchPair: self = .touchPair(try TouchPair(from: &reader))
+        case .editText: self = .editText(try EditText(from: &reader))
+        case .pressKey: self = .pressKey(try PressKey(from: &reader))
+        case .textField: self = .textField(try TextField(from: &reader))
+        case .textCaret: self = .textCaret(try TextCaret(from: &reader))
         }
     }
 
@@ -504,6 +540,10 @@ public enum LinkMessage: Sendable, Equatable {
         case .confirmOnPhone(let payload): payload
         case .touchpadScroll(let payload): payload
         case .touchPair(let payload): payload
+        case .editText(let payload): payload
+        case .pressKey(let payload): payload
+        case .textField(let payload): payload
+        case .textCaret(let payload): payload
         }
     }
 }
@@ -1952,5 +1992,137 @@ public struct TouchPair: LinkPayload {
         try writer.u16(width, "width")
         try writer.u16(height, "height")
         try writer.u64(timeMs, "timeMs")
+    }
+}
+
+public struct EditText: LinkPayload {
+    public static let type = LinkMessageType.editText
+    public var sequence: UInt32
+    public var action: TextAction
+    public var before: UInt16
+    public var length: UInt16
+    public var text: String
+    public var caret: UInt16
+
+    public init(sequence: UInt32, action: TextAction, before: UInt16, length: UInt16, text: String, caret: UInt16) {
+        self.sequence = sequence
+        self.action = action
+        self.before = before
+        self.length = length
+        self.text = text
+        self.caret = caret
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        sequence = try reader.u32("sequence")
+        action = try reader.enumeration("action")
+        before = try reader.u16("before")
+        length = try reader.u16("length")
+        text = try reader.string("text")
+        caret = try reader.u16("caret")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(sequence, "sequence")
+        try writer.enumeration(action, "action")
+        try writer.u16(before, "before")
+        try writer.u16(length, "length")
+        try writer.string(text, "text")
+        try writer.u16(caret, "caret")
+    }
+}
+
+public struct PressKey: LinkPayload {
+    public static let type = LinkMessageType.pressKey
+    public var sequence: UInt32
+    public var key: UInt16
+    public var modifiers: UInt32
+
+    public init(sequence: UInt32, key: UInt16, modifiers: UInt32) {
+        self.sequence = sequence
+        self.key = key
+        self.modifiers = modifiers
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        sequence = try reader.u32("sequence")
+        key = try reader.u16("key")
+        modifiers = try reader.u32("modifiers")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(sequence, "sequence")
+        try writer.u16(key, "key")
+        try writer.u32(modifiers, "modifiers")
+    }
+}
+
+public struct TextField: LinkPayload {
+    public static let type = LinkMessageType.textField
+    public var field: UInt32
+    public var kind: TextKind
+    public var sequence: UInt32
+    public var text: String
+    public var selectionStart: UInt16
+    public var selectionEnd: UInt16
+    public var marked: Bool
+
+    public init(field: UInt32, kind: TextKind, sequence: UInt32, text: String, selectionStart: UInt16, selectionEnd: UInt16, marked: Bool) {
+        self.field = field
+        self.kind = kind
+        self.sequence = sequence
+        self.text = text
+        self.selectionStart = selectionStart
+        self.selectionEnd = selectionEnd
+        self.marked = marked
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        field = try reader.u32("field")
+        kind = try reader.enumeration("kind")
+        sequence = try reader.u32("sequence")
+        text = try reader.string("text")
+        selectionStart = try reader.u16("selectionStart")
+        selectionEnd = try reader.u16("selectionEnd")
+        marked = try reader.bool("marked")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(field, "field")
+        try writer.enumeration(kind, "kind")
+        try writer.u32(sequence, "sequence")
+        try writer.string(text, "text")
+        try writer.u16(selectionStart, "selectionStart")
+        try writer.u16(selectionEnd, "selectionEnd")
+        try writer.bool(marked, "marked")
+    }
+}
+
+public struct TextCaret: LinkPayload {
+    public static let type = LinkMessageType.textCaret
+    public var field: UInt32
+    public var x: UInt16
+    public var top: UInt16
+    public var bottom: UInt16
+
+    public init(field: UInt32, x: UInt16, top: UInt16, bottom: UInt16) {
+        self.field = field
+        self.x = x
+        self.top = top
+        self.bottom = bottom
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        field = try reader.u32("field")
+        x = try reader.u16("x")
+        top = try reader.u16("top")
+        bottom = try reader.u16("bottom")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(field, "field")
+        try writer.u16(x, "x")
+        try writer.u16(top, "top")
+        try writer.u16(bottom, "bottom")
     }
 }
