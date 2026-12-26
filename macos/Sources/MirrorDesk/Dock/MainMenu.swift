@@ -120,7 +120,17 @@ enum MainMenu {
             CommandItem("The Phone Is Not Found on Wi-Fi") { [weak dock] in dock?.explain(.networks) },
             .separator(),
             CommandItem("Copy Details for a Bug Report") { [weak dock] in dock?.copyDetails() },
+            submenu("Debug Windows", in: debugItems(dock)),
         ]
+    }
+
+    /// The windows from before the Dock app.
+    private static func debugItems(_ dock: DockController) -> [NSMenuItem] {
+        func window(_ title: String, _ kind: DeskController.WindowKind) -> NSMenuItem {
+            CommandItem(title, if: { [weak dock] in dock?.desk.canToggle(kind) ?? false },
+                        isOn: { [weak dock] in dock?.desk.openWindows.contains(kind) ?? false }) { [weak dock] in dock?.desk.toggle(kind) }
+        }
+        return [window("Desk Mode", .desk), window("The Phone's Own Screen, Turned Off", .panelOff)]
     }
 }
 

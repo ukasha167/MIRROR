@@ -189,6 +189,9 @@ struct DockAppTests {
         let again = try item("Connect Again")
         #expect(again.validateMenuItem(again))
         #expect(!items.contains { $0.title.contains("Find an App") })
+        // The old windows are in the debug menu, and off without a phone.
+        let debug = try #require(items.first { $0.title == "Debug Windows" }?.submenu?.items.compactMap { $0 as? CommandItem })
+        #expect(debug.count == 2 && debug.allSatisfy { !$0.validateMenuItem($0) && $0.state == .off })
     }
 
     @Test("Details for a report hold no serial and no address")

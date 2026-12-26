@@ -91,6 +91,9 @@ extension DeskController {
 
     public func canOpen(_ kind: WindowKind) -> Bool { phone != nil || (kind != .panelOff && (linkReaches || linkIsAway)) }
 
+    /// An open window can always be closed.
+    func canToggle(_ kind: WindowKind) -> Bool { openWindows.contains(kind) || canOpen(kind) }
+
     // MARK: - Menu
 
     /// False hides everything about the link.
