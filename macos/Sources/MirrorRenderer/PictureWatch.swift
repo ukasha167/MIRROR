@@ -9,9 +9,11 @@ package struct PictureGlance: Equatable, Sendable {
     /// Letters on the top or the bottom edge have to be dark.
     package var topIsLight = false
     package var bottomIsLight = false
+    /// The top edge is light and dark, so letters of either colour are hard to read somewhere.
+    package var topIsMixed = false
 
-    package init(isBlack: Bool = false, topIsLight: Bool = false, bottomIsLight: Bool = false) {
-        (self.isBlack, self.topIsLight, self.bottomIsLight) = (isBlack, topIsLight, bottomIsLight)
+    package init(isBlack: Bool = false, topIsLight: Bool = false, bottomIsLight: Bool = false, topIsMixed: Bool = false) {
+        (self.isBlack, self.topIsLight, self.bottomIsLight, self.topIsMixed) = (isBlack, topIsLight, bottomIsLight, topIsMixed)
     }
 }
 

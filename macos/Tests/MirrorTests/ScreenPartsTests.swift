@@ -40,6 +40,38 @@ struct ScreenPartsTests {
         #expect(!state.showsStatusBar)
     }
 
+    @Test("A shade comes under the clock only where the app draws light and dark there, and never on Home")
+    func shade() throws {
+        // Light above and dark below, then the other way round: one colour at the top each time.
+        #expect(try #require(PictureSample(try MirrorFrameSinkTests.picture())).glance(after: nil).topIsMixed == false)
+        let mixed = try #require(PictureSample(try Self.striped()))
+        #expect(mixed.glance(after: nil).topIsMixed)
+        let overlay = ScreenOverlay(frame: CGRect(x: 0, y: 0, width: 300, height: 650))
+        var state = ScreenState()
+        _ = state.received(Self.bars)
+        _ = state.received(.front(Self.app()))
+        _ = state.seen(PictureGlance(topIsMixed: true))
+        overlay.show(state)
+        #expect(overlay.shade.alphaValue == 1)
+        _ = state.received(.front(Self.app(hidesTop: true)))
+        overlay.show(state)
+        #expect(overlay.shade.alphaValue == 0)
+        _ = state.received(.front(Self.app()))
+        overlay.home = .dark
+        overlay.show(state)
+        #expect(overlay.shade.alphaValue == 0)
+    }
+
+    /// The left half is white, the right half black.
+    private static func striped() throws -> CVPixelBuffer {
+        let buffer = try MirrorFrameSinkTests.empty()
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        let base = try #require(CVPixelBufferGetBaseAddressOfPlane(buffer, 0)), bytes = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        for row in 0..<CVPixelBufferGetHeightOfPlane(buffer, 0) { memset(base + row * bytes, 235, 32) }
+        return buffer
+    }
+
     @Test("A black picture is asked about once, and only the phone's yes brings the card")
     func hidden() {
         var state = ScreenState()

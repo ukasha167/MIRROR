@@ -8,6 +8,8 @@ final class ScreenOverlay: NSView {
     let statusBar = StatusBarView()
     let homeBar = HomeBarView()
     let arrow = BackArrowView()
+    /// Under the clock, for an app that draws there although the space is the bar's.
+    let shade = ShadeView()
     private(set) var card: NSHostingView<HiddenCard>?
     private(set) var inUse: (task: UInt32, view: InUseView)?
     var onBack: () -> Void = {}
@@ -40,7 +42,8 @@ final class ScreenOverlay: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        for view in [arrow, statusBar, homeBar] as [NSView] { addSubview(view) }
+        for view in [shade, arrow, statusBar, homeBar] as [NSView] { addSubview(view) }
+        shade.alphaValue = 0
         statusBar.alphaValue = 0
         homeBar.alphaValue = 0
     }
@@ -58,6 +61,7 @@ final class ScreenOverlay: NSView {
         homeBar.zoom = zoom
         let (top, bottom) = (bars.top * zoom, bars.bottom * zoom)
         statusBar.frame = CGRect(x: 0, y: bounds.height - top, width: bounds.width, height: top)
+        shade.frame = CGRect(x: 0, y: bounds.height - top * 1.4, width: bounds.width, height: top * 1.4)
         homeBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bottom)
         arrow.zoom = zoom
         arrow.frame = bounds
@@ -78,6 +82,8 @@ final class ScreenOverlay: NSView {
         showsStatus = onHome || state.showsStatusBar
         fade(statusBar, to: showsStatus && !hidesStatus && !(onHome && homeCoversStatus))
         fade(homeBar, to: onHome || state.showsHomeBar)
+        shade.isLight = statusBar.isOnLight
+        fade(shade, to: showsStatus && !hidesStatus && !onHome && state.away == nil && state.glance.topIsMixed)
         showCard(state.isHidden && state.away == nil && !onHome ? state.front?.label ?? "" : nil)
         showInUse(state.away)
     }

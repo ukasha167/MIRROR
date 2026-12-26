@@ -13,6 +13,8 @@ package struct PictureSample: Equatable {
     private static let middleGrey = 125
     /// About as high as the bars.
     private static let topRows = 3, bottomRows = 2
+    /// An app that keeps the space free has one colour there, or nearly.
+    private static let leastMixed = 0.2
 
     private let points: [UInt8]
 
@@ -49,8 +51,12 @@ package struct PictureSample: Equatable {
             let mean = part.reduce(0) { $0 + Int($1) } / max(1, part.count)
             return mean > (was == true ? Self.middleGrey - Self.step : Self.middleGrey + Self.step)
         }
-        return PictureGlance(isBlack: isBlack, topIsLight: isLight(points.prefix(Self.topRows * Self.columns), old?.topIsLight),
-                             bottomIsLight: isLight(points.suffix(Self.bottomRows * Self.columns), old?.bottomIsLight))
+        let top = points.prefix(Self.topRows * Self.columns)
+        let topIsLight = isLight(top, old?.topIsLight)
+        // The part of the edge that is as bright as the letters on it.
+        let lost = Double(top.count { topIsLight ? $0 < Self.middleGrey - Self.step : $0 > Self.middleGrey + Self.step }) / Double(max(1, top.count))
+        return PictureGlance(isBlack: isBlack, topIsLight: topIsLight, bottomIsLight: isLight(points.suffix(Self.bottomRows * Self.columns), old?.bottomIsLight),
+                             topIsMixed: lost > (old?.topIsMixed == true ? Self.leastMixed / 2 : Self.leastMixed))
     }
 
     /// The part of the points that changed, 0 to 1.
