@@ -10,6 +10,7 @@ extension MirrorSurfaceView {
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     public func received(_ field: TextField) {
+        defer { protectTyping() }
         let wasActive = phoneText.isActive
         // The context is gone once the field is.
         let context = inputContext
@@ -27,6 +28,13 @@ extension MirrorSurfaceView {
         if phoneText.marked != nil { inputContext?.discardMarkedText() }
         phoneText = PhoneText()
         hardKeys = HardKeyState()
+        protectTyping()
+    }
+
+    /// No other program on the Mac may read a password on its way to the phone. Only while this view gets the keys:
+    /// secure input counts for the whole Mac, and shortcuts of other programs stop working with it.
+    @objc func protectTyping() {
+        secureInput.set(phoneText.kind == .password && hasFocus && window?.isKeyWindow == true)
     }
 
     /// A click or another view ends the marked text and keeps its letters.

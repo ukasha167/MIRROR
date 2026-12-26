@@ -25,6 +25,9 @@ public final class MirrorSurfaceView: NSView {
     public var onText: ((TextInput) -> Void)?
     var phoneText = PhoneText()
     var hardKeys = HardKeyState()
+    package let secureInput = SecureInput()
+    /// The keys go to this view when its window has them.
+    var hasFocus = false
     /// The key press that the Mac's text input works on.
     var typedKey: NSEvent?
     /// The dots per inch of the phone's display, when the Mac chose it.
@@ -124,14 +127,17 @@ public final class MirrorSurfaceView: NSView {
         super.viewWillMove(toWindow: newWindow)
         let name = NSWindow.didChangeOcclusionStateNotification
         let resigned = NSWindow.didResignKeyNotification
+        let became = NSWindow.didBecomeKeyNotification
+        secureInput.set(false)
         if let window {
-            for name in [name, resigned] { NotificationCenter.default.removeObserver(self, name: name, object: window) }
+            for name in [name, resigned, became] { NotificationCenter.default.removeObserver(self, name: name, object: window) }
         }
         guard let newWindow else { return }
         // A window that is not on screen yet reports itself as covered, so the state counts only
         // once it changes. Until then pictures are shown.
         NotificationCenter.default.addObserver(self, selector: #selector(occlusionChanged), name: name, object: newWindow)
-        NotificationCenter.default.addObserver(self, selector: #selector(releaseKeys), name: resigned, object: newWindow)
+        NotificationCenter.default.addObserver(self, selector: #selector(resignedKey), name: resigned, object: newWindow)
+        NotificationCenter.default.addObserver(self, selector: #selector(protectTyping), name: became, object: newWindow)
     }
 
     @objc private func occlusionChanged(_ notification: Notification) {
@@ -237,14 +243,27 @@ public final class MirrorSurfaceView: NSView {
 
     private static let commandKeys: Set<UInt16> = [54, 55]
 
+    public override func becomeFirstResponder() -> Bool {
+        hasFocus = super.becomeFirstResponder()
+        protectTyping()
+        return hasFocus
+    }
+
     /// The release of a held key goes to whoever has the keyboard next, not to this view.
     public override func resignFirstResponder() -> Bool {
         releaseKeys()
         endMark()
-        return super.resignFirstResponder()
+        hasFocus = !super.resignFirstResponder()
+        protectTyping()
+        return !hasFocus
     }
 
-    @objc private func releaseKeys() {
+    @objc private func resignedKey() {
+        releaseKeys()
+        secureInput.set(false)
+    }
+
+    private func releaseKeys() {
         send(hardKeys.releaseAll())
         for key in pressedKeys.keys.sorted() { release(key) }
     }

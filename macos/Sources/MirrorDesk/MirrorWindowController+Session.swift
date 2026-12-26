@@ -145,6 +145,8 @@ extension MirrorWindowController {
         let pause: Duration = if session.followsPhone, case .connecting = status { .seconds(3) } else { .seconds(1) }
         let once = session.followsPhone
         status = .lost
+        // No keys go to a password field any more.
+        surface.forgetText()
         switcher?.model.close()
         stopWatchingPowerKey()
         session.stop()
