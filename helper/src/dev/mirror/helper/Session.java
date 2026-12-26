@@ -1,6 +1,5 @@
 package dev.mirror.helper;
 
-import dev.mirror.link.LinkException;
 import dev.mirror.link.LinkMessage;
 import dev.mirror.link.LinkMessages.AudioCodec;
 import dev.mirror.link.LinkMessages.EndReason;
@@ -45,6 +44,7 @@ final class Session implements ChildListener {
     final SessionScreen screen;
     final SessionApps apps;
     final SessionStatus status;
+    private final SharedKeyboard keyboard;
     private State state = State.STARTING;
     private Child child;
     private ControlLink control;
@@ -62,7 +62,8 @@ final class Session implements ChildListener {
         this.onEnded = onEnded;
         video = new SessionVideo(this, request, timers);
         tasks = new SessionTasks(phone.tasks, workers, timers, this::answer, this::comesHere);
-        sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers);
+        keyboard = phone.keyboard;
+        sound = new SessionSound(this, request.audioCodec, phone.sound, workers.commands, timers, keyboard::phoneTouched);
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
         apps = new SessionApps(phone.apps, workers, tasks::beforeCovering, this::answer);
         // Reading it is slow, as pictures are, and must not hold up a command.
@@ -90,6 +91,7 @@ final class Session implements ChildListener {
             sendOpened();
             screen.resume();
             status.resume();
+            keyboard.repeat(displayId);
         }
         video.reportTo(link);
         return true;
@@ -109,7 +111,7 @@ final class Session implements ChildListener {
 
     synchronized void sendToChild(ControlLink link, byte[] scrcpyMessage) {
         if (link != control || state == State.ENDED) return;
-        if (ControlMessages.showsUse(scrcpyMessage)) sound.macUsed();
+        if (ControlMessages.showsUse(scrcpyMessage)) macUsed();
         if (ControlMessages.startsApp(scrcpyMessage)) tasks.beforeCovering(() -> child.send(scrcpyMessage));
         else child.send(scrcpyMessage);
     }
@@ -130,7 +132,7 @@ final class Session implements ChildListener {
     /** Brings Mirror Home to the front of the display, once there is one. */
     synchronized void openHome(ControlLink link) {
         if (link != control || state == State.ENDED) return;
-        sound.macUsed();
+        macUsed();
         home.request();
     }
 
@@ -151,8 +153,18 @@ final class Session implements ChildListener {
     /** The same, for a request that shows that somebody works in the window. */
     synchronized boolean isUsedBy(ControlLink link) {
         if (!isDrivenBy(link)) return false;
-        sound.macUsed();
+        macUsed();
         return true;
+    }
+
+    private void macUsed() {
+        sound.macUsed();
+        keyboard.macUsed();
+    }
+
+    /** EditText or PressKey, for the text field that is in use. */
+    synchronized void type(ControlLink link, LinkMessage message) {
+        if (isUsedBy(link)) keyboard.send(message);
     }
 
     /** The messages stay together on one connection. */
@@ -252,15 +264,6 @@ final class Session implements ChildListener {
         onEnded.accept(this);
     }
 
-    static byte[] frame(LinkMessage message) {
-        try {
-            return message.frame();
-        } catch (LinkException e) {
-            // The readers of the child's sockets checked every size and range.
-            throw new IllegalStateException(e);
-        }
-    }
-
     /** A video queue dropped frames and needs a key frame. */
     private synchronized void refreshVideo() {
         if (state != State.ENDED) video.requestKeyFrame();
@@ -278,6 +281,7 @@ final class Session implements ChildListener {
         screen.open(displayId);
         apps.open(displayId);
         status.open();
+        keyboard.open(displayId, message -> answer(List.of(message)));
         home.open(displayId);
     }
 
@@ -336,6 +340,7 @@ final class Session implements ChildListener {
         apps.end();
         sound.end();
         status.end();
+        keyboard.end(displayId);
         tasks.end(child::stop);
     }
 }

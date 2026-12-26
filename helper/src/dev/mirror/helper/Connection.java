@@ -266,7 +266,7 @@ final class Connection implements Runnable, HandshakeGate.Guest {
     }
 
     private static byte[] failure(ErrorCode code, String detail) {
-        return Session.frame(new Failure(code, ControlConnection.shorten(detail)));
+        return Frames.of(new Failure(code, ControlConnection.shorten(detail)));
     }
 
     /** Null when the Mac is gone, so there is nobody to tell. */

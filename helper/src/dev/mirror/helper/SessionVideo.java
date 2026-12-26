@@ -45,7 +45,7 @@ final class SessionVideo {
     }
 
     static byte[] encode(long timeUs, boolean keyFrame, byte[] data) {
-        return Session.frame(new VideoFrame(timeUs, keyFrame, data));
+        return Frames.of(new VideoFrame(timeUs, keyFrame, data));
     }
 
     void useChild(Child child) {
@@ -70,7 +70,7 @@ final class SessionVideo {
     }
 
     void config(byte[] parameterSets) {
-        config = Session.frame(new VideoConfig(request.videoCodec, width, height, parameterSets));
+        config = Frames.of(new VideoConfig(request.videoCodec, width, height, parameterSets));
         if (current != null) current.config(config);
         if (next != null) next.config(config);
         updatePause();

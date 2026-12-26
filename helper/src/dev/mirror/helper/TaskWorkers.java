@@ -26,7 +26,7 @@ final class TaskWorkers {
         this(worker("tasks"), worker("pictures"));
     }
 
-    private static Executor worker(String name) {
+    static Executor worker(String name) {
         ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, IDLE_S, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
             body -> Threads.create(name, body));
         worker.allowCoreThreadTimeOut(true);

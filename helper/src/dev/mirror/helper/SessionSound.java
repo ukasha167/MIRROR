@@ -33,6 +33,8 @@ final class SessionSound implements SessionScreen.Listener {
     private final PhoneSound phone;
     private final Executor worker;
     private final Timers timers;
+    /** A finger is on the phone, locked or not. */
+    private final Runnable touched;
     private final SilenceFilter silence = new SilenceFilter();
     private Child child;
     private AudioQueue queue;
@@ -51,19 +53,20 @@ final class SessionSound implements SessionScreen.Listener {
     private Runnable stopTouch = NOTHING;
     private Runnable stopLock = NOTHING;
 
-    SessionSound(Object lock, AudioCodec codec, PhoneSound phone, Executor worker, Timers timers) {
+    SessionSound(Object lock, AudioCodec codec, PhoneSound phone, Executor worker, Timers timers, Runnable touched) {
         this.lock = lock;
         this.codec = codec;
         this.phone = phone;
         this.worker = worker;
         this.timers = timers;
+        this.touched = touched;
     }
 
     // What the Mac hears
 
     void config(AudioCodec sent, byte[] setup) {
         boolean none = sent == AudioCodec.NONE;
-        config = Session.frame(new AudioConfig(sent, none ? 0 : ScrcpyAudioReader.SAMPLE_RATE,
+        config = Frames.of(new AudioConfig(sent, none ? 0 : ScrcpyAudioReader.SAMPLE_RATE,
             none ? 0 : ScrcpyAudioReader.CHANNELS, setup));
         if (queue != null) queue.config(config);
     }
@@ -73,7 +76,7 @@ final class SessionSound implements SessionScreen.Listener {
         if (onPhone || queue == null) return;
         // Only PCM shows whether it is silent.
         if (codec == AudioCodec.PCM && !silence.passes(data)) return;
-        queue.packet(Session.frame(new AudioPacket(timeUs, data)));
+        queue.packet(Frames.of(new AudioPacket(timeUs, data)));
     }
 
     /** Null when the session has no sound. */
@@ -190,6 +193,7 @@ final class SessionSound implements SessionScreen.Listener {
     }
 
     private void toPhone() {
+        touched.run();
         String app;
         synchronized (lock) {
             app = front;

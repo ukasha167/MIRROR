@@ -45,7 +45,8 @@ final class Daemon {
         home = new HomeLauncher(timers, screen::showHome);
         SystemCommand command = new SystemCommand(timers);
         PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
-            new AndroidSound(command), new AndroidApps(command, timers));
+            new AndroidSound(command), new AndroidApps(command, timers),
+            new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers));
         helper = new Helper(identity, timers, children, phone, TcpCork::new, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
     }

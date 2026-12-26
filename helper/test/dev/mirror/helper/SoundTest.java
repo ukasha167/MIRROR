@@ -242,7 +242,7 @@ public final class SoundTest {
         test.pass(600);
         test.click();
         test.child.events.audioPacket(2, loud);
-        Check.equal(Session.frame(new AudioPacket(2, loud)), queue.take());
+        Check.equal(Frames.of(new AudioPacket(2, loud)), queue.take());
     }
 
     public static void whatTheMacPlayedPausesWhenItGoes() {

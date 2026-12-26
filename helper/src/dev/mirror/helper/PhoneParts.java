@@ -8,6 +8,7 @@ final class PhoneParts {
     final PhoneData data;
     final PhoneSound sound;
     final AppCatalog apps;
+    final SharedKeyboard keyboard;
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound) {
         this(home, tasks, screen, data, sound, new AppCatalog() {
@@ -26,11 +27,17 @@ final class PhoneParts {
     }
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps) {
+        this(home, tasks, screen, data, sound, apps, SharedKeyboard.none());
+    }
+
+    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps,
+            SharedKeyboard keyboard) {
         this.home = home;
         this.tasks = tasks;
         this.screen = screen;
         this.data = data;
         this.sound = sound;
         this.apps = apps;
+        this.keyboard = keyboard;
     }
 }

@@ -100,6 +100,8 @@ final class ControlConnection implements ControlLink {
             case RESIZE_DISPLAY:
             case TOUCHPAD_SCROLL:
             case TOUCH_PAIR:
+            case EDIT_TEXT:
+            case PRESS_KEY:
             case SCRCPY_CONTROL:
             case LIST_TASKS:
             case GET_TASK_PICTURE:
@@ -162,6 +164,10 @@ final class ControlConnection implements ControlLink {
                 return true;
             case TOUCHPAD_SCROLL:
                 current.sendToChild(this, ControlMessages.touchpadScroll((TouchpadScroll) message));
+                return true;
+            case EDIT_TEXT:
+            case PRESS_KEY:
+                current.type(this, message);
                 return true;
             case RESIZE_DISPLAY:
                 return resize((ResizeDisplay) message, current);
@@ -241,13 +247,13 @@ final class ControlConnection implements ControlLink {
 
     @Override
     public void send(LinkMessage message) {
-        if (!queue.offer(Session.frame(message))) abort.run();
+        if (!queue.offer(Frames.of(message))) abort.run();
     }
 
     @Override
     public void fail(ErrorCode code, String detail) {
         Trace.log("A control connection fails with " + code + ": " + detail);
-        queue.offer(Session.frame(new Failure(code, shorten(detail))));
+        queue.offer(Frames.of(new Failure(code, shorten(detail))));
         close();
     }
 
