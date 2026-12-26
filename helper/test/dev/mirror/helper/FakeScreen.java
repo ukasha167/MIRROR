@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.BackGesture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -13,6 +14,8 @@ final class FakeScreen implements AppScreen {
     /** The tasks on the session's display. */
     List<Integer> tasks = new ArrayList<>();
     boolean hidden;
+    /** Back leads to another screen of the app. */
+    boolean previous;
     /** What the phone's own screen shows. */
     int onPhone;
     /** Thrown by every change when set. */
@@ -67,6 +70,32 @@ final class FakeScreen implements AppScreen {
     @Override
     public void goBack(int displayId) {
         call("back " + displayId);
+    }
+
+    @Override
+    public Back startBack(int displayId, BackGesture first) {
+        call("swipe " + displayId + " " + first.progress);
+        return new Back() {
+            @Override
+            public boolean showsPrevious() {
+                return previous;
+            }
+
+            @Override
+            public void move(BackGesture step) {
+                call("move " + step.progress);
+            }
+
+            @Override
+            public void commit() {
+                call("commit");
+            }
+
+            @Override
+            public void cancel() {
+                call("cancel");
+            }
+        };
     }
 
     @Override

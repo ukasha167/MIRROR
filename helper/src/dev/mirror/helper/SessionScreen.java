@@ -1,6 +1,7 @@
 package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.AppDepth;
 import dev.mirror.link.LinkMessages.AppOnPhone;
 import dev.mirror.link.LinkMessages.BackResult;
 import dev.mirror.link.LinkMessages.BarsReserved;
@@ -59,6 +60,8 @@ final class SessionScreen {
     private final Listener listener;
     /** One look waits. It will see everything that happens until it runs. */
     private final AtomicBoolean looks = new AtomicBoolean();
+    /** The swipe back from an edge of the window. */
+    final SessionBack back;
     private volatile int displayId = -1;
     private volatile boolean ended;
     /** The next look without an event. Guarded by this. */
@@ -68,6 +71,7 @@ final class SessionScreen {
     /** The Mac was told that the app in front asks for a fingerprint on the phone. */
     private boolean asks;
     private FrontApp sent;
+    private AppDepth depth;
     private static final int[] UNSURE = {-1, -1};
     private int[] bars = NO_BARS;
     /** The space that each task has now. */
@@ -90,11 +94,13 @@ final class SessionScreen {
         this.worker = worker;
         this.send = send;
         this.listener = listener;
+        back = new SessionBack(screen, this::run, this::answer);
     }
 
     /** The display exists. */
     void open(int id) {
         displayId = id;
+        back.open(id);
         run("No news about apps", () -> stopWatching = screen.watch(this::look, this::opened));
         run("No news about fingerprints", () -> stopConfirm = screen.watchConfirm(this::confirms));
         look();
@@ -102,8 +108,10 @@ final class SessionScreen {
 
     /** Another connection drives the session, and its Mac knows nothing yet. */
     void resume() {
+        back.cancel();
         run("No resume", () -> {
             sent = null;
+            depth = null;
             if (away != null) tellAway();
             if (asks) answer(new ConfirmOnPhone(true));
         });
@@ -177,6 +185,7 @@ final class SessionScreen {
         ended = true;
         lookLater(LATER_MS.length);
         worker.execute(() -> {
+            guarded("A swipe back stays", back::undo);
             guarded("Still watching", stopWatching::run);
             stopWatching = () -> {};
             guarded("Still hearing about fingerprints", stopConfirm::run);
@@ -295,6 +304,10 @@ final class SessionScreen {
         hidesLauncher = false;
         boolean isSame = sent != null && sent.app.equals(front.packageName);
         String label = front.task == 0 ? "" : isSame ? sent.label : SessionTasks.shorten(tasks.label(front.packageName));
+        // Before the news of another app: the Mac still has the last picture.
+        AppDepth now = new AppDepth(front.task, Math.min(front.screens, 0xffff));
+        if (front.task != 0 && !now.equals(depth)) answer(now);
+        depth = now;
         FrontApp message = new FrontApp(front.task, front.packageName, label, front.hidesTop, front.hidesBottom);
         if (message.equals(sent)) return;
         sent = message;
@@ -322,7 +335,7 @@ final class SessionScreen {
         }
     }
 
-    private static TaskOutcome outcome(RuntimeException e) {
+    static TaskOutcome outcome(RuntimeException e) {
         return e instanceof UnsupportedOperationException ? TaskOutcome.NOT_SUPPORTED : TaskOutcome.FAILED;
     }
 }

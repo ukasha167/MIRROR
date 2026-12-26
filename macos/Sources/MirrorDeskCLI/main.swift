@@ -41,12 +41,14 @@ import MirrorRenderer
 //                                             search field of Settings. Needs the current Mirror app on the phone
 //   swift run mirror-desk type-check moves    the same field, typed into while the session goes from USB to Wi-Fi
 //                                             and back: every key has to arrive once and in order
+//   swift run mirror-desk back-check          swipes back in Settings: the app has to follow the swipe, stay when
+//                                             it is taken back, and go back at its end
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -176,6 +178,10 @@ case "fling-check":
 case "type-check":
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await TypeCheck(adb: adb, server: makeServer(), route: args.contains("moves") ? .moves : args.contains("wifi") ? .wifi : .usb)() }
+
+case "back-check":
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await BackCheck(adb: adb, server: makeServer())() }
 
 case "switcher-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }

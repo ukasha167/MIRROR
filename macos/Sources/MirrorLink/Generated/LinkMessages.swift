@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 12
+    public static let minor: UInt8 = 13
 }
 
 /// The largest payload in bytes.
@@ -164,6 +164,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case textCaret = 102
     case hardKeyboard = 103
     case hardKeys = 104
+    case backGesture = 105
+    case appDepth = 106
+    case backTarget = 107
 
     /// The minor version that added it. Above 0, an older reader may skip it.
     public var since: UInt8 {
@@ -213,6 +216,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .textCaret: 11
         case .hardKeyboard: 12
         case .hardKeys: 12
+        case .backGesture: 13
+        case .appDepth: 13
+        case .backTarget: 13
         default: 0
         }
     }
@@ -283,6 +289,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .textCaret: .phone
         case .hardKeyboard: .phone
         case .hardKeys: .mac
+        case .backGesture: .mac
+        case .appDepth: .phone
+        case .backTarget: .phone
         }
     }
 
@@ -353,6 +362,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .textCaret: .control
         case .hardKeyboard: .control
         case .hardKeys: .control
+        case .backGesture: .control
+        case .appDepth: .control
+        case .backTarget: .control
         }
     }
 }
@@ -422,6 +434,9 @@ public enum LinkMessage: Sendable, Equatable {
     case textCaret(TextCaret)
     case hardKeyboard(HardKeyboard)
     case hardKeys(HardKeys)
+    case backGesture(BackGesture)
+    case appDepth(AppDepth)
+    case backTarget(BackTarget)
 
     public init(_ type: LinkMessageType, from reader: inout PayloadReader) throws(LinkError) {
         switch type {
@@ -489,6 +504,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .textCaret: self = .textCaret(try TextCaret(from: &reader))
         case .hardKeyboard: self = .hardKeyboard(try HardKeyboard(from: &reader))
         case .hardKeys: self = .hardKeys(try HardKeys(from: &reader))
+        case .backGesture: self = .backGesture(try BackGesture(from: &reader))
+        case .appDepth: self = .appDepth(try AppDepth(from: &reader))
+        case .backTarget: self = .backTarget(try BackTarget(from: &reader))
         }
     }
 
@@ -558,6 +576,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .textCaret(let payload): payload
         case .hardKeyboard(let payload): payload
         case .hardKeys(let payload): payload
+        case .backGesture(let payload): payload
+        case .appDepth(let payload): payload
+        case .backTarget(let payload): payload
         }
     }
 }
@@ -2180,5 +2201,84 @@ public struct HardKeys: LinkPayload {
         try writer.u8(modifiers, "modifiers")
         try writer.bool(capsLock, "capsLock")
         try writer.bytes(keys, "keys")
+    }
+}
+
+public struct BackGesture: LinkPayload {
+    public static let type = LinkMessageType.backGesture
+    public var action: TouchpadAction
+    public var fromLeft: Bool
+    public var x: UInt16
+    public var y: UInt16
+    public var progress: UInt16
+    public var goesBack: Bool
+
+    public init(action: TouchpadAction, fromLeft: Bool, x: UInt16, y: UInt16, progress: UInt16, goesBack: Bool) {
+        self.action = action
+        self.fromLeft = fromLeft
+        self.x = x
+        self.y = y
+        self.progress = progress
+        self.goesBack = goesBack
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        action = try reader.enumeration("action")
+        fromLeft = try reader.bool("fromLeft")
+        x = try reader.u16("x")
+        y = try reader.u16("y")
+        progress = try reader.u16("progress")
+        goesBack = try reader.bool("goesBack")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(action, "action")
+        try writer.bool(fromLeft, "fromLeft")
+        try writer.u16(x, "x")
+        try writer.u16(y, "y")
+        try writer.u16(progress, "progress")
+        try writer.bool(goesBack, "goesBack")
+    }
+}
+
+public struct AppDepth: LinkPayload {
+    public static let type = LinkMessageType.appDepth
+    public var task: UInt32
+    public var screens: UInt16
+
+    public init(task: UInt32, screens: UInt16) {
+        self.task = task
+        self.screens = screens
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+        screens = try reader.u16("screens")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+        try writer.u16(screens, "screens")
+    }
+}
+
+public struct BackTarget: LinkPayload {
+    public static let type = LinkMessageType.backTarget
+    public var task: UInt32
+    public var previousScreen: Bool
+
+    public init(task: UInt32, previousScreen: Bool) {
+        self.task = task
+        self.previousScreen = previousScreen
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        task = try reader.u32("task")
+        previousScreen = try reader.bool("previousScreen")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(task, "task")
+        try writer.bool(previousScreen, "previousScreen")
     }
 }

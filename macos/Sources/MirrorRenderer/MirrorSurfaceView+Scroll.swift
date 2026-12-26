@@ -19,7 +19,10 @@ extension MirrorSurfaceView {
         // The fingers pinch or turn. Android knows one gesture at a time.
         if twoFingers.isOpen, phase == .began || phase == .changed { return }
         if longPress != nil { return }
-        if phase == .began { leaveHover() }
+        if phase == .began {
+            onInput()
+            leaveHover()
+        }
         guard let (x, y, w, h) = mappedPosition(location) else { return }
         let fit = videoRect
         // Points to phone pixels, so content moves under the fingers at the same speed.

@@ -49,6 +49,7 @@ extension MirrorSurfaceView {
 
     /// The left button takes this way with Control, as everywhere on the Mac.
     func beginLongPress(_ button: LongPress.Button, _ event: NSEvent) {
+        onInput()
         leaveHover()
         scroll(.cancelled, at: event.locationInWindow, by: .zero, time: event.timestamp)
         touch(.down, at: event.locationInWindow)

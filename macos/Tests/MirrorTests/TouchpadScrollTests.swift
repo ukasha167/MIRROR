@@ -23,6 +23,7 @@ struct TouchpadScrollTests {
             switch step {
             case .scroll(let step): sent.edit { $0.append(step) }
             case .pair(let step): pairs.edit { $0.append(step) }
+            case .back: break
             }
             old.edit { $0 += messages }
         }

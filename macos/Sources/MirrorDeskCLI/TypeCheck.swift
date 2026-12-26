@@ -179,6 +179,9 @@ final class FieldNews: @unchecked Sendable {
         var field: TextField?
         var hasHardKeyboard = false
         var caret: TextCaret?
+        var back: BackResult?
+        var target: BackTarget?
+        var depth: AppDepth?
     }
 
     private let lock = NSLock()
@@ -192,6 +195,9 @@ final class FieldNews: @unchecked Sendable {
             switch event {
             case .opened(let opened): state.display = Int(opened.displayId)
             case .screen(.field(let field)): state.field = field
+            case .screen(.back(let answer)): state.back = answer
+            case .screen(.backTarget(let target)): state.target = target
+            case .screen(.depth(let depth)): state.depth = depth
             case .screen(.caret(let caret)): state.caret = caret
             case .screen(.hardKeyboard(let keyboard)): state.hasHardKeyboard = keyboard.ready
             default: break

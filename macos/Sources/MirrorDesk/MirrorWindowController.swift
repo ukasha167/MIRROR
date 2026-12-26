@@ -54,6 +54,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Without the Mac's own Home: the App Switcher opened, and the hand is still down.
     var barHasRested = false
     var screen = ScreenState()
+    /// See MirrorWindowController+Back.swift.
+    var back = BackState()
     private(set) var watch: PictureWatch?
     private var beat: PictureBeat<CVPixelBuffer>?
     /// Behind an app that is dragged up by the bar at the bottom.

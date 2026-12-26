@@ -265,7 +265,7 @@ public actor LinkSession {
         case .taskInfo, .taskList, .taskPicture, .taskResult:
             if let answer = TaskAnswer(message) { eventFeed.yield(.task(answer)) }
         case .frontApp, .phoneStatus, .barsReserved, .hiddenResult, .backResult, .openedOnPhone, .phoneStyle, .appOnPhone, .confirmOnPhone,
-             .phoneWallpaper, .textField, .textCaret, .hardKeyboard:
+             .phoneWallpaper, .textField, .textCaret, .hardKeyboard, .appDepth, .backTarget:
             if let news = ScreenNews(message) { eventFeed.yield(.screen(news)) }
         case .appEntry, .appList, .appsChanged, .appIcon, .launchResult, .uninstallResult:
             if let answer = AppAnswer(message) { eventFeed.yield(.app(answer)) }

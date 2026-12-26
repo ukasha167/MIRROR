@@ -38,6 +38,8 @@ public final class MirrorSurfaceView: NSView {
     public var onBackSwipe: ((BackSwipe) -> Void)?
     /// False: the edges belong to the app, as on Home, which has nothing to go back to.
     public var takesBackSwipes = false
+    /// Runs before a click, a key or a scroll goes to the phone.
+    public var onInput: () -> Void = {}
     // See MirrorSurfaceView+Edge.swift.
     var heldClick: HeldClick?
     var heldScroll: HeldScroll?
@@ -172,6 +174,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     func press(_ event: NSEvent) {
+        onInput()
         leaveHover()
         notePress(event)
         emitTouch(action: .down, event: event, pressure: 1.0, actionButton: ScrcpyControlEncoder.primaryButtonMask, buttons: ScrcpyControlEncoder.primaryButtonMask)
@@ -199,6 +202,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     public override func keyDown(with event: NSEvent) {
+        if !event.isARepeat { onInput() }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if flags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "v" {
             if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {

@@ -52,9 +52,7 @@ final class Session implements ChildListener {
     private boolean resumed;
     private int displayId = -1;
     private long lastHeardMs;
-    private Timers.Timer silence;
-    private Timers.Timer startLimit;
-    private Timers.Timer beat;
+    private Timers.Timer silence, startLimit, beat;
 
     Session(SessionRequest request, Timers timers, PhoneParts phone, TaskWorkers workers, Consumer<Session> onEnded) {
         this.request = request;
@@ -111,6 +109,7 @@ final class Session implements ChildListener {
         if (link != control) return;
         control = null;
         keys.release();
+        screen.back.cancel();
         video.reportTo(null);
     }
 
@@ -305,6 +304,7 @@ final class Session implements ChildListener {
             if (quietMs < HOLD_MS) {
                 if (quietMs >= SILENT_MS) {
                     closeConnections();
+                    screen.back.cancel();
                     video.unheard();
                     sound.unheard();
                 }

@@ -8,6 +8,8 @@ final class ScreenOverlay: NSView {
     let statusBar = StatusBarView()
     let homeBar = HomeBarView()
     let arrow = BackArrowView()
+    /// The screen before this one, during a swipe back.
+    let preview = BackPreviewView()
     /// Under the clock, for an app that draws there although the space is the bar's.
     let shade = ShadeView()
     private(set) var card: NSHostingView<HiddenCard>?
@@ -43,7 +45,7 @@ final class ScreenOverlay: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        for view in [shade, arrow, statusBar, homeBar] as [NSView] { addSubview(view) }
+        for view in [preview, shade, arrow, statusBar, homeBar] as [NSView] { addSubview(view) }
         shade.alphaValue = 0
         statusBar.alphaValue = 0
         homeBar.alphaValue = 0
@@ -66,6 +68,7 @@ final class ScreenOverlay: NSView {
         homeBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bottom)
         arrow.zoom = zoom
         arrow.frame = bounds
+        preview.frame = bounds
         inUse?.view.frame = bounds
         placeCard()
     }

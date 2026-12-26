@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.12
+# Mirror link protocol, version 1.13
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -182,6 +182,18 @@ New in 1.7. A helper of version 1.6 would skip these messages, so the Mac does n
 | `UninstallApp` | `UninstallResult` after Android uninstalled the app for `profile`, with its data. `detail` holds Android's words when it refused. |
 
 The Mac sends `UninstallApp` only after the user has confirmed it for this app. `AppsChanged` follows by itself.
+
+### Back while the user swipes
+
+New in 1.13. With an older helper the Mac sends the Back key when the user lets go.
+
+- **`BackGesture`** is one step of a swipe back from an edge. An app that animates its own way back follows it and shows its previous screen. For other apps nothing moves until the end.
+- `begin` asks Android what Back would do in the app in front, and `move` says how far the swipe is. `end` goes back, and `stop` takes it all back.
+- `x` and `y` are the place of the fingers in pixels of the display. `progress` goes from 0 to 65535, the whole way across. `goesBack` says whether letting go now goes back.
+- The answer to `end` is `BackResult`. When it is not `done`, nothing went back, and the Mac sends the Back key. `begin` brings `BackTarget`, and `move` and `stop` get no answer.
+- **`BackTarget`** says whether Back leads to the screen before this one in the same app, and Android would show it. The Mac then draws it from a picture that it kept. False for an app that handles Back itself, for the last screen of an app, and when nothing can go back.
+- **`AppDepth`** says how many screens (activities) the app in front has open, after each change. When the number grows, the Mac keeps its last picture of the screen that is covered now.
+- The helper cancels a swipe when the connection is lost or changes. An `end` that comes after that still goes back.
 
 ## Fingerprints
 

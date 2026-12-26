@@ -6,6 +6,7 @@ import android.graphics.Rect;
 import android.os.Binder;
 import android.os.IBinder;
 import android.view.WindowInsets;
+import dev.mirror.link.LinkMessages.BackGesture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +38,7 @@ final class AndroidScreen implements AppScreen {
             if (app == null) return AndroidTasks.isMirrorHome(info) ? Front.HOME : Front.LAUNCHER;
             int bars = shownBars(info);
             return new Front((int) Hidden.field(info, "taskId"), app, (bars & WindowInsets.Type.statusBars()) == 0,
-                (bars & WindowInsets.Type.navigationBars()) == 0);
+                (bars & WindowInsets.Type.navigationBars()) == 0, (int) Hidden.field(info, "numActivities"));
         }
         return null;
     }
@@ -118,6 +119,11 @@ final class AndroidScreen implements AppScreen {
     @Override
     public void goBack(int displayId) {
         AndroidBack.go(tasks.activityTasks(), displayId);
+    }
+
+    @Override
+    public Back startBack(int displayId, BackGesture first) {
+        return AndroidBack.start(tasks.activityTasks(), displayId, first);
     }
 
     @Override

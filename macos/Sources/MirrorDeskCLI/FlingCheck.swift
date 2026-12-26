@@ -25,7 +25,7 @@ struct FlingCheck {
             try await OwnTasks(adb: adb, serial: $0).requireClosed(Self.app)
         }
         let tasks = await OwnTasks(adb: adb, serial: temporary.phone.serial)
-        let last = LastPicture()
+        let last = NewestPicture()
         let player = LinkMediaPlayer(onPicture: { picture, _ in last.set(picture) }, onEvent: { _ in })
         var session: LinkSession?
         let went: [Way: [Int]]
@@ -55,7 +55,7 @@ struct FlingCheck {
         player.close()
     }
 
-    private func measure(_ session: LinkSession, _ serial: String, _ tasks: OwnTasks, _ last: LastPicture) async throws -> [Way: [Int]] {
+    private func measure(_ session: LinkSession, _ serial: String, _ tasks: OwnTasks, _ last: NewestPicture) async throws -> [Way: [Int]] {
         var display: Int?
         for await event in session.events {
             if case .opened(let opened) = event { display = Int(opened.displayId); break }
@@ -132,7 +132,7 @@ struct FlingCheck {
 }
 
 /// Holds the newest picture and when it came.
-private final class LastPicture: @unchecked Sendable {
+final class NewestPicture: @unchecked Sendable {
     private let lock = NSLock()
     private var newest: CVPixelBuffer?
     private var came = ContinuousClock.now
@@ -151,6 +151,6 @@ private final class LastPicture: @unchecked Sendable {
             if ContinuousClock.now - max(start, lock.withLock { came }) > quiet { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw CheckFailure("the list still moved after 5 s")
+        throw CheckFailure("the picture still moved after 5 s")
     }
 }

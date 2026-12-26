@@ -1,10 +1,12 @@
 import Foundation
 
-/// One step of a gesture with two fingers on the Mac's trackpad.
+/// One step of a gesture on the Mac's trackpad.
 public enum TrackpadStep: Equatable, Sendable {
     case scroll(TouchpadScroll)
     /// A pinch or a rotation.
     case pair(TouchPair)
+    /// A swipe back from an edge. The answer to its end comes as `ScreenNews.back`.
+    case back(BackGesture)
 }
 
 /// What the keyboard does: in the phone's text field, or as a hardware keyboard on the phone.
@@ -111,6 +113,7 @@ extension LinkSession {
                 switch step {
                 case .scroll(let message): try control.send(message)
                 case .pair(let message): try control.send(message)
+                case .back(let message): try control.send(message)
                 }
             } catch .notSupported {
                 for message in old { try control.send(ScrcpyControl(message: message)) }

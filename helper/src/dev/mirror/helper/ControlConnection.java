@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import dev.mirror.link.FrameReader;
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.BackGesture;
 import dev.mirror.link.LinkMessages.CheckUninstall;
 import dev.mirror.link.LinkMessages.CloseSession;
 import dev.mirror.link.LinkMessages.EndReason;
@@ -111,6 +112,7 @@ final class ControlConnection implements ControlLink {
             case RESERVE_BARS:
             case CHECK_HIDDEN:
             case GO_BACK:
+            case BACK_GESTURE:
             case OPEN_ON_PHONE:
             case LIST_APPS:
             case GET_APP_ICON:
@@ -191,6 +193,9 @@ final class ControlConnection implements ControlLink {
                 return true;
             case GO_BACK:
                 if (current.isUsedBy(this)) current.screen.goBack();
+                return true;
+            case BACK_GESTURE:
+                if (current.isUsedBy(this)) current.screen.back.swipe((BackGesture) message);
                 return true;
             case OPEN_ON_PHONE:
                 if (current.isDrivenBy(this)) current.screen.openOnPhone(((OpenOnPhone) message).task);

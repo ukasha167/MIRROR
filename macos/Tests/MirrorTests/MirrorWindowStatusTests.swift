@@ -49,6 +49,12 @@ struct MirrorWindowStatusTests {
         }
         func stop() { stops += 1 }
         func sendControl(_ message: Data) { sent.append(message) }
+        /// False: the helper is older than 1.13.
+        var knowsBack = false
+        private(set) var backs: [BackGesture] = []
+        func trackpad(_ step: TrackpadStep, old: [Data]) {
+            if knowsBack, case .back(let step) = step { backs.append(step) } else { old.forEach(sendControl) }
+        }
     }
 
     private let usb = PhoneEndpoint(serial: "SER1", transport: .usb, model: "Fake")

@@ -25,6 +25,7 @@ extension MirrorWindowController {
             if self?.screen.isHome == false { self?.surface.scrollWheel(with: $0) }
         }
         overlay.homeBar.onGesture = { [weak self] in self?.homeBar($0) }
+        surface.onInput = { [weak self] in self?.inputCame() }
         surface.onBackSwipe = { [weak self] in self?.backSwipe($0) }
     }
 
@@ -59,6 +60,7 @@ extension MirrorWindowController {
     /// A new session: the phone tells everything again.
     func forgetScreen() {
         screen = ScreenState()
+        forgetBack()
         watch?.reset()
         showState()
     }
@@ -69,6 +71,9 @@ extension MirrorWindowController {
         case .field(let field): return surface.received(field)
         case .caret(let caret): return surface.received(caret)
         case .hardKeyboard(let keyboard): return surface.received(keyboard)
+        case .back(let answer) where back.waits: return backAnswered(answer)
+        case .depth(let depth): return back.history.changed(depth.task, screens: Int(depth.screens))
+        case .backTarget(let target): return backLeads(target)
         case .back(let answer) where answer.outcome != .done: onStatus?("The phone did not go back: \(answer.detail)")
         case .openedOnPhone(let answer) where answer.outcome != .done: onStatus?("The app stays here: \(answer.detail)")
         default: break
@@ -151,18 +156,5 @@ extension MirrorWindowController {
         // What was under it may be nothing.
         lastApp = nil
         showHome()
-    }
-
-    // MARK: - Back
-
-    func backSwipe(_ swipe: BackSwipe) {
-        switch swipe {
-        case .moved(let fromLeft, let distance, let y, let goesBack):
-            guard overlay?.arrow.follow(fromLeft: fromLeft, distance: distance, y: y, goesBack: goesBack) == true else { return }
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-        case .ended(let goesBack):
-            overlay?.arrow.leave(goesBack: goesBack)
-            if goesBack { send(.back) }
-        }
     }
 }

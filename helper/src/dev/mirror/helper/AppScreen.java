@@ -1,5 +1,6 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.BackGesture;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -36,6 +37,23 @@ interface AppScreen {
     /** Back, without a key. */
     void goBack(int displayId);
 
+    /** The app in front of this display may show what is behind it, until the swipe ends. */
+    Back startBack(int displayId, BackGesture first);
+
+    /** A swipe back that the app follows. After an end nothing happens any more. */
+    interface Back {
+        /** Android would show the screen before this one in the same app. */
+        boolean showsPrevious();
+
+        void move(BackGesture step);
+
+        /** Goes back. */
+        void commit();
+
+        /** Everything is as before. */
+        void cancel();
+    }
+
     /**
      * Calls changed on any thread, often, after something about any app changed. Calls opened with a task that
      * was open already and that somebody opened again, on any display. The result ends both.
@@ -55,8 +73,15 @@ interface AppScreen {
         final boolean hidesTop;
         /** The same for the navigation bar. */
         final boolean hidesBottom;
+        /** How many of its screens are open, the one in front included. */
+        final int screens;
 
         Front(int task, String packageName, boolean hidesTop, boolean hidesBottom) {
+            this(task, packageName, hidesTop, hidesBottom, 1);
+        }
+
+        Front(int task, String packageName, boolean hidesTop, boolean hidesBottom, int screens) {
+            this.screens = screens;
             this.task = task;
             this.packageName = packageName;
             this.hidesTop = hidesTop;

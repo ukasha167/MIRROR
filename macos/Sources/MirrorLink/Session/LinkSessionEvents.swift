@@ -92,6 +92,10 @@ extension LinkSession {
         case caret(TextCaret)
         /// The display has a keyboard that takes `HardKeys`.
         case hardKeyboard(HardKeyboard)
+        /// How many screens the app in front has open.
+        case depth(AppDepth)
+        /// Where the swipe back that has just begun leads.
+        case backTarget(BackTarget)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -109,6 +113,8 @@ extension LinkSession {
             case .textField(let field): self = .field(field)
             case .textCaret(let caret): self = .caret(caret)
             case .hardKeyboard(let keyboard): self = .hardKeyboard(keyboard)
+            case .appDepth(let depth): self = .depth(depth)
+            case .backTarget(let target): self = .backTarget(target)
             default: return nil
             }
         }

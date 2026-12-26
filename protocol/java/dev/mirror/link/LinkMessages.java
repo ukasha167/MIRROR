@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 12;
+    public static final int MINOR = 13;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -311,7 +311,10 @@ public final class LinkMessages {
         TEXT_FIELD(101, 11, Side.PHONE, Channel.CONTROL),
         TEXT_CARET(102, 11, Side.PHONE, Channel.CONTROL),
         HARD_KEYBOARD(103, 12, Side.PHONE, Channel.CONTROL),
-        HARD_KEYS(104, 12, Side.MAC, Channel.CONTROL);
+        HARD_KEYS(104, 12, Side.MAC, Channel.CONTROL),
+        BACK_GESTURE(105, 13, Side.MAC, Channel.CONTROL),
+        APP_DEPTH(106, 13, Side.PHONE, Channel.CONTROL),
+        BACK_TARGET(107, 13, Side.PHONE, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -394,6 +397,9 @@ public final class LinkMessages {
                 case 102: return TEXT_CARET;
                 case 103: return HARD_KEYBOARD;
                 case 104: return HARD_KEYS;
+                case 105: return BACK_GESTURE;
+                case 106: return APP_DEPTH;
+                case 107: return BACK_TARGET;
                 default: return null;
             }
         }
@@ -465,6 +471,9 @@ public final class LinkMessages {
             case TEXT_CARET: return new TextCaret(reader);
             case HARD_KEYBOARD: return new HardKeyboard(reader);
             case HARD_KEYS: return new HardKeys(reader);
+            case BACK_GESTURE: return new BackGesture(reader);
+            case APP_DEPTH: return new AppDepth(reader);
+            case BACK_TARGET: return new BackTarget(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -3046,6 +3055,131 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.HARD_KEYS, modifiers, capsLock, Arrays.hashCode(keys));
+        }
+    }
+
+    public static final class BackGesture implements LinkMessage {
+        public final TouchpadAction action;
+        public final boolean fromLeft;
+        public final int x;
+        public final int y;
+        public final int progress;
+        public final boolean goesBack;
+
+        public BackGesture(TouchpadAction action, boolean fromLeft, int x, int y, int progress, boolean goesBack) {
+            this.action = action;
+            this.fromLeft = fromLeft;
+            this.x = x;
+            this.y = y;
+            this.progress = progress;
+            this.goesBack = goesBack;
+        }
+
+        BackGesture(PayloadReader reader) throws LinkException {
+            action = TouchpadAction.read(reader, "action");
+            fromLeft = reader.bool("fromLeft");
+            x = reader.u16("x");
+            y = reader.u16("y");
+            progress = reader.u16("progress");
+            goesBack = reader.bool("goesBack");
+        }
+
+        @Override public Type type() {
+            return Type.BACK_GESTURE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(action.value, "action");
+            writer.bool(fromLeft, "fromLeft");
+            writer.u16(x, "x");
+            writer.u16(y, "y");
+            writer.u16(progress, "progress");
+            writer.bool(goesBack, "goesBack");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof BackGesture)) return false;
+            BackGesture other = (BackGesture) object;
+            return Objects.equals(action, other.action)
+                && fromLeft == other.fromLeft
+                && x == other.x
+                && y == other.y
+                && progress == other.progress
+                && goesBack == other.goesBack;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.BACK_GESTURE, action, fromLeft, x, y, progress, goesBack);
+        }
+    }
+
+    public static final class AppDepth implements LinkMessage {
+        public final long task;
+        public final int screens;
+
+        public AppDepth(long task, int screens) {
+            this.task = task;
+            this.screens = screens;
+        }
+
+        AppDepth(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+            screens = reader.u16("screens");
+        }
+
+        @Override public Type type() {
+            return Type.APP_DEPTH;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+            writer.u16(screens, "screens");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AppDepth)) return false;
+            AppDepth other = (AppDepth) object;
+            return task == other.task
+                && screens == other.screens;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.APP_DEPTH, task, screens);
+        }
+    }
+
+    public static final class BackTarget implements LinkMessage {
+        public final long task;
+        public final boolean previousScreen;
+
+        public BackTarget(long task, boolean previousScreen) {
+            this.task = task;
+            this.previousScreen = previousScreen;
+        }
+
+        BackTarget(PayloadReader reader) throws LinkException {
+            task = reader.u32("task");
+            previousScreen = reader.bool("previousScreen");
+        }
+
+        @Override public Type type() {
+            return Type.BACK_TARGET;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(task, "task");
+            writer.bool(previousScreen, "previousScreen");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof BackTarget)) return false;
+            BackTarget other = (BackTarget) object;
+            return task == other.task
+                && previousScreen == other.previousScreen;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.BACK_TARGET, task, previousScreen);
         }
     }
 }
