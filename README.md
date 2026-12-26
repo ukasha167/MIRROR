@@ -52,7 +52,7 @@ make phone-check                            # locate, clipboard round trip, desk
 make companion                              # the Android companion app
 ```
 
-`scripts/package-macos.sh arm64 0.2` builds `Mirror.app`, which needs macOS 26. It sits in the Dock and shows one window in the phone's shape. The first time, connect the cable and tap Allow on the phone: it pairs by itself. The menu bar app with desk mode is a debugging tool now: `cd macos && swift run MirrorApp`.
+`scripts/package-macos.sh arm64 0.2` builds `Mirror.app`, which needs macOS 26. It sits in the Dock and shows one window in the phone's shape. The first time, connect the cable and tap Allow on the phone: it pairs by itself. Desk mode and the mirror of the phone's own screen are under Help, Debug Windows. The menu bar app with the same windows is a debugging tool now: `cd macos && swift run MirrorApp`.
 
 ## History
 
