@@ -37,7 +37,7 @@ import MirrorRenderer
 //                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
 //   swift run mirror-desk fling-check [wifi]  the same fling by a finger on the phone and by the Mac's touchpad
 //                                             events, in Settings: the list has to go as far
-//   swift run mirror-desk type-check [wifi]   Urdu, emoji, accents, Pinyin and 100 words through Mirror Keyboard, in the
+//   swift run mirror-desk type-check [wifi]   Urdu, emoji, accents, Pinyin, 100 words, held keys and long presses, in the
 //                                             search field of Settings. Needs the current Mirror app on the phone
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress

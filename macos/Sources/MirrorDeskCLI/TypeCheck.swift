@@ -5,18 +5,19 @@ import MirrorRenderer
 
 /// Types in the search field of Settings through Mirror Keyboard, and compares what the app itself says is in the
 /// field: Urdu, emoji, an accent that replaces its letter, Pinyin, and 100 words with typing errors that Backspace
-/// takes back. The same field shows what the hardware keyboard does: a key, a held key and a shortcut. Then the owner's keyboard has to be selected again. It opens no window. It searches for nothing
-/// outside the phone's settings. Replaces the phone's pairing, which `KeptPairing` puts back.
+/// takes back. The same field shows what the hardware keyboard does: a key, a held key and a shortcut. And what a
+/// long press and a hard press do, see TypeCheck+Press.swift. Then the owner's keyboard has to be selected again. It
+/// opens no window. It searches for nothing outside the phone's settings. Replaces the phone's pairing, which `KeptPairing` puts back.
 struct TypeCheck {
     let adb: AdbClient
     let server: ScrcpyServer
     let wifi: Bool
 
-    private static let search = "com.google.android.settings.intelligence"
+    static let search = "com.google.android.settings.intelligence"
     private static let mirror = "dev.mirror.companion/.keyboard.MirrorKeyboard"
     /// Faster than anybody types: 100 keys a second.
     private static let keyPause = Duration.milliseconds(10)
-    private static let (backspace, letterA, control): (UInt16, UInt16, UInt32) = (67, 29, 0x1000)
+    static let (backspace, letterA, control): (UInt16, UInt16, UInt32) = (67, 29, 0x1000)
 
     func callAsFunction() async throws {
         let temporary = try await TemporaryLink.open(adb: adb, server: server) {
@@ -103,6 +104,7 @@ struct TypeCheck {
         }
         try await expect(words, "100 words")
         try await hardKeys(session, news, front, display)
+        try await presses(session, &typist, news, front, display)
         guard news.hasCaret else { throw CheckFailure("the phone never told where the caret is") }
     }
 
@@ -147,7 +149,7 @@ struct TypeCheck {
 }
 
 /// Sends what the Mac's text input would.
-private struct Typist {
+struct Typist {
     let session: LinkSession
     private(set) var sequence: UInt32 = 0
 
@@ -169,25 +171,25 @@ private struct Typist {
 }
 
 /// The newest news about the display and its text field.
-private final class FieldNews: @unchecked Sendable {
+final class FieldNews: @unchecked Sendable {
     struct State {
         var display: Int?
         var field: TextField?
         var hasHardKeyboard = false
+        var caret: TextCaret?
     }
 
     private let lock = NSLock()
     private var state = State()
-    private var sawCaret = false
 
-    var hasCaret: Bool { lock.withLock { sawCaret } }
+    var hasCaret: Bool { lock.withLock { state.caret != nil } }
 
     func received(_ event: LinkSession.Event) {
         lock.withLock {
             switch event {
             case .opened(let opened): state.display = Int(opened.displayId)
             case .screen(.field(let field)): state.field = field
-            case .screen(.caret): sawCaret = true
+            case .screen(.caret(let caret)): state.caret = caret
             case .screen(.hardKeyboard(let keyboard)): state.hasHardKeyboard = keyboard.ready
             default: break
             }
