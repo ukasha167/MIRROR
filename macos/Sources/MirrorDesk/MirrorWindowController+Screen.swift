@@ -68,6 +68,7 @@ extension MirrorWindowController {
         switch news {
         case .field(let field): return surface.received(field)
         case .caret(let caret): return surface.received(caret)
+        case .hardKeyboard(let keyboard): return surface.received(keyboard)
         case .back(let answer) where answer.outcome != .done: onStatus?("The phone did not go back: \(answer.detail)")
         case .openedOnPhone(let answer) where answer.outcome != .done: onStatus?("The app stays here: \(answer.detail)")
         default: break

@@ -21,9 +21,10 @@ public final class MirrorSurfaceView: NSView {
     /// One step of a gesture with two fingers, and the same step as plain touches, for an older helper.
     /// When nil, `onControl` gets the touches.
     public var onTrackpad: (@Sendable (TrackpadStep, [Data]) -> Void)?
-    /// Typing in the phone's text field. See MirrorSurfaceView+Text.swift.
+    /// Typing. See MirrorSurfaceView+Text.swift and MirrorSurfaceView+Keys.swift.
     public var onText: ((TextInput) -> Void)?
     var phoneText = PhoneText()
+    var hardKeys = HardKeyState()
     /// The key press that the Mac's text input works on.
     var typedKey: NSEvent?
     /// The dots per inch of the phone's display, when the Mac chose it.
@@ -189,6 +190,7 @@ public final class MirrorSurfaceView: NSView {
             return
         }
         if phoneText.isActive { return type(event) }
+        if pressHard(event) { return }
 
         if !flags.contains(.command), !flags.contains(.control),
            let chars = event.characters, !chars.isEmpty,
@@ -210,6 +212,7 @@ public final class MirrorSurfaceView: NSView {
     /// A key that went down somewhere else, such as Return on a toolbar button, is not the phone's.
     public override func keyUp(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        send(hardKeys.release(event.keyCode))
         release(event.keyCode, meta: ScrcpyControlEncoder.androidMetaState(from: flags))
     }
 
@@ -217,6 +220,7 @@ public final class MirrorSurfaceView: NSView {
     /// user still holds goes down again with its next repeat.
     public override func flagsChanged(with event: NSEvent) {
         super.flagsChanged(with: event)
+        send(hardKeys.modifiers(event.modifierFlags, inText: phoneText.isActive))
         if Self.commandKeys.contains(event.keyCode), !event.modifierFlags.contains(.command) { releaseKeys() }
     }
 
@@ -230,6 +234,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     @objc private func releaseKeys() {
+        send(hardKeys.releaseAll())
         for key in pressedKeys.keys.sorted() { release(key) }
     }
 

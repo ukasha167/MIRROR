@@ -5,7 +5,7 @@ import MirrorLink
 /// methods with candidates such as Pinyin. macOS works on `phoneText`, and each change goes to Mirror Keyboard on
 /// the phone. Keys that edit go the same way, so that a letter and a Backspace cannot overtake each other.
 ///
-/// Without a text field, or with a helper before 1.11, the keys go to the app as before.
+/// Without a text field the keys go to the app one by one: see MirrorSurfaceView+Keys.swift.
 extension MirrorSurfaceView {
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -26,6 +26,7 @@ extension MirrorSurfaceView {
     public func forgetText() {
         if phoneText.marked != nil { inputContext?.discardMarkedText() }
         phoneText = PhoneText()
+        hardKeys = HardKeyState()
     }
 
     /// A click or another view ends the marked text and keeps its letters.
