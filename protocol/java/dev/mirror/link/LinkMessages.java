@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 8;
+    public static final int MINOR = 9;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -186,6 +186,27 @@ public final class LinkMessages {
         }
     }
 
+    public enum TouchpadAction {
+        BEGIN(0),
+        END(1),
+        MOVE(2),
+        STOP(3);
+
+        public final int value;
+
+        TouchpadAction(int value) {
+            this.value = value;
+        }
+
+        static TouchpadAction read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (TouchpadAction known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("TouchpadAction", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -242,7 +263,8 @@ public final class LinkMessages {
         CHECK_UNINSTALL(93, 7, Side.MAC, Channel.CONTROL),
         UNINSTALL_APP(94, 7, Side.MAC, Channel.CONTROL),
         UNINSTALL_RESULT(95, 7, Side.PHONE, Channel.CONTROL),
-        CONFIRM_ON_PHONE(96, 8, Side.PHONE, Channel.CONTROL);
+        CONFIRM_ON_PHONE(96, 8, Side.PHONE, Channel.CONTROL),
+        TOUCHPAD_SCROLL(97, 9, Side.MAC, Channel.CONTROL);
 
         public final int value;
         /** The minor version that added it. Above 0, an older reader may skip it. */
@@ -317,6 +339,7 @@ public final class LinkMessages {
                 case 94: return UNINSTALL_APP;
                 case 95: return UNINSTALL_RESULT;
                 case 96: return CONFIRM_ON_PHONE;
+                case 97: return TOUCHPAD_SCROLL;
                 default: return null;
             }
         }
@@ -380,6 +403,7 @@ public final class LinkMessages {
             case UNINSTALL_APP: return new UninstallApp(reader);
             case UNINSTALL_RESULT: return new UninstallResult(reader);
             case CONFIRM_ON_PHONE: return new ConfirmOnPhone(reader);
+            case TOUCHPAD_SCROLL: return new TouchpadScroll(reader);
             default: throw new AssertionError("no reader for " + type);
         }
     }
@@ -2561,6 +2585,71 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.CONFIRM_ON_PHONE, asks);
+        }
+    }
+
+    public static final class TouchpadScroll implements LinkMessage {
+        public final TouchpadAction action;
+        public final int x;
+        public final int y;
+        public final int width;
+        public final int height;
+        public final long dx;
+        public final long dy;
+        public final long timeMs;
+
+        public TouchpadScroll(TouchpadAction action, int x, int y, int width, int height, long dx, long dy, long timeMs) {
+            this.action = action;
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.dx = dx;
+            this.dy = dy;
+            this.timeMs = timeMs;
+        }
+
+        TouchpadScroll(PayloadReader reader) throws LinkException {
+            action = TouchpadAction.read(reader, "action");
+            x = reader.u16("x");
+            y = reader.u16("y");
+            width = reader.u16("width");
+            height = reader.u16("height");
+            dx = reader.u32("dx");
+            dy = reader.u32("dy");
+            timeMs = reader.u64("timeMs");
+        }
+
+        @Override public Type type() {
+            return Type.TOUCHPAD_SCROLL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(action.value, "action");
+            writer.u16(x, "x");
+            writer.u16(y, "y");
+            writer.u16(width, "width");
+            writer.u16(height, "height");
+            writer.u32(dx, "dx");
+            writer.u32(dy, "dy");
+            writer.u64(timeMs, "timeMs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof TouchpadScroll)) return false;
+            TouchpadScroll other = (TouchpadScroll) object;
+            return Objects.equals(action, other.action)
+                && x == other.x
+                && y == other.y
+                && width == other.width
+                && height == other.height
+                && dx == other.dx
+                && dy == other.dy
+                && timeMs == other.timeMs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.TOUCHPAD_SCROLL, action, x, y, width, height, dx, dy, timeMs);
         }
     }
 }

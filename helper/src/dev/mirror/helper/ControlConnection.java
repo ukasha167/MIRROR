@@ -24,6 +24,7 @@ import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SetBitRate;
 import dev.mirror.link.LinkMessages.SetVideoPaused;
 import dev.mirror.link.LinkMessages.TaskCommand;
+import dev.mirror.link.LinkMessages.TouchpadScroll;
 import dev.mirror.link.LinkMessages.UninstallApp;
 import java.io.IOException;
 import java.util.UUID;
@@ -96,6 +97,7 @@ final class ControlConnection implements ControlLink {
             case SET_VIDEO_PAUSED:
             case OPEN_HOME:
             case RESIZE_DISPLAY:
+            case TOUCHPAD_SCROLL:
             case SCRCPY_CONTROL:
             case LIST_TASKS:
             case GET_TASK_PICTURE:
@@ -152,6 +154,9 @@ final class ControlConnection implements ControlLink {
                 return true;
             case OPEN_HOME:
                 current.openHome(this);
+                return true;
+            case TOUCHPAD_SCROLL:
+                current.sendToChild(this, ControlMessages.touchpadScroll((TouchpadScroll) message));
                 return true;
             case RESIZE_DISPLAY:
                 return resize((ResizeDisplay) message, current);

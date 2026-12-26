@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 8 },
+  "version": { "major": 1, "minor": 9 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3 },
@@ -13,7 +13,8 @@
     "EndReason": { "closedByMac": 1, "macSilent": 2, "stoppedOnPhone": 3, "displayLost": 4, "helperStopping": 5 },
     "HomeOutcome": { "opened": 1, "notInstalled": 2, "failed": 3 },
     "TaskAction": { "bringToFront": 1, "end": 2 },
-    "TaskOutcome": { "done": 1, "notOnDisplay": 2, "notSupported": 3, "failed": 4 }
+    "TaskOutcome": { "done": 1, "notOnDisplay": 2, "notSupported": 3, "failed": 4 },
+    "TouchpadAction": { "begin": 0, "end": 1, "move": 2, "stop": 3 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -120,6 +121,9 @@
     { "name": "UninstallResult", "type": 95, "since": 7, "channel": "control", "from": "phone", "fields": [
       ["request", "u32"], ["outcome", "TaskOutcome"], ["detail", "string"] ] },
     { "name": "ConfirmOnPhone", "type": 96, "since": 8, "channel": "control", "from": "phone", "fields": [
-      ["asks", "bool"] ] }
+      ["asks", "bool"] ] },
+    { "name": "TouchpadScroll", "type": 97, "since": 9, "channel": "control", "from": "mac", "fields": [
+      ["action", "TouchpadAction"], ["x", "u16"], ["y", "u16"], ["width", "u16"], ["height", "u16"],
+      ["dx", "u32"], ["dy", "u32"], ["timeMs", "u64"] ] }
   ]
 }

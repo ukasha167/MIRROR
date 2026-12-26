@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.6
+# Mirror link protocol, version 1.9
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -188,6 +188,16 @@ The Mac sends `UninstallApp` only after the user has confirmed it for this app. 
 New in 1.8. An older Mac skips it.
 
 - **`ConfirmOnPhone`** says that the app in front asks for a fingerprint or a face, and with `asks` false that this is over. Android shows the question on the phone's own screen, which may be off. A question for the PIN alone brings no message.
+
+## Touchpad
+
+New in 1.9. An older helper gets the scroll as a finger that drags, in `ScrcpyControl`.
+
+- **`TouchpadScroll`** is one step of a scroll with two fingers. The helper gives it to scrcpy-server, which makes the same events as Android does for a real touchpad.
+- `x` and `y` say where the pointer is, in a picture of `width` by `height`. They count for `begin` and `stop`.
+- `dx` and `dy` say how far the content moves with this step, right and down, in 1/256 of a pixel. They are signed: two's complement in the `u32`.
+- `timeMs` is when the Mac saw the fingers move, on the Mac's own clock since its start. The server keeps the distances between the times, so the network does not change the speed of a fling.
+- `stop` ends a scroll without a fling. With no scroll open, it stops a list that still flings, because the fingers rest on the touchpad.
 
 ## Wallpaper
 

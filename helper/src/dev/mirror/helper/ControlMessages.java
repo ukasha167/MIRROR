@@ -1,5 +1,7 @@
 package dev.mirror.helper;
 
+import dev.mirror.link.LinkMessages.TouchpadScroll;
+
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -34,7 +36,8 @@ import java.nio.charset.StandardCharsets;
 final class ControlMessages {
     private static final int LARGEST = 1 << 18;
     private static final int START_APP = 16;
-    /** 122 to 127 exist only in our fork. The helper alone sends 122 to 126, so the Mac may not. */
+    /** 121 to 127 exist only in our fork. The helper alone sends 121 to 126, so the Mac may not. */
+    private static final byte TOUCHPAD_SCROLL = 121;
     private static final byte SOUND_ON_PHONE = 122;
     private static final byte RESIZE_DISPLAY = 123;
     private static final byte SET_VIDEO_BIT_RATE = 124;
@@ -58,6 +61,21 @@ final class ControlMessages {
     static byte[] resizeDisplay(int width, int height, int dpi) {
         return ByteBuffer.allocate(7).put(RESIZE_DISPLAY).putShort((short) width).putShort((short) height)
             .putShort((short) dpi).array();
+    }
+
+    /**
+     * One step of a scroll with two fingers. Byte 1 is the action, then i32 x, i32 y, u16 width, u16 height, f32 dx, f32 dy, u64 time
+     * in ms: 30 bytes.
+     */
+    static byte[] touchpadScroll(TouchpadScroll step) {
+        return ByteBuffer.allocate(30).put(TOUCHPAD_SCROLL).put((byte) step.action.value).putInt(step.x).putInt(step.y)
+            .putShort((short) step.width).putShort((short) step.height)
+            .putFloat(pixels(step.dx)).putFloat(pixels(step.dy)).putLong(step.timeMs).array();
+    }
+
+    /** From 1/256 of a pixel, signed, in a u32. */
+    private static float pixels(long value) {
+        return (int) value / 256f;
     }
 
     static byte[] setVideoBitRate(int bitsPerSecond) {
@@ -87,8 +105,8 @@ final class ControlMessages {
     static boolean showsUse(byte[] message) {
         switch (message[0]) {
             case 0: case 1: case 3: case 4: case START_APP: return true;
-            // Byte 1 is the action. 0 is a finger that goes down.
-            case 2: return message[1] == 0;
+            // Byte 1 is the action. 0 is a finger that goes down, or a scroll that begins.
+            case 2: case TOUCHPAD_SCROLL: return message[1] == 0;
             default: return false;
         }
     }

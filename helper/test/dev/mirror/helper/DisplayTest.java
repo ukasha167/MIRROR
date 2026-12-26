@@ -1,7 +1,6 @@
 package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessage;
-import dev.mirror.link.LinkMessages;
 import dev.mirror.link.LinkMessages.Channel;
 import dev.mirror.link.LinkMessages.ErrorCode;
 import dev.mirror.link.LinkMessages.Failure;
@@ -14,7 +13,10 @@ import dev.mirror.link.LinkMessages.Ping;
 import dev.mirror.link.LinkMessages.Pong;
 import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.SessionOpened;
+import dev.mirror.link.LinkMessages.TouchpadAction;
+import dev.mirror.link.LinkMessages.TouchpadScroll;
 import dev.mirror.link.LinkMessages.Welcome;
+import dev.mirror.link.LinkMessages;
 import java.util.List;
 
 /** The size of the phone's own screen, and a new size for a session's display. */
@@ -37,6 +39,26 @@ public final class DisplayTest {
         });
     }
 
+    public static void aTouchpadScrollGoesToTheChild() throws Exception {
+        ConnectionTest.withHelper(test -> {
+            TestMac.Link control = test.mac.control();
+            open(test, control);
+            // 1.5 pixels to the left and 2 down.
+            control.send(new TouchpadScroll(TouchpadAction.MOVE, 260, 1026, 1080, 2340, 0xffff_fe80L, 512, 0x0102_0304L));
+            control.send(new Ping(1, 1));
+            control.next(Pong.class);
+            Check.equal(new byte[] {121, 2, 0, 0, 1, 4, 0, 0, 4, 2, 4, 0x38, 9, 0x24, (byte) 0xbf, (byte) 0xc0, 0, 0,
+                0x40, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4}, test.starter.last().last(121));
+        });
+    }
+
+    public static void onlyTheBeginOfAScrollShowsUse() {
+        for (TouchpadAction action : TouchpadAction.values()) {
+            byte[] message = ControlMessages.touchpadScroll(new TouchpadScroll(action, 1, 1, 10, 10, 0, 0, 0));
+            Check.equal(action == TouchpadAction.BEGIN, ControlMessages.showsUse(message));
+        }
+    }
+
     public static void aSizeOutsideTheLimitsIsRefused() throws Exception {
         for (ResizeDisplay bad : new ResizeDisplay[] {new ResizeDisplay(63, 1000, 240), new ResizeDisplay(1000, 8193, 240),
                 new ResizeDisplay(1000, 1000, 0), new ResizeDisplay(1000, 1000, 1001)}) {
@@ -53,7 +75,8 @@ public final class DisplayTest {
     }
 
     public static void whatIsAboutADisplayNeedsASession() throws Exception {
-        for (LinkMessage message : List.of(new OpenHome(), new ListTasks(1), new GetTaskPicture(1, 11), new ResizeDisplay(674, 1462, 262))) {
+        for (LinkMessage message : List.of(new OpenHome(), new ListTasks(1), new GetTaskPicture(1, 11), new ResizeDisplay(674, 1462, 262),
+                new TouchpadScroll(TouchpadAction.BEGIN, 1, 1, 10, 10, 0, 0, 0))) {
             ConnectionTest.withHelper(test -> {
                 TestMac.Link control = test.mac.control();
                 control.send(message);

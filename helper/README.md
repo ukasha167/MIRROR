@@ -23,7 +23,7 @@ All in `/data/local/tmp/mirror-helper/`. The helper sets the directory to mode 0
 | `phone.key`, `phone.crt` | Helper, at the first start | The phone's key (PKCS #8) and certificate (DER) |
 | `server-*.jar` | Helper | One session's copy of `scrcpy-server`, deleted when the session is up |
 
-`scrcpy-server` has to come from our fork at commit `10cac2be` or later: a stock or older one ends the session at the first message it does not know.
+`scrcpy-server` has to come from our fork at commit `84f9add4` or later: a stock or older one ends the session at the first message it does not know.
 
 `adb push` replaces a file by a new one, so the Mac may push `helper.jar` and `scrcpy-server` while a helper runs.
 
