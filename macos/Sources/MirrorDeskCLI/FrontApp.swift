@@ -29,7 +29,7 @@ struct FrontApp {
     static func loop(_ command: String, while package: String, on display: Int) -> String {
         """
         front() { case "$(dumpsys activity activities | sed -n "/^Display #\(display) /,/^Display #/p" | \
-        grep topResumedActivity= | head -n 1)" in *" \(package)/"*) return 0;; esac; return 1; }; \
+        grep topResumedActivity= | grep -vF " \(PhoneApps.corner) " | head -n 1)" in *" \(package)/"*) return 0;; esac; return 1; }; \
         while front; do \(command); done; echo "\(stopped)"
         """
     }

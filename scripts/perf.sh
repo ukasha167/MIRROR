@@ -38,9 +38,10 @@ fi
 
 activities() { $ADB -s $SERIAL shell dumpsys activity activities }
 
-# front <display>, with the activities as input: succeeds when $APP is in front there.
+# front <display>, with the activities as input: succeeds when $APP is in front there. Mirror's own
+# corner for drags lies above every app and does not count.
 front() {
-  sed -n "/^Display #$1 /,/^Display #/p" | grep topResumedActivity= | head -n 1 | grep -q " $APP/"
+  sed -n "/^Display #$1 /,/^Display #/p" | grep topResumedActivity= | grep -v ' dev.mirror.companion/.share.CornerActivity ' | head -n 1 | grep -q " $APP/"
 }
 
 # tasks <display>, with the activities as input: the numbers of $APP's tasks there, front first.
@@ -156,7 +157,7 @@ window() {
   # It looks before each swipe and stops when another app, such as a call, comes to the front
   # (FrontApp.swift has the same look). The first swipe goes down: up answers a call on many phones.
   $ADB -s $SERIAL shell "front() { case \"\$(dumpsys activity activities | sed -n '/^Display #$id /,/^Display #/p' |
-      grep topResumedActivity= | head -n 1)\" in *' $APP/'*) return 0;; esac; return 1; }
+      grep topResumedActivity= | grep -v ' dev.mirror.companion/.share.CornerActivity ' | head -n 1)\" in *' $APP/'*) return 0;; esac; return 1; }
     while front; do input -d $id swipe 500 300 500 900 180; front || break; input -d $id swipe 500 900 500 300 180; done" >/dev/null 2>&1 &
   SCROLL=$!
   sleep 2

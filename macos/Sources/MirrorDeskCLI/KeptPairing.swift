@@ -19,8 +19,9 @@ struct KeptPairing {
 
     let adb: AdbClient
 
-    /// Runs `check`, and exits with its problem after the pairing is back.
-    func around(_ check: () async throws -> Void) async {
+    /// Runs `check`, and exits with its problem after the pairing is back. `locked` is false for a check that shows
+    /// nothing and needs the clipboard, which Android closes with the lock.
+    func around(locked: Bool = true, _ check: () async throws -> Void) async {
         var problem: String?
         var serial: String?
         do {
@@ -29,7 +30,9 @@ struct KeptPairing {
                 throw CheckFailure("no phone on the cable")
             }
             // The apps of a check would come up under the owner's fingers.
-            guard try await run(Self.isLocked, phone.serial) else { throw CheckFailure("the phone is unlocked, so nothing ran. Lock it and run this again.") }
+            guard try await run(Self.isLocked, phone.serial) == locked else {
+                throw CheckFailure(locked ? "the phone is unlocked, so nothing ran. Lock it and run this again." : "the phone is locked, so nothing ran. Unlock it and run this again.")
+            }
             serial = phone.serial
             guard try await run(Self.keep, phone.serial) else { throw CheckFailure("could not put the pairing aside, so nothing ran") }
             try await check()

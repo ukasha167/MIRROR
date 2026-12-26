@@ -2,7 +2,8 @@ import Foundation
 @testable import MirrorDeskCLI
 import Testing
 
-/// Runs the phone's loop in this Mac's shell, with stand-ins for `dumpsys` and `input`.
+/// Runs the phone's loop in this Mac's shell, with stand-ins for `dumpsys` and `input`. Mirror's corner for drags lies
+/// above the app each time, and does not count.
 struct FrontAppTests {
     /// Runs the loop. Look number n sees the n-th of `fronts` on display 57, and nothing after the last.
     private func run(_ fronts: [String], elsewhere: String = "com.example/.Other") throws -> [Substring] {
@@ -14,6 +15,7 @@ struct FrontAppTests {
             Display #5 (activities from top to bottom):
                 topResumedActivity=ActivityRecord{a1 u0 \(elsewhere) t1}
             Display #57 (activities from top to bottom):
+                topResumedActivity=ActivityRecord{d4 u0 dev.mirror.companion/.share.CornerActivity t4}
                 topResumedActivity=ActivityRecord{b2 u0 \(front) t2}
             Display #0 (activities from top to bottom):
                 topResumedActivity=ActivityRecord{c3 u0 \(elsewhere) t3}
