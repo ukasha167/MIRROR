@@ -35,12 +35,14 @@ import MirrorRenderer
 //   swift run mirror-desk frames-check [wifi] [60|120] [seconds]  missed frames while Settings scrolls
 //                                             over the new link, 20 s if not given.
 //                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
+//   swift run mirror-desk fling-check [wifi]  the same fling by a finger on the phone and by the Mac's touchpad
+//                                             events, in Settings: the list has to go as far
 //   swift run mirror-desk snapshot <component> <png> [WxH/DPI [bars]]  picture of one activity on a virtual display
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | snapshot <component> <png> [WxH/DPI [bars]] | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -162,6 +164,10 @@ case "frames-check":
     await KeptPairing(adb: adb).around {
         try await FramesCheck(adb: adb, server: makeServer(), wifi: args.contains("wifi"), rate: UInt8(rate), seconds: seconds)()
     }
+
+case "fling-check":
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await FlingCheck(adb: adb, server: makeServer(), wifi: args.contains("wifi"))() }
 
 case "switcher-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
