@@ -1,7 +1,7 @@
 import AppKit
 import MirrorLink
 
-/// Two fingers on the trackpad, and the mouse wheel.
+/// Two fingers on the trackpad: scroll, pinch and rotate. And the mouse wheel.
 extension MirrorSurfaceView {
     public override func scrollWheel(with event: NSEvent) {
         if edgeScrolled(event) { return }
@@ -46,15 +46,23 @@ extension MirrorSurfaceView {
         }
     }
 
-    public override func magnify(with event: NSEvent) {
-        guard let (x, y, w, h) = mappedPosition(from: event) else { return }
-        let phase: PinchTranslator.Phase
+    public override func magnify(with event: NSEvent) { move(.pinch, by: event.magnification, event) }
+
+    public override func rotate(with event: NSEvent) { move(.rotation, by: CGFloat(event.rotation), event) }
+
+    private func move(_ gesture: TwoFingers.Gesture, by amount: CGFloat, _ event: NSEvent) {
+        let phase: TwoFingers.Phase
         if event.phase.contains(.began) { phase = .began }
         else if event.phase.contains(.ended) || event.phase.contains(.cancelled) { phase = .ended }
         else { phase = .changed }
-        let fingers = pinch.handle(phase: phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)),
-                                   magnification: event.magnification)
-        for finger in fingers {
+        move(gesture, phase, at: event.locationInWindow, by: amount)
+    }
+
+    /// `location` in the window.
+    package func move(_ gesture: TwoFingers.Gesture, _ phase: TwoFingers.Phase, at location: CGPoint, by amount: CGFloat) {
+        guard let (x, y, w, h) = mappedPosition(location) else { return }
+        if let density = density?() { twoFingers.density = CGFloat(density) }
+        for finger in twoFingers.handle(gesture, phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)), amount: amount) {
             onControl?(ScrcpyControlEncoder.injectTouch(
                 action: finger.action, pointerId: finger.pointerId,
                 x: Int32(finger.point.x.rounded()), y: Int32(finger.point.y.rounded()),

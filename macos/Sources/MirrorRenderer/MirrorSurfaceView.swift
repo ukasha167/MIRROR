@@ -14,13 +14,15 @@ public final class MirrorSurfaceView: NSView {
     public var videoSize: CGSize = .zero {
         didSet {
             scroll.screen = videoSize
-            pinch.screen = videoSize
+            twoFingers.screen = videoSize
         }
     }
     public var onControl: (@Sendable (Data) -> Void)?
     /// One step of a scroll with two fingers, and the same step as a finger that drags, for an older helper.
     /// When nil, `onControl` gets the finger.
     public var onScroll: (@Sendable (TouchpadScroll, [Data]) -> Void)?
+    /// The dots per inch of the phone's display, when the Mac chose it.
+    public var density: (() -> Int?)?
     /// Files dropped on the view. When nil, the view refuses drops.
     public var onDropFiles: (([URL]) -> Void)?
     /// A swipe back from an edge. The window draws the arrow and goes back.
@@ -33,7 +35,7 @@ public final class MirrorSurfaceView: NSView {
     // See MirrorSurfaceView+Scroll.swift.
     var scroll = TrackpadScrollTranslator(screen: .zero)
     var touchpad = TouchpadScroller()
-    var pinch = PinchTranslator(screen: .zero)
+    var twoFingers = TwoFingers(screen: .zero)
     /// The keys that the phone holds down: the Mac's key code and Android's.
     private var pressedKeys: [UInt16: Int32] = [:]
 

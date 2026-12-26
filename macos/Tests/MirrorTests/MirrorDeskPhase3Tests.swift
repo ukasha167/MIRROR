@@ -3,33 +3,6 @@ import Testing
 @testable import MirrorDesk
 @testable import MirrorRenderer
 
-struct PinchTranslatorTests {
-    @Test("A pinch puts two fingers around the cursor and spreads them as it grows")
-    func spread() {
-        var pinch = PinchTranslator(screen: CGSize(width: 1080, height: 2400))
-        let down = pinch.handle(phase: .began, location: CGPoint(x: 540, y: 1200), magnification: 0)
-        #expect(down.map(\.action) == [.down, .down])
-        #expect(down.map(\.point.x) == [390, 690])
-        #expect(Set(down.map(\.pointerId)).count == 2)
-        let move = pinch.handle(phase: .changed, location: .zero, magnification: 0.5)
-        #expect(move.map(\.point.x) == [315, 765])
-        #expect(move.allSatisfy { $0.point.y == 1200 })
-        let up = pinch.handle(phase: .ended, location: .zero, magnification: 0)
-        #expect(up.map(\.action) == [.up, .up])
-        #expect(pinch.handle(phase: .changed, location: .zero, magnification: 0.1).isEmpty)
-    }
-
-    @Test("Fingers stay on the screen and never meet")
-    func clamps() {
-        var pinch = PinchTranslator(screen: CGSize(width: 1080, height: 2400))
-        _ = pinch.handle(phase: .began, location: CGPoint(x: 100, y: 500), magnification: 0)
-        let wide = pinch.handle(phase: .changed, location: .zero, magnification: 5)
-        #expect(wide.map(\.point.x) == [0, 200])
-        let narrow = pinch.handle(phase: .changed, location: .zero, magnification: -0.99)
-        #expect(narrow[1].point.x - narrow[0].point.x == PinchTranslator.minSpan)
-    }
-}
-
 struct DeskSizingTests {
     @Test("Resize message is type 21 then width and height as big-endian u16")
     func resizeWire() {

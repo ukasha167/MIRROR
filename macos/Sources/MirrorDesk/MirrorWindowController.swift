@@ -260,6 +260,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         let session = self.session
         surface.onControl = { session.sendControl($0) }
         surface.onScroll = { session.scroll($0, old: $1) }
+        surface.density = { [weak self] in
+            guard case .desk(_, _, let dpi) = self?.currentMode else { return nil }
+            return dpi
+        }
         surface.onDropFiles = { [weak self] urls in self?.onDropFiles?(urls) }
         connectFrames()
         session.onEvent = { [weak self] event in
