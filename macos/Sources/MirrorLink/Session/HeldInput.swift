@@ -14,9 +14,17 @@ struct HeldInput: Sendable {
         case apps(AppRequest)
         /// `old` goes to a helper that does not know `ResizeDisplay`.
         case resize(ResizeDisplay, old: Data)
+        /// `old` goes to a helper that does not know `TouchpadScroll`: the same as a finger that drags.
+        case scroll(TouchpadScroll, old: [Data])
 
         var isResize: Bool { if case .resize = self { true } else { false } }
-        var size: Int { if case .control(let data) = self { data.count } else { 0 } }
+        var size: Int {
+            switch self {
+            case .control(let data): data.count
+            case .scroll(_, let old): 32 + old.reduce(0) { $0 + $1.count }
+            default: 0
+            }
+        }
     }
 
     private var messages: [(time: Duration, input: Input)] = []

@@ -1,4 +1,5 @@
 import AppKit
+import MirrorLink
 import QuartzCore
 
 /// Shows the phone's picture and turns mouse, trackpad and keyboard events into control messages.
@@ -17,6 +18,9 @@ public final class MirrorSurfaceView: NSView {
         }
     }
     public var onControl: (@Sendable (Data) -> Void)?
+    /// One step of a scroll with two fingers, and the same step as a finger that drags, for an older helper.
+    /// When nil, `onControl` gets the finger.
+    public var onScroll: (@Sendable (TouchpadScroll, [Data]) -> Void)?
     /// Files dropped on the view. When nil, the view refuses drops.
     public var onDropFiles: (([URL]) -> Void)?
     /// A swipe back from an edge. The window draws the arrow and goes back.
@@ -26,8 +30,10 @@ public final class MirrorSurfaceView: NSView {
     // See MirrorSurfaceView+Edge.swift.
     var heldClick: HeldClick?
     var heldScroll: HeldScroll?
-    private var scroll = TrackpadScrollTranslator(screen: .zero)
-    private var pinch = PinchTranslator(screen: .zero)
+    // See MirrorSurfaceView+Scroll.swift.
+    var scroll = TrackpadScrollTranslator(screen: .zero)
+    var touchpad = TouchpadScroller()
+    var pinch = PinchTranslator(screen: .zero)
     /// The keys that the phone holds down: the Mac's key code and Android's.
     private var pressedKeys: [UInt16: Int32] = [:]
 
@@ -154,67 +160,6 @@ public final class MirrorSurfaceView: NSView {
         ScrcpyControlEncoder.backOrScreenOnTap().forEach { onControl?($0) }
     }
 
-    public override func scrollWheel(with event: NSEvent) {
-        if edgeScrolled(event) { return }
-        scroll(Self.phase(of: event), at: event.locationInWindow, by: CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY))
-    }
-
-    /// `location` in the window, `delta` in points or, for a mouse wheel, in lines.
-    package func scroll(_ phase: TrackpadScrollTranslator.Phase, at location: CGPoint, by delta: CGVector) {
-        guard let (x, y, w, h) = mappedPosition(location) else { return }
-        let fit = videoRect
-        // Points to phone pixels, so content moves under the fingers at the same speed.
-        let scale = fit.width > 0 ? CGFloat(w) / fit.width : 1
-        let outputs = scroll.handle(
-            phase: phase,
-            location: CGPoint(x: CGFloat(x), y: CGFloat(y)),
-            delta: CGVector(dx: delta.dx * scale, dy: delta.dy * scale),
-            wheelDelta: delta
-        )
-        for output in outputs {
-            switch output {
-            case .touch(let action, let p):
-                onControl?(ScrcpyControlEncoder.injectTouch(
-                    action: action, pointerId: TrackpadScrollTranslator.fingerPointerId,
-                    x: Int32(p.x.rounded()), y: Int32(p.y.rounded()), screenWidth: w, screenHeight: h,
-                    pressure: action == .up ? 0 : 1, actionButton: 0, buttons: 0))
-            case .wheel(let dx, let dy, let p):
-                onControl?(ScrcpyControlEncoder.injectScroll(
-                    x: Int32(p.x), y: Int32(p.y), screenWidth: w, screenHeight: h,
-                    horizontalScroll: dx, verticalScroll: dy))
-            }
-        }
-    }
-
-    public override func magnify(with event: NSEvent) {
-        guard let (x, y, w, h) = mappedPosition(from: event) else { return }
-        let phase: PinchTranslator.Phase
-        if event.phase.contains(.began) { phase = .began }
-        else if event.phase.contains(.ended) || event.phase.contains(.cancelled) { phase = .ended }
-        else { phase = .changed }
-        let fingers = pinch.handle(phase: phase, location: CGPoint(x: CGFloat(x), y: CGFloat(y)),
-                                   magnification: event.magnification)
-        for finger in fingers {
-            onControl?(ScrcpyControlEncoder.injectTouch(
-                action: finger.action, pointerId: finger.pointerId,
-                x: Int32(finger.point.x.rounded()), y: Int32(finger.point.y.rounded()),
-                screenWidth: w, screenHeight: h,
-                pressure: finger.action == .up ? 0 : 1, actionButton: 0, buttons: 0))
-        }
-    }
-
-    static func phase(of event: NSEvent) -> TrackpadScrollTranslator.Phase {
-        if !event.momentumPhase.isEmpty { return .momentum }
-        let p = event.phase
-        // mayBegin means fingers rest without moving; pressing then would read as a tap.
-        if p.contains(.mayBegin) { return .momentum }
-        if p.contains(.began) { return .began }
-        if p.contains(.changed) { return .changed }
-        if p.contains(.ended) { return .ended }
-        if p.contains(.cancelled) { return .cancelled }
-        return .none
-    }
-
     /// Where the video sits inside the view (the layer letterboxes with `.resizeAspect`).
     var videoRect: CGRect {
         guard !fillsView, videoSize.width > 0, videoSize.height > 0 else { return bounds }
@@ -286,9 +231,9 @@ public final class MirrorSurfaceView: NSView {
         onControl?(ScrcpyControlEncoder.injectTouch(action: action, x: x, y: y, screenWidth: w, screenHeight: h, pressure: pressure, actionButton: actionButton, buttons: buttons))
     }
 
-    private func mappedPosition(from event: NSEvent) -> (Int32, Int32, UInt16, UInt16)? { mappedPosition(event.locationInWindow) }
+    func mappedPosition(from event: NSEvent) -> (Int32, Int32, UInt16, UInt16)? { mappedPosition(event.locationInWindow) }
 
-    private func mappedPosition(_ location: CGPoint) -> (Int32, Int32, UInt16, UInt16)? {
+    func mappedPosition(_ location: CGPoint) -> (Int32, Int32, UInt16, UInt16)? {
         let wInt = Int(videoSize.width.rounded())
         let hInt = Int(videoSize.height.rounded())
         guard wInt > 0, hInt > 0, bounds.width > 0, bounds.height > 0 else { return nil }

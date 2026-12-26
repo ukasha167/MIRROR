@@ -18,6 +18,8 @@ public struct TrackpadScrollTranslator: Sendable {
         case none
         /// macOS momentum after the fingers lift.
         case momentum
+        /// Fingers rest on the trackpad without moving.
+        case rest
     }
 
     public enum Output: Equatable, Sendable {
@@ -39,17 +41,9 @@ public struct TrackpadScrollTranslator: Sendable {
     private var start: CGPoint?
     private var current: CGPoint = .zero
 
-    private enum Axis { case undecided, sideways, upright, free }
-    private var axis = Axis.undecided
-    /// Everything the fingers moved since they came down.
-    private var travel = CGVector.zero
+    private var lane = ScrollLane()
     /// The finger lifted at the side edge. The rest of this scroll does nothing.
     private var isSpent = false
-
-    /// Phone pixels before the axis is decided. Android waits longer than this before it scrolls.
-    static let decision: CGFloat = 8
-    /// The tangent of 35 degrees: a scroll closer than that to an axis keeps to it.
-    private static let slant: CGFloat = 0.7
 
     public init(screen: CGSize) {
         self.screen = screen
@@ -63,7 +57,8 @@ public struct TrackpadScrollTranslator: Sendable {
     ///   - wheelDelta: the raw deltas, used only for mouse wheel events.
     public mutating func handle(phase: Phase, location: CGPoint, delta: CGVector, wheelDelta: CGVector) -> [Output] {
         switch phase {
-        case .momentum:
+        // A finger that rests on the screen would read as a tap.
+        case .momentum, .rest:
             return []
         case .none:
             guard wheelDelta.dx != 0 || wheelDelta.dy != 0 else { return [] }
@@ -73,7 +68,7 @@ public struct TrackpadScrollTranslator: Sendable {
             let point = clamp(location)
             start = point
             current = point
-            (axis, travel) = (.undecided, .zero)
+            lane = ScrollLane()
             out.append(.touch(.down, point))
             return out
         case .changed:
@@ -82,7 +77,7 @@ public struct TrackpadScrollTranslator: Sendable {
                 // Missed the began event (cursor entered mid-gesture); start here.
                 return handle(phase: .began, location: location, delta: .zero, wheelDelta: .zero)
             }
-            guard let step = straightened(delta) else { return [] }
+            guard let step = lane.step(delta) else { return [] }
             let next = CGPoint(x: current.x + step.dx, y: current.y + step.dy)
             if next == current { return [] }
             if inside(next) {
@@ -91,7 +86,7 @@ public struct TrackpadScrollTranslator: Sendable {
             }
             // Edge reached: lift, then press again at the first point and keep going.
             let lifted = clamp(next)
-            if axis == .sideways {
+            if lane.axis == .sideways {
                 (start, isSpent) = (nil, true)
                 return [.touch(.move, lifted), .touch(.up, lifted)]
             }
@@ -99,26 +94,6 @@ public struct TrackpadScrollTranslator: Sendable {
             return [.touch(.move, lifted), .touch(.up, lifted), .touch(.down, origin)]
         case .ended, .cancelled:
             return finish()
-        }
-    }
-
-    /// The part of `delta` along the axis of this scroll. Nil while the axis is open: the movement so
-    /// far then comes with the next step.
-    private mutating func straightened(_ delta: CGVector) -> CGVector? {
-        travel = CGVector(dx: travel.dx + delta.dx, dy: travel.dy + delta.dy)
-        let across = abs(travel.dx), along = abs(travel.dy)
-        var step = delta
-        if axis == .undecided {
-            guard max(across, along) >= Self.decision else { return nil }
-            axis = along <= across * Self.slant ? .sideways : across <= along * Self.slant ? .upright : .free
-            step = travel
-        } else if (axis == .sideways && along > across) || (axis == .upright && across > along) {
-            axis = .free
-        }
-        switch axis {
-        case .sideways: return CGVector(dx: step.dx, dy: 0)
-        case .upright: return CGVector(dx: 0, dy: step.dy)
-        case .undecided, .free: return step
         }
     }
 

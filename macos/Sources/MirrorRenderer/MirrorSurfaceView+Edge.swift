@@ -15,6 +15,7 @@ extension MirrorSurfaceView {
     struct HeldScroll {
         var swipe: EdgeSwipe
         let start: CGPoint
+        let time: TimeInterval
     }
 
     /// A finger that rests is a long press, and the phone has to feel it.
@@ -82,7 +83,7 @@ extension MirrorSurfaceView {
         let point = convert(event.locationInWindow, from: nil)
         switch Self.phase(of: event) {
         case .began:
-            heldScroll = swipe(at: point).map { HeldScroll(swipe: $0, start: event.locationInWindow) }
+            heldScroll = swipe(at: point).map { HeldScroll(swipe: $0, start: event.locationInWindow, time: event.timestamp) }
             return heldScroll != nil
         case .changed:
             guard var held = heldScroll else { return false }
@@ -95,8 +96,8 @@ extension MirrorSurfaceView {
                 return true
             case .pass:
                 heldScroll = nil
-                scroll(.began, at: held.start, by: .zero)
-                scroll(.changed, at: held.start, by: held.swipe.travel)
+                scroll(.began, at: held.start, by: .zero, time: held.time)
+                scroll(.changed, at: held.start, by: held.swipe.travel, time: event.timestamp)
                 return true
             }
         case .ended, .cancelled:
@@ -104,7 +105,7 @@ extension MirrorSurfaceView {
             heldScroll = nil
             if held.swipe.isBack { onBackSwipe?(.ended(goesBack: held.swipe.goesBack && event.phase.contains(.ended))) }
             return true
-        case .none, .momentum:
+        case .none, .momentum, .rest:
             return false
         }
     }

@@ -165,6 +165,20 @@ struct LinkWindowSessionTests {
         #expect(sent.count == 3 && (minor == 2 || sent[1] == .resizeDisplay(size)))
     }
 
+    @Test("A scroll goes out in order with the input. An older helper gets a finger that drags", arguments: [8, 9])
+    func scroll(minor: UInt8) async throws {
+        await phone.change { $0.minor = minor }
+        try await start()
+        let step = TouchpadScroll(action: .begin, x: 1, y: 2, width: 10, height: 20, dx: 0, dy: 0, timeMs: 7)
+        session.sendControl(Data([1]))
+        session.scroll(step, old: [Data([5]), Data([6])])
+        session.sendControl(Data([2]))
+        #expect(await linkEventually { await phone.input.last == Data([2]) })
+        #expect(await phone.input == (minor == 8 ? [1, 5, 6, 2] : [1, 2]).map { Data([$0]) })
+        let sent = await phone.received.filter { [.scrcpyControl, .touchpadScroll].contains($0.payload.messageType) }
+        #expect(minor == 8 || sent.count == 3 && sent[1] == .touchpadScroll(step))
+    }
+
     @Test("Questions about the apps go out in order with the input, and the answers come back")
     func tasks() async throws {
         let app = TaskInfo(request: 1, task: 11, app: "com.example.app", label: "App", visible: true, hasPicture: true)

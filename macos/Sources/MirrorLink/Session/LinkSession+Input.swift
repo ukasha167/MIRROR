@@ -44,6 +44,12 @@ extension LinkSession {
         try sendInput(.resize(size, old: old))
     }
 
+    /// One step of a scroll with two fingers, in order with the other input. A helper that is too old gets
+    /// the scrcpy control messages `old` instead.
+    public func scroll(_ step: TouchpadScroll, old: [Data]) throws(LinkFailure) {
+        try sendInput(.scroll(step, old: old))
+    }
+
     private func sendInput(_ input: HeldInput.Input) throws(LinkFailure) {
         if held != nil {
             held?.add(input, now: clock.now)
@@ -76,6 +82,12 @@ extension LinkSession {
                 try control.send(size)
             } catch .notSupported {
                 try control.send(ScrcpyControl(message: old))
+            }
+        case .scroll(let step, let old):
+            do throws(LinkFailure) {
+                try control.send(step)
+            } catch .notSupported {
+                for message in old { try control.send(ScrcpyControl(message: message)) }
             }
         }
     }

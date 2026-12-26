@@ -31,6 +31,9 @@ public protocol WindowSession: AnyObject, Sendable {
     func sendControl(_ message: Data)
     /// Gives the virtual display another size and density, in order with `sendControl`.
     func resize(_ size: ResizeDisplay)
+    /// One step of a scroll with two fingers, in order with `sendControl`. `old` is the same step as a finger
+    /// that drags, for a phone that does not know touchpads.
+    func scroll(_ step: TouchpadScroll, old: [Data])
     /// Stops the pictures, not the sound, and starts them again. It holds until the session ends.
     func pauseVideo(_ isPaused: Bool)
     /// Brings Mirror Home to the front of the display, in order with `sendControl`. The event
@@ -51,6 +54,8 @@ extension WindowSession {
     public var hasHome: Bool { false }
     public var hasTasks: Bool { false }
     public var hasApps: Bool { false }
+    /// Over adb there is no helper that knows it.
+    public func scroll(_ step: TouchpadScroll, old: [Data]) { old.forEach(sendControl) }
     /// Over adb there is no such message.
     public func pauseVideo(_ isPaused: Bool) {}
     public func openHome() {}
