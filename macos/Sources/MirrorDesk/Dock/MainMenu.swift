@@ -30,7 +30,7 @@ enum MainMenu {
     static func make(for dock: DockController) -> NSMenu {
         let menu = NSMenu()
         let window = submenu("Window", in: windowItems(dock))
-        for each in [submenu("Mirror", in: appItems(dock)), submenu("Phone", in: phoneItems(dock)), submenu("View", in: viewItems(dock)),
+        for each in [submenu("Mirror", in: appItems(dock)), submenu("Edit", in: editItems()), submenu("Phone", in: phoneItems(dock)), submenu("View", in: viewItems(dock)),
                      window, submenu("Help", in: helpItems(dock))] { menu.addItem(each) }
         NSApp?.windowsMenu = window.submenu
         return menu
@@ -64,6 +64,16 @@ enum MainMenu {
             .separator(),
             standard("Quit Mirror", #selector(NSApplication.terminate(_:)), "q"),
         ]
+    }
+
+    /// Command-C and the like are not here: the phone's text field gets those keys itself.
+    private static func editItems() -> [NSMenuItem] {
+        let emoji = #selector(NSApplication.orderFrontCharacterPalette(_:))
+        // The shortcut that newer keyboards have on them.
+        let globe = standard("Emoji & Symbols", emoji, "e", .function)
+        globe.isHidden = true
+        globe.allowsKeyEquivalentWhenHidden = true
+        return [standard("Emoji & Symbols", emoji, " ", [.control, .command]), globe]
     }
 
     private static func phoneItems(_ dock: DockController) -> [NSMenuItem] {

@@ -194,6 +194,16 @@ struct DockAppTests {
         #expect(debug.count == 2 && debug.allSatisfy { !$0.validateMenuItem($0) && $0.state == .off })
     }
 
+    @Test("Control-Command-Space and Globe-E open the emoji window: macOS leaves both to the Edit menu")
+    func emoji() throws {
+        let edit = try #require(MainMenu.make(for: dock()).items.first { $0.title == "Edit" }?.submenu)
+        let items = edit.items.filter { $0.action == #selector(NSApplication.orderFrontCharacterPalette(_:)) }
+        #expect(items.contains { $0.keyEquivalent == " " && $0.keyEquivalentModifierMask == [.control, .command] })
+        #expect(items.contains { $0.keyEquivalent == "e" && $0.keyEquivalentModifierMask == .function && $0.allowsKeyEquivalentWhenHidden })
+        // The phone's text input takes these. A menu command that finds no target would keep them from it.
+        for key in ["c", "x", "v", "a", "z"] { #expect(!edit.items.contains { $0.keyEquivalent == key }) }
+    }
+
     @Test("Details for a report hold no serial and no address")
     func details() {
         let dock = dock()
