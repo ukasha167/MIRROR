@@ -261,6 +261,7 @@ extension MirrorWindowController {
     /// The Home button, Cmd-1 and a click on the bar.
     func macHomePressed() {
         guard let macHome else { return }
+        closeQuickSettings()
         forgetAway()
         if switcher?.isShown == true { return leaveDeck() }
         switcher?.cancel()
@@ -273,6 +274,7 @@ extension MirrorWindowController {
     /// Cmd-3.
     func openSearch() {
         guard isMacHomeActive, connect?.screen == nil else { return }
+        closeQuickSettings()
         if homeScene != .home || switcher?.isShown == true { macHomePressed() }
         macHome?.openList(typing: "")
     }

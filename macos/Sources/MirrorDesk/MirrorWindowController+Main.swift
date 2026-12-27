@@ -186,7 +186,10 @@ extension MirrorWindowController {
             macHome?.veilUp()
         }
         connect.show(screen)
-        if screen != nil { closeDrawer() }
+        if screen != nil {
+            closeDrawer()
+            closeQuickSettings()
+        }
         if screen != nil {
             if window.firstResponder === surface || (window.firstResponder as? NSView)?.isDescendant(of: chrome.picture) == true {
                 window.makeFirstResponder(nil)

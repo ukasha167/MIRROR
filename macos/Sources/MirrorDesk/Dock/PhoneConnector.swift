@@ -24,6 +24,8 @@ final class PhoneConnector {
     let clock: any LinkClock
     /// The time of day, for the history.
     let today: () -> Date
+    let authPolicy: () -> SessionAuthPolicy
+    var isUnlocked = false
     var history: SessionHistory
     let addresses: any SavedPhoneStore
     private let looks: SavedLook
@@ -70,11 +72,12 @@ final class PhoneConnector {
     /// a phone joined its Wi-Fi.
     nonisolated static let retryPauses: [Duration] = [.seconds(3), .seconds(5), .seconds(10), .seconds(20), .seconds(30)]
 
-    /// Only the app itself passes `resetUsb`, so that no test touches a real cable.
+    /// Only the app itself passes `resetUsb` and `authPolicy`, so that no test touches a real cable or UserDefaults.
     init(looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
          clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() },
-         today: @escaping () -> Date = { Date() }, resetUsb: @escaping @Sendable () async -> Bool = { false }) {
-        (self.today, history) = (today, SessionHistory(folder: looks.folder))
+         today: @escaping () -> Date = { Date() }, authPolicy: @escaping () -> SessionAuthPolicy = { .whileUnlocked },
+         resetUsb: @escaping @Sendable () async -> Bool = { false }) {
+        (self.today, self.authPolicy, history) = (today, authPolicy, SessionHistory(folder: looks.folder))
         self.resetUsb = resetUsb
         (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
@@ -191,13 +194,7 @@ final class PhoneConnector {
     /// A session may start now.
     var wantsSession: Bool {
         if case .step = facts.setUp { return false }
-        return facts.isReachable && !facts.isPaused && facts.failures < ConnectFacts.mostFailures
-    }
-
-    /// The Mac's screen was locked, or unlocked.
-    func pause(_ isPaused: Bool) {
-        if !isPaused { waitFromNow() }
-        change { $0.isPaused = isPaused }
+        return facts.isReachable && !facts.isPaused && !facts.needsUnlock && facts.failures < ConnectFacts.mostFailures
     }
 
     func report(problem: String?) { change { $0.problem = problem } }
@@ -226,9 +223,11 @@ final class PhoneConnector {
                 }
                 waitFromNow()
                 hasFreshLook = false
+                isUnlocked = true
                 change {
                     $0.pairsByItself = true
                     $0.failure = nil
+                    $0.needsUnlock = false
                     $0.setUp = $0.session == .live ? .done : .pictures
                 }
                 if facts.setUp == .done { finishSetUp() }
@@ -267,12 +266,16 @@ final class PhoneConnector {
         saved = nil
         sameNetworkAt = nil
         paired = nil
+        isUnlocked = false
         isForgetting = true
         change {
             $0.phone = nil
             $0.isReachable = false
             $0.pairsByItself = $0.cable == .none
             $0.setUp = nil
+            $0.needsUnlock = false
+            $0.isUnlocking = false
+            $0.unlockError = nil
             $0.failures = 0
             $0.failure = nil
         }

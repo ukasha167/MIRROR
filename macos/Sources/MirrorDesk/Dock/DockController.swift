@@ -19,6 +19,12 @@ public final class DockController: NSObject, NSApplicationDelegate {
     private var transfers: AnyCancellable?
     private var networks: AnyCancellable?
     private var watchers: [any NSObjectProtocol] = []
+    private var workspaceWatchers: [any NSObjectProtocol] = []
+    private var appWatchers: [any NSObjectProtocol] = []
+    private var isScreenLocked = false
+    private var isMacAsleep = false
+    let idle: IdleWatch
+    private let authenticate: @Sendable (String) async -> AuthOutcome
     var settings: NSWindow?
     private(set) lazy var model = DockModel(self)
     private var statusItem: StatusItem?
@@ -34,14 +40,21 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     public override convenience init() {
         MirrorWindowController.homeStore = { .standard }
-        self.init(desk: DeskController(), connector: PhoneConnector(resetUsb: UsbReset.run))
+        self.init(
+            desk: DeskController(),
+            connector: PhoneConnector(authPolicy: { SessionAuthPolicy.load() }, resetUsb: UsbReset.run),
+            authenticate: LocalAuthenticator.unlock)
         keepClipboardChoice()
     }
 
     /// Tests give parts that touch no phone.
-    init(desk: DeskController, connector: PhoneConnector) {
-        (self.desk, self.connector) = (desk, connector)
+    init(desk: DeskController, connector: PhoneConnector,
+         authenticate: @escaping @Sendable (String) async -> AuthOutcome = { _ in .unlocked },
+         idleTimeout: Duration = IdleWatch.timeout) {
+        (self.desk, self.connector, self.authenticate) = (desk, connector, authenticate)
+        idle = IdleWatch(clock: connector.clock, limit: idleTimeout)
         super.init()
+        idle.onIdle = { [weak self] in self?.pause(.idle) }
         desk.onTools = { [weak self] adb, server in self?.found(adb: adb, server: server) }
         desk.onProblem = { [weak self] in self?.connector.report(problem: $0) }
         desk.onLink = { [weak self] service, adb in
@@ -78,7 +91,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
             if let text, text.hasPrefix("Wi-Fi: ") { Task { @MainActor in self?.explain(words("Wi-Fi on this network"), String(text.dropFirst(7))) } }
         }
         statusItem = StatusItem(self)
-        watchLock()
+        watchLockAndSleep()
     }
 
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -90,6 +103,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     public func applicationWillTerminate(_ notification: Notification) {
         savePlace()
+        idle.stop()
         usb?.stop()
         connector.stop()
     }
@@ -101,11 +115,13 @@ public final class DockController: NSObject, NSApplicationDelegate {
             if window.window.isMiniaturized { window.window.deminiaturize(nil) }
             window.window.makeKeyAndOrderFront(nil)
             NSApp?.activate()
+            if connector.facts.needsUnlock, !connector.facts.isUnlocking { unlock() }
             return
         }
         makeWindow().showMain(at: savedPlace, from: origin)
         connector.isWatched = true
-        window?.restartIfLost()
+        connector.prepareUnlock()
+        if connector.facts.needsUnlock { unlock() } else { window?.restartIfLost() }
     }
 
     /// Makes the window and shows nothing yet.
@@ -125,7 +141,12 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
         window.onLost = { [weak self] in self?.lost() }
         window.mayStart = { [weak self] in self?.connector.wantsSession ?? false }
-        window.onSession = { [weak self] in self?.connector.sessionChanged($0) }
+        window.onSession = { [weak self] state in
+            self?.connector.sessionChanged(state)
+            self?.idle.setActive(state == .live)
+        }
+        window.window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
+        window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
         window.onPhoneStatus = { [weak self] in self?.model.update() }
         window.wallpaperNumber = { [weak self] in self?.connector.saved?.wallpaperNumber ?? 0 }
         window.onWallpaper = { [weak self] in self?.connector.wallpaperCame($0) }
@@ -151,9 +172,11 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     private func windowClosed() {
         savePlace()
+        idle.setActive(false)
         lastApp = window?.lastApp
         window = nil
         connector.isWatched = false
+        connector.clearUnlock()
         connector.sessionChanged(.none)
     }
 
@@ -176,21 +199,82 @@ public final class DockController: NSObject, NSApplicationDelegate {
         Task { await desk.refresh() }
     }
 
-    // MARK: - Lock and sleep
+    // MARK: - Lock, sleep and authentication
 
-    /// A locked Mac shows nothing, so the phone should not work for it. After the unlock it connects again.
-    private func watchLock() {
-        let center = DistributedNotificationCenter.default()
+    /// A locked or sleeping Mac shows nothing, so the phone should not work for it.
+    private func watchLockAndSleep() {
+        let distributed = DistributedNotificationCenter.default()
         for (name, locks) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
-            watchers.append(center.addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.pause(locks) }
+            watchers.append(distributed.addObserver(forName: .init(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.screenLockChanged(locks) }
             })
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (name, sleeps) in [(NSWorkspace.willSleepNotification, true), (NSWorkspace.didWakeNotification, false)] {
+            workspaceWatchers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.sleepChanged(sleeps) }
+            })
+        }
+        appWatchers.append(NotificationCenter.default.addObserver(forName: SessionAuthPolicy.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.authPolicyChanged() }
+        })
+    }
+
+    func screenLockChanged(_ isLocked: Bool) {
+        isScreenLocked = isLocked
+        if isLocked {
+            pause(.locked)
+        } else if !isMacAsleep, connector.facts.pause == .locked || connector.facts.pause == .asleep {
+            resumeFromPause()
         }
     }
 
+    func sleepChanged(_ isAsleep: Bool) {
+        isMacAsleep = isAsleep
+        if isAsleep {
+            if !isScreenLocked { pause(.asleep) }
+        } else if !isScreenLocked, connector.facts.pause == .asleep {
+            resumeFromPause()
+        }
+    }
+
+    func pause(_ reason: ConnectFacts.Pause) {
+        idle.setActive(false)
+        connector.pause(reason)
+        window?.endSession()
+    }
+
     func pause(_ isPaused: Bool) {
-        connector.pause(isPaused)
-        if isPaused { window?.endSession() } else { tryAgain() }
+        if isPaused { pause(.locked) } else { resumeFromPause() }
+    }
+
+    func resumeFromPause() {
+        connector.pause(nil)
+        if connector.facts.needsUnlock {
+            if connector.isWatched { unlock() }
+        } else {
+            tryAgain()
+        }
+    }
+
+    func unlock() {
+        guard connector.beginUnlock() else { return }
+        let reason = words("view your phone in Mirror")
+        Task { [weak self, authenticate] in
+            let outcome = await authenticate(reason)
+            self?.finishUnlock(outcome)
+        }
+    }
+
+    private func finishUnlock(_ outcome: AuthOutcome) {
+        connector.finishUnlock(outcome)
+        if outcome == .unlocked { tryAgain() }
+    }
+
+    private func authPolicyChanged() {
+        guard connector.facts.session != .live else { return }
+        connector.prepareUnlock()
+        if !connector.facts.needsUnlock { window?.restartIfLost() }
     }
 
     // MARK: - Commands
@@ -215,7 +299,8 @@ public final class DockController: NSObject, NSApplicationDelegate {
         switch action {
         case .tryAgain: tryAgain()
         case .pair: pair()
-        case .resume: pause(false)
+        case .resume: resumeFromPause()
+        case .unlock: unlock()
         case .copyDetails: copyDetails()
         case .help(let help): explain(help)
         case .allowLocalNetwork:

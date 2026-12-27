@@ -27,6 +27,7 @@ extension MirrorWindowController {
         overlay.homeBar.onGesture = { [weak self] in self?.homeBar($0) }
         surface.onInput = { [weak self] in self?.inputCame() }
         surface.onBackSwipe = { [weak self] in self?.backSwipe($0) }
+        prepareQuickSettings()
     }
 
     /// Right over or under the picture.
@@ -60,6 +61,7 @@ extension MirrorWindowController {
     /// A new session: the phone tells everything again.
     func forgetScreen() {
         screen = ScreenState()
+        quickSettings?.reset()
         forgetBack()
         watch?.reset()
         showState()
@@ -74,6 +76,7 @@ extension MirrorWindowController {
         case .back(let answer) where back.waits: return backAnswered(answer)
         case .depth(let depth): return back.history.changed(depth.task, screens: Int(depth.screens))
         case .backTarget(let target): return backLeads(target)
+        case .quickSettings(let state): return receivedQuickSettings(state)
         case .back(let answer) where answer.outcome != .done: onStatus?("The phone did not go back: \(answer.detail)")
         case .openedOnPhone(let answer) where answer.outcome != .done:
             onStatus?("The app stays here: \(answer.detail)")

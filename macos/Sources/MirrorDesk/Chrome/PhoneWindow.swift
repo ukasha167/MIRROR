@@ -5,6 +5,8 @@ import AppKit
 final class PhoneWindow: NSWindow {
     /// Returns true when it used the key.
     var onShortcut: (NSEvent) -> Bool = { _ in false }
+    /// Called on interactive clicks, keys, scrolls and trackpad gestures to reset the idle timer.
+    var onUserActivity: () -> Void = {}
     /// The buttons that stand in for the title bar's.
     weak var buttons: WindowButtons?
 
@@ -23,6 +25,16 @@ final class PhoneWindow: NSWindow {
         // frame, which nearly doubles the GPU time.
         hasShadow = false
         collectionBehavior = [.fullScreenPrimary]
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown, .scrollWheel, .magnify, .rotate:
+            onUserActivity()
+        default:
+            break
+        }
+        super.sendEvent(event)
     }
 
     /// Views first, then the window's own shortcuts, then the main menu.

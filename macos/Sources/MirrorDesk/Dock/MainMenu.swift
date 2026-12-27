@@ -86,7 +86,8 @@ enum MainMenu {
         return [
             button(words("Home"), "1", .home), button(words("App Switcher"), "2", .recents),
             CommandItem(words("Search"), "3", if: hasPicture) { [weak dock] in dock?.perform(.search) },
-            button(words("Recent Files"), "4", .shelf),
+            button(words("Quick Settings"), "4", .quickSettings),
+            button(words("Recent Files"), "5", .shelf),
             button(words("Back"), "[", .back),
             CommandItem(words("Send Files..."), "o", if: hasPicture) { [weak dock] in dock?.chooseFiles() },
             CommandItem(words("Open App on Phone"), if: { [weak dock] in dock?.window?.canOpenOnPhone ?? false }) { [weak dock] in dock?.window?.openFrontOnPhone() },

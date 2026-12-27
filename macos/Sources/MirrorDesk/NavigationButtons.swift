@@ -6,13 +6,14 @@
 /// `WindowShortcut` reads the keys. Home and App switcher also have its symbols.
 enum NavigationButtons {
     enum Button: CaseIterable {
-        case back, home, recents, shelf, notifications, apps
+        case back, home, recents, quickSettings, shelf, notifications, apps
 
         var symbol: String {
             switch self {
             case .back: "arrowtriangle.backward"
             case .home: "square.grid.3x3"
             case .recents: "square.stack"
+            case .quickSettings: "switch.2"
             case .shelf: "photo.on.rectangle"
             case .notifications: "bell"
             case .apps: "magnifyingglass"
@@ -24,6 +25,7 @@ enum NavigationButtons {
             case .back: words("Back")
             case .home: words("Home")
             case .recents: words("App switcher")
+            case .quickSettings: words("Quick settings")
             case .shelf: words("Recent files")
             case .notifications: words("Notifications")
             case .apps: words("Open an app")
@@ -35,6 +37,7 @@ enum NavigationButtons {
             case .back: "b"
             case .home: "h"
             case .recents: "s"
+            case .quickSettings: "4"
             case .shelf: "r"
             case .notifications: "n"
             case .apps: "k"
@@ -46,7 +49,8 @@ enum NavigationButtons {
             switch self {
             case .home: "1"
             case .recents: "2"
-            case .shelf: "4"
+            case .quickSettings: "4"
+            case .shelf: "5"
             case .back, .notifications, .apps: nil
             }
         }

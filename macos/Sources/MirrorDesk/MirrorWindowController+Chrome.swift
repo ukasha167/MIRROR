@@ -44,6 +44,7 @@ extension MirrorWindowController {
     }
 
     func perform(_ shortcut: WindowShortcut) {
+        onUserActivity()
         switch shortcut {
         case .button(let button): send(button)
         case .search: openSearch()

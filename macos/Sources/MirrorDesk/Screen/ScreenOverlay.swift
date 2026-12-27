@@ -12,6 +12,8 @@ final class ScreenOverlay: NSView {
     let preview = BackPreviewView()
     /// Under the clock, for an app that draws there although the space is the bar's.
     let shade = ShadeView()
+    /// Floating Liquid Glass Quick Settings sheet (Cmd-4 or toolbar button).
+    let quickSettings = QuickSettingsHostView()
     private(set) var card: NSHostingView<HiddenCard>?
     private(set) var confirm: NSHostingView<ConfirmCard>?
     private(set) var inUse: (task: UInt32, view: InUseView)?
@@ -45,7 +47,7 @@ final class ScreenOverlay: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        for view in [preview, shade, arrow, statusBar, homeBar] as [NSView] { addSubview(view) }
+        for view in [preview, shade, arrow, statusBar, homeBar, quickSettings] as [NSView] { addSubview(view) }
         shade.alphaValue = 0
         statusBar.alphaValue = 0
         homeBar.alphaValue = 0
@@ -69,6 +71,8 @@ final class ScreenOverlay: NSView {
         arrow.zoom = zoom
         arrow.frame = bounds
         preview.frame = bounds
+        quickSettings.topInset = top
+        quickSettings.frame = bounds
         inUse?.view.frame = bounds
         placeCard()
     }

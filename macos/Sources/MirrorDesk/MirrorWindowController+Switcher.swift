@@ -49,6 +49,7 @@ extension MirrorWindowController {
 
     /// The Recents button.
     func toggleSwitcher() {
+        closeQuickSettings()
         guard let switcher, !lacksTasks else {
             if apps.overview != nil { apps.overview = nil } else { showOverview() }
             return

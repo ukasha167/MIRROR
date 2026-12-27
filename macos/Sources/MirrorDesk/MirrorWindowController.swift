@@ -16,8 +16,9 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     /// Called on any thread for each frame, as it goes on screen.
     public var onFrame: (@Sendable () -> Void)? { didSet { connectFrames() } }
     public var onDropFiles: (([URL]) -> Void)?
-    /// The session ended. The owner should look for the phone and call `use(_:)` or
-    /// `restartIfLost()`.
+    /// User interacted with the window (click, key, scroll, shortcut, or file drop).
+    var onUserActivity: () -> Void = {}
+    /// The session ended. The owner should look for the phone and call `use(_:)` or `restartIfLost()`.
     public var onLost: (() -> Void)?
     /// Desk launcher: the user asked for an app in its own window.
     public var onOpenAppWindow: ((PhoneApp) -> Void)?
@@ -186,7 +187,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         usesHome = app == nil && self.session.hasHome
         let edges = isMain ? ChromeEdges.sheet : .pill
         window = PhoneWindow(picture: CGSize(width: 400, height: 800), edges: edges)
-        buttons = isMain ? [.home, .recents, .shelf] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
+        buttons = isMain ? [.home, .recents, .quickSettings, .shelf] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
         chrome = ChromeView(buttons: buttons, edges: edges)
         super.init()
         window.title = app?.name ?? (isDesk && !isPhone ? words("\(phone.model) desk") : phone.model)
@@ -209,7 +210,6 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         NSApp.activate()
         startSession()
     }
-
     public func close() { window.close() }
 
     // MARK: - Layout
@@ -223,10 +223,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         view.translatesAutoresizingMaskIntoConstraints = false
         parent.addSubview(view)
         NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
-            view.topAnchor.constraint(equalTo: parent.topAnchor),
-            view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: parent.leadingAnchor), view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            view.topAnchor.constraint(equalTo: parent.topAnchor), view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
         ])
     }
 
@@ -275,9 +273,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
             return dpi
         }
         connectFrames()
-        session.onEvent = { [weak self] event in
-            Task { @MainActor in self?.received(event) }
-        }
+        session.onEvent = { [weak self] event in Task { @MainActor in self?.received(event) } }
     }
 
     private func showStatus() {
@@ -294,7 +290,10 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // MARK: - Buttons
 
     func send(_ button: NavigationButtons.Button) {
+        onUserActivity()
+        if button == .quickSettings { return toggleQuickSettings() }
         if button == .shelf { return toggleShelf() }
+        if button == .back, quickSettings?.isOpen == true { return closeQuickSettings() }
         if button == .back, isOnMacHome { return switcher?.isShown == true ? switcher!.close(.back) : macHome!.closeOverlays() }
         if isDesk, deskHandles(button) { return }
         switch button {
@@ -303,7 +302,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         case .home: press(.home)
         case .recents: press(.appSwitch)
         case .notifications: session.sendControl(ScrcpyControlEncoder.expandNotificationPanel())
-        case .apps, .shelf: break
+        case .apps, .shelf, .quickSettings: break
         }
     }
 

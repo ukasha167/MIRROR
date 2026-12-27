@@ -105,6 +105,25 @@ struct SharingPane: View {
     }
 }
 
+struct PrivacyPane: View {
+    @AppStorage(SessionAuthPolicy.key) private var policy = SessionAuthPolicy.everyTime.rawValue
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(words("Require Touch ID or password"), selection: $policy) {
+                    Text(words("Every time")).tag(SessionAuthPolicy.everyTime.rawValue)
+                    Text(words("While this Mac is unlocked")).tag(SessionAuthPolicy.whileUnlocked.rawValue)
+                }
+            } footer: {
+                SettingsNote(words("Mirror asks for Touch ID or your Mac password before showing the phone. Sessions end when this Mac locks or sleeps, and pause after 10 minutes without use."))
+            }
+        }
+        .settingsPane()
+        .onChange(of: policy) { NotificationCenter.default.post(name: SessionAuthPolicy.didChange, object: nil) }
+    }
+}
+
 struct AdvancedPane: View {
     @ObservedObject var model: DockModel
     @State private var asks = false

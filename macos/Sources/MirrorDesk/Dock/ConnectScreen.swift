@@ -8,7 +8,7 @@ struct ConnectScreen: Equatable, Sendable {
     enum Background: Equatable, Sendable { case wallpaper, glass, picture }
 
     enum Action: Equatable, Sendable {
-        case tryAgain, pair, resume, copyDetails, allowLocalNetwork
+        case tryAgain, pair, resume, unlock, copyDetails, allowLocalNetwork
         case help(Help)
 
         var label: String {
@@ -16,6 +16,7 @@ struct ConnectScreen: Equatable, Sendable {
             case .tryAgain: words("Try Again")
             case .pair: words("Pair This Phone")
             case .resume: words("Resume")
+            case .unlock: words("Unlock")
             case .copyDetails: words("Copy Details")
             case .allowLocalNetwork: words("Open Settings")
             case .help(.charging): words("Show Me How")
@@ -60,8 +61,18 @@ struct ConnectScreen: Equatable, Sendable {
             self = .broken(problem)
         } else if let setUp = facts.setUp {
             self = .settingUp(setUp, facts)
-        } else if facts.isPaused {
-            self.init(symbol: "pause.circle", title: words("Paused"), text: words("Mirror stopped while this Mac was locked."), action: .resume)
+        } else if let pause = facts.pause {
+            let reason = switch pause {
+            case .locked: words("Mirror stopped while this Mac was locked.")
+            case .asleep: words("Mirror stopped while this Mac slept.")
+            case .idle: words("Mirror paused after 10 minutes without use.")
+            }
+            self.init(symbol: "pause.circle", title: words("Paused"), text: reason, action: .resume)
+        } else if facts.needsUnlock, let name = facts.phone {
+            let text = facts.unlockError ?? (facts.isUnlocking
+                ? words("Confirm with Touch ID or your Mac password.")
+                : words("Use Touch ID or your Mac password to view your phone."))
+            self.init(symbol: "touchid", title: words("Unlock \(name)"), text: text, action: facts.isUnlocking ? nil : .unlock)
         } else if facts.session == .live {
             return nil
         } else if facts.session == .broken, facts.waited < Self.quiet {

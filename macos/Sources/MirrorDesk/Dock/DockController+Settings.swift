@@ -5,7 +5,10 @@ import MirrorRenderer
 extension DockController {
     static let toolbarKey = "MirrorWindow.toolbar"
     static let clipboardKey = "Clipboard.sync"
-    static let settingKeys = [toolbarKey, clipboardKey, StatusItem.key, MotionSettings.key, ScrollSettings.directionKey, ScrollSettings.speedKey]
+    static let settingKeys = [
+        toolbarKey, clipboardKey, StatusItem.key, MotionSettings.key,
+        ScrollSettings.directionKey, ScrollSettings.speedKey, SessionAuthPolicy.key,
+    ]
 
     func showSettings() {
         let settings = self.settings ?? SettingsWindow.make(model)
@@ -20,6 +23,7 @@ extension DockController {
         desk.clipboardEnabled = true
         Self.settingKeys.forEach(defaults.removeObject)
         NotificationCenter.default.post(name: MotionSettings.didChange, object: nil)
+        NotificationCenter.default.post(name: SessionAuthPolicy.didChange, object: nil)
     }
 
     /// Only the real app calls it: tests must not change the user's choice.

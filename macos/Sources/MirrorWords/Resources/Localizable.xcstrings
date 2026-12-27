@@ -631,6 +631,16 @@
         }
       }
     },
+    "Authentication did not finish. Try again with Touch ID or your Mac password.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تصدیق مکمل نہیں ہوئی۔ Touch ID یا اپنے Mac کے پاس ورڈ سے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "ur": {
@@ -647,6 +657,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "بیٹری"
+          }
+        }
+      }
+    },
+    "Bluetooth": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Bluetooth"
+          }
+        }
+      }
+    },
+    "Brightness": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "چمک"
           }
         }
       }
@@ -831,6 +861,16 @@
         }
       }
     },
+    "Confirm with Touch ID or your Mac password.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Touch ID یا اپنے Mac کے پاس ورڈ سے تصدیق کریں۔"
+          }
+        }
+      }
+    },
     "Connect Again": {
       "localizations": {
         "ur": {
@@ -867,6 +907,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "پہلے کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Connect the cable once so Mirror on the phone supports Quick Settings.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل ایک بار لگائیں تاکہ فون پر Mirror کوئیک سیٹنگز کو سپورٹ کرے۔"
           }
         }
       }
@@ -1081,6 +1131,16 @@
         }
       }
     },
+    "Do Not Disturb": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خلل نہ ڈالیں"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "ur": {
@@ -1171,6 +1231,16 @@
         }
       }
     },
+    "Every time": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہر بار"
+          }
+        }
+      }
+    },
     "Fast": {
       "localizations": {
         "ur": {
@@ -1227,6 +1297,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "جو فائلیں آپ فون پر چھوڑتے ہیں وہ اس کے Download فولڈر میں جاتی ہیں۔"
+          }
+        }
+      }
+    },
+    "Flashlight": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹارچ"
           }
         }
       }
@@ -1551,6 +1631,16 @@
         }
       }
     },
+    "Mirror asks for Touch ID or your Mac password before showing the phone. Sessions end when this Mac locks or sleeps, and pause after 10 minutes without use.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون دکھانے سے پہلے Mirror Touch ID یا آپ کے Mac کا پاس ورڈ مانگتا ہے۔ جب یہ Mac لاک ہو یا سو جائے تو سیشن ختم ہو جاتے ہیں، اور 10 منٹ کے بغیر استعمال کے بعد رک جاتے ہیں۔"
+          }
+        }
+      }
+    },
     "Mirror can send a folder only to a paired phone.": {
       "localizations": {
         "ur": {
@@ -1641,12 +1731,32 @@
         }
       }
     },
+    "Mirror paused after 10 minutes without use.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "10 منٹ تک استعمال نہ ہونے کے بعد Mirror رک گیا۔"
+          }
+        }
+      }
+    },
     "Mirror reaches the phone when it is in the same Wi-Fi as this Mac. A guest network is another network, even from the same router.\n\nWithout a common Wi-Fi, connect the cable, or turn on the phone's hotspot and join it with this Mac.": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "Mirror فون تک تب پہنچتا ہے جب وہ اس Mac والے Wi-Fi میں ہو۔ گیسٹ نیٹ ورک الگ نیٹ ورک ہے، چاہے راؤٹر ایک ہی ہو۔\n\nمشترکہ Wi-Fi نہ ہو تو کیبل لگائیں، یا فون کا ہاٹ سپاٹ آن کر کے اس Mac کو اس سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Mirror stopped while this Mac slept.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac کے سونے پر Mirror رک گیا۔"
           }
         }
       }
@@ -1867,6 +1977,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "بند"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "چالو"
           }
         }
       }
@@ -2121,6 +2241,16 @@
         }
       }
     },
+    "Privacy": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رازداری"
+          }
+        }
+      }
+    },
     "Put both in the same network": {
       "localizations": {
         "ur": {
@@ -2137,6 +2267,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فون کو اس Mac والے Wi-Fi میں لائیں یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Quick Settings": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئیک سیٹنگز"
           }
         }
       }
@@ -2161,12 +2301,32 @@
         }
       }
     },
+    "Quick settings": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئیک سیٹنگز"
+          }
+        }
+      }
+    },
     "Quit Mirror": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "Mirror بند کریں"
+          }
+        }
+      }
+    },
+    "Reading phone settings...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی سیٹنگز پڑھی جا رہی ہیں..."
           }
         }
       }
@@ -2287,6 +2447,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ہوم سے ہٹائیں"
+          }
+        }
+      }
+    },
+    "Require Touch ID or password": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Touch ID یا پاس ورڈ مانگیں"
           }
         }
       }
@@ -3271,6 +3441,16 @@
         }
       }
     },
+    "Touch ID and password authentication are unavailable on this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac پر Touch ID اور پاس ورڈ کی تصدیق دستیاب نہیں ہے۔"
+          }
+        }
+      }
+    },
     "Trackpad": {
       "localizations": {
         "ur": {
@@ -3381,6 +3561,16 @@
         }
       }
     },
+    "Unavailable": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دستیاب نہیں"
+          }
+        }
+      }
+    },
     "Under a minute": {
       "localizations": {
         "ur": {
@@ -3427,6 +3617,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "%@ اَن انسٹال ہو رہی ہے..."
+          }
+        }
+      }
+    },
+    "Unlock": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ان لاک کریں"
+          }
+        }
+      }
+    },
+    "Unlock %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کو ان لاک کریں"
           }
         }
       }
@@ -3501,6 +3711,16 @@
         }
       }
     },
+    "Update Mirror on the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror کو اپ ڈیٹ کریں"
+          }
+        }
+      }
+    },
     "Use Cable or Hotspot": {
       "localizations": {
         "ur": {
@@ -3527,6 +3747,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ٹول بار کی بورڈ سے استعمال کریں"
+          }
+        }
+      }
+    },
+    "Use Touch ID or your Mac password to view your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنا فون دیکھنے کے لیے Touch ID یا اپنے Mac کا پاس ورڈ استعمال کریں۔"
           }
         }
       }
@@ -3581,6 +3811,16 @@
         }
       }
     },
+    "Volume": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آواز"
+          }
+        }
+      }
+    },
     "Waiting for the phone to go on with %@": {
       "localizations": {
         "ur": {
@@ -3627,6 +3867,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "اس Mac نے فون کب دکھایا۔ Mirror آخری %lld سیشن اسی Mac پر رکھتا ہے، ایپس کے ناموں کے بغیر۔"
+          }
+        }
+      }
+    },
+    "While this Mac is unlocked": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جب تک یہ Mac ان لاک ہے"
           }
         }
       }
@@ -3807,6 +4057,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "یہ Mac"
+          }
+        }
+      }
+    },
+    "view your phone in Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror میں اپنا فون دیکھیں"
           }
         }
       }

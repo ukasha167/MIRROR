@@ -52,6 +52,13 @@ struct ConnectFacts: Equatable, Sendable {
         case other
     }
 
+    /// Why Mirror paused the session on its own.
+    enum Pause: Equatable, Sendable {
+        case locked
+        case asleep
+        case idle
+    }
+
     /// Nil: no phone is paired.
     var phone: String?
     var lastSeen: Date?
@@ -74,8 +81,19 @@ struct ConnectFacts: Equatable, Sendable {
     var failures = 0
     /// Since the user began to wait, or since the picture stopped.
     var waited = Duration.zero
-    /// The Mac's screen is locked, or was, and the session ended for it.
-    var isPaused = false
+    /// Why Mirror paused, or nil when not paused.
+    var pause: Pause?
+    /// Convenience view of `pause` for callers that treat lock as the default pause reason.
+    var isPaused: Bool {
+        get { pause != nil }
+        set { pause = newValue ? (pause ?? .locked) : nil }
+    }
+    /// The Mac must confirm Touch ID or password before starting a session.
+    var needsUnlock = false
+    /// True while the authentication sheet is active.
+    var isUnlocking = false
+    /// Non-nil if authentication failed (nil on cancel).
+    var unlockError: String?
     /// Something is wrong with this copy of Mirror, such as a missing file.
     var problem: String?
 

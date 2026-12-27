@@ -48,7 +48,7 @@ struct ScreenState: Equatable {
             away = app.task == 0 ? nil : app
         case .confirm(let new):
             confirms = new.asks
-        case .back, .openedOnPhone, .wallpaper, .field, .caret, .hardKeyboard, .depth, .backTarget:
+        case .back, .openedOnPhone, .wallpaper, .field, .caret, .hardKeyboard, .depth, .backTarget, .quickSettings:
             break
         }
         return nil

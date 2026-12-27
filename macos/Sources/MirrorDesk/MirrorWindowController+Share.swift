@@ -85,6 +85,7 @@ extension MirrorWindowController {
     /// The recent files: in the drawer, or in a pop-up where the screen has no room beside the phone.
     func toggleShelf() {
         guard let share, connect?.screen == nil, let button = chrome.toolbar.button(.shelf) else { return }
+        closeQuickSettings()
         if drawer?.isOpen == true { return closeDrawer() }
         if shelfOfRecents?.isShown != true, openDrawer(share) { return }
         if shelfOfRecents == nil {

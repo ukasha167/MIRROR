@@ -87,6 +87,8 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case screen(LinkSession.ScreenNews)
     /// The helper on the phone is too old for bars drawn by the Mac.
     case noBars
+    /// The helper on the phone is too old for quick settings.
+    case noQuickSettings
     case app(LinkSession.AppAnswer)
     /// The helper on the phone is too old for Mac Home's app catalog.
     case noApps

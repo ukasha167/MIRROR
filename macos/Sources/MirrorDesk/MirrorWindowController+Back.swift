@@ -141,6 +141,7 @@ extension MirrorWindowController {
     /// Before each click, key and scroll. The user must see what they work on, and what they open now will lie on
     /// what is on screen.
     func inputCame() {
+        onUserActivity()
         uncoverNow()
         if let task = screen.front?.task, task != 0, !screen.isHidden, let picture = surface.frames.shown { back.history.pressed(task, picture) }
     }

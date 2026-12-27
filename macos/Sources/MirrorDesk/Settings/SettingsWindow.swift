@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 enum SettingsWindow {
     enum Pane: CaseIterable {
-        case general, phone, motion, scrolling, sharing, advanced
+        case general, phone, motion, scrolling, sharing, privacy, advanced
 
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ enum SettingsWindow {
             case .motion: words("Motion & Glass")
             case .scrolling: words("Trackpad")
             case .sharing: words("Files & Clipboard")
+            case .privacy: words("Privacy")
             case .advanced: words("Advanced")
             }
         }
@@ -26,6 +27,7 @@ enum SettingsWindow {
             case .motion: "sparkles"
             case .scrolling: "rectangle.and.hand.point.up.left"
             case .sharing: "doc.on.clipboard"
+            case .privacy: "hand.raised"
             case .advanced: "wrench.and.screwdriver"
             }
         }
@@ -37,6 +39,7 @@ enum SettingsWindow {
             case .motion: MotionPane()
             case .scrolling: ScrollPane()
             case .sharing: SharingPane(model: model)
+            case .privacy: PrivacyPane()
             case .advanced: AdvancedPane(model: model)
             }
         }

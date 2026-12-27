@@ -83,6 +83,8 @@ extension MirrorWindowController {
             received(news)
         case .noBars:
             barsAreMissing()
+        case .noQuickSettings:
+            quickSettingsUnsupported()
         case .app(let answer):
             homeCatalog?.received(answer)
         case .noApps:
