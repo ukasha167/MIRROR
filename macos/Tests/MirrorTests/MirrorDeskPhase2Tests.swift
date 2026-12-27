@@ -216,6 +216,67 @@ struct FileDropQueueTests {
         #expect(finished == ["a.txt", "b.txt"])
         #expect(events.last == .idle)
     }
+
+    @Test("Several files move at the same time, no more than allowed, and never one twice at once")
+    func together() async throws {
+        let moving = MovingFiles()
+        let queue = FileDropQueue { url, progress in
+            moving.start(url)
+            defer { moving.end(url) }
+            _ = progress(1, 2)
+            while !moving.isOpen { try await Task.sleep(for: .milliseconds(2)) }
+            return "/sdcard/Download/\(url.lastPathComponent)"
+        }
+        queue.most = { 3 }
+        var progress: Set<UUID> = [], added: [FileDropQueue.Item] = [], arrived = 0
+        queue.onAdd = { added += $0 }
+        queue.onProgress = { item, _, _ in progress.insert(item.id) }
+        queue.onEnd = { arrived += $1 ? 1 : 0 }
+        queue.enqueue(["/a", "/a", "/b", "/c", "/d"].map { URL(fileURLWithPath: $0) })
+        for _ in 0..<400 where progress.count < 3 { try await Task.sleep(for: .milliseconds(5)) }
+        // The second "/a" and "/d" wait.
+        #expect(progress == [added[0].id, added[2].id, added[3].id])
+        moving.open()
+        for _ in 0..<400 where queue.isSending { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(arrived == 5 && moving.most == 3 && !moving.hadTwice)
+    }
+
+    @Test("Stop ends all files that move and all that wait")
+    func stopSeveral() async throws {
+        let queue = FileDropQueue { _, progress in
+            while progress(1, 10) { try? await Task.sleep(for: .milliseconds(5)) }
+            throw CancellationError()
+        }
+        queue.most = { 2 }
+        var ended = 0, discarded = 0, isIdle = false
+        queue.onEnd = { ended += $1 ? 0 : 1 }
+        queue.onDiscard = { _ in discarded += 1 }
+        queue.onEvent = { if $0 == .idle { isIdle = true } }
+        queue.enqueue(["/a", "/b", "/c"].map { URL(fileURLWithPath: $0) })
+        queue.cancelAll()
+        #expect(ended == 3)
+        for _ in 0..<400 where !isIdle { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(isIdle && discarded == 2 && ended == 3 && !queue.isSending)
+    }
+}
+
+/// Counts the pushes of a test.
+private final class MovingFiles: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now: [URL] = []
+    private var opened = false
+    private(set) var most = 0
+    private(set) var hadTwice = false
+    var isOpen: Bool { lock.withLock { opened } }
+    func open() { lock.withLock { opened = true } }
+    func start(_ url: URL) {
+        lock.withLock {
+            hadTwice = hadTwice || now.contains(url)
+            now.append(url)
+            most = max(most, now.count)
+        }
+    }
+    func end(_ url: URL) { lock.withLock { now.removeAll { $0 == url } } }
 }
 
 struct PhoneAppsTests {

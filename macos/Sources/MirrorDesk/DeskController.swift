@@ -14,7 +14,8 @@ public final class DeskController: ObservableObject {
     /// Latest file push event, for the menu bar. `.idle` once the last message has been shown.
     @Published public private(set) var transfer: FileDropQueue.Event = .idle
     /// The phone is out of reach in the middle of a transfer.
-    @Published public private(set) var transferWaits = false
+    @Published public internal(set) var transferWaits = false
+    var waiting: Set<URL> = []
     /// Result of the last "Use Wi-Fi on This Network", for the menu.
     @Published public private(set) var wifiSetup: String?
     @Published public var clipboardEnabled = true {
@@ -118,7 +119,8 @@ public final class DeskController: ObservableObject {
         files.onDiscard = { url in
             Task.detached(priority: .utility) { await target.discard(url) }
         }
-        target.onWaiting = { [weak self] waits in Task { @MainActor in self?.publish(\.transferWaits, waits) } }
+        files.most = { target.most }
+        target.onWaiting = { [weak self] item, waits in Task { @MainActor in self?.waits(waits, item) } }
         target.onMissing = { item, missing in Task { @MainActor in Self.explainMissing(missing, of: item) } }
         files.onRetry = { [weak self] in Task { await self?.refresh() } }
         followTransfers()

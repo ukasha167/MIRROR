@@ -6,13 +6,13 @@ import MirrorLink
 extension DeskController {
     func followTransfers() {
         files.onAdd = { [transfers] in transfers.update($0.map(Self.job)) }
+        files.onProgress = { [weak self] in self?.moved($0.id, $1, $2) }
         files.onEnd = { [transfers] in transfers.end($0.id, isThere: $1) }
         // The menu bar shows the numbers.
         transfers.$whole.removeDuplicates().sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &outlets)
         // The phone's notice needs no more than one change a second, and none for what is over in a moment.
         let notice = PhoneNotice { [weak self] in self?.share.send([$0]) }
         transfers.$whole.sink { whole in MainActor.assumeIsolated { notice.show(whole) } }.store(in: &outlets)
-        $transferWaits.dropFirst().sink { [weak self] in self?.queueWaits($0) }.store(in: &outlets)
         share.onReady = { [weak self] in self?.clipboardChanged() }
         share.onClipboard = { [weak self] in self?.linkClipboard.received($0) }
     }
@@ -43,22 +43,25 @@ extension DeskController {
 
     func note(_ event: FileDropQueue.Event) {
         switch event {
-        case .progress(let status):
-            guard var job = dropJob else { return }
-            (job.done, job.total, job.waits) = (status.sent, status.total, transferWaits)
-            transfers.update(job)
         case .finished(_, let remote):
             let name = (remote as NSString).lastPathComponent
             dropWindow?.saved(name, mime: (name as NSString).pathExtension.isEmpty ? nil : ShareOffer.mime(of: URL(fileURLWithPath: name)))
-        case .failed, .stopped, .idle: break
+        case .progress, .failed, .stopped, .idle: break
         }
     }
 
-    /// The dropped file that moves now.
-    private var dropJob: TransferCenter.Job? { transfers.jobs.first { $0.id == files.current?.id } }
+    private func moved(_ id: UUID, _ sent: Int64, _ total: Int64) {
+        guard var job = transfers.jobs.first(where: { $0.id == id }) else { return }
+        (job.done, job.total, job.waits) = (sent, total, job.place.map(waiting.contains) ?? false)
+        transfers.update(job)
+    }
 
-    private func queueWaits(_ waits: Bool) {
-        guard var job = dropJob else { return }
+    /// The phone is out of reach for this file, or back.
+    func waits(_ waits: Bool, _ item: URL) {
+        guard waits ? waiting.insert(item).inserted : waiting.remove(item) != nil else { return }
+        if transferWaits == waiting.isEmpty { transferWaits.toggle() }
+        // The same file may be in the list twice. Only the one that moves has a size and a start.
+        guard var job = transfers.jobs.first(where: { $0.toPhone && $0.place == item }) else { return }
         job.waits = waits
         transfers.update(job)
     }

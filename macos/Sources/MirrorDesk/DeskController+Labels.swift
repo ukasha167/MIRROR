@@ -45,6 +45,8 @@ extension DeskController {
         switch transfer {
         case .idle: return movingLabel
         case .progress(let s):
+            // Several files take turns in telling their numbers.
+            if let whole = transfers.whole, whole.files > 1 { return movingLabel }
             if transferWaits { return "Waiting for the phone to send the rest of \(Self.short(s.fileName))" }
             let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
             let via = phone?.transport == .usb ? "USB" : "Wi-Fi"

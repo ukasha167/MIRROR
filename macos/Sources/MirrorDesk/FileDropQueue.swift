@@ -1,7 +1,7 @@
 import Foundation
 import MirrorLink
 
-/// Sends dropped files to the phone one at a time and reports progress for the menu bar.
+/// Sends dropped files to the phone, up to `most` at once, and reports progress for the menu bar.
 @MainActor
 public final class FileDropQueue {
     public struct Status: Equatable, Sendable {
@@ -35,6 +35,8 @@ public final class FileDropQueue {
     public var onEvent: ((Event) -> Void)?
     /// New files, which wait for their turn.
     public var onAdd: (([Item]) -> Void)?
+    /// Bytes sent and in all, of one of the files.
+    public var onProgress: ((Item, Int64, Int64) -> Void)?
     /// A file left the queue. True: it is on the phone.
     public var onEnd: ((Item, Bool) -> Void)?
     /// Called before the one automatic retry of a failed file, so the owner can look for the
@@ -45,24 +47,35 @@ public final class FileDropQueue {
     /// The user stopped `url`; the owner deletes its unfinished copy on the phone.
     public var onDiscard: ((URL) -> Void)?
     public var retryDelay: TimeInterval = 3
-    /// The file that already used its retry. Cleared when an attempt moves the file forward,
-    /// since a resumed push that keeps progressing is worth another try.
-    private var retried: UUID?
-    /// Bytes done when this attempt's first progress report came in.
-    private var attemptStart: Int64?
+    /// How many move at the same time. Asked again each time that one could start.
+    public var most: () -> Int = { 1 }
+
+    /// One push of one file.
+    private final class Run {
+        let item: Item
+        let cancel = CancelFlag()
+        var task: Task<Void, Never>?
+        /// Bytes done when this attempt's first progress report came in.
+        var start: Int64?
+        /// It should start again on a new transport (USB plugged in).
+        var restarts = false
+        /// Ended or stopped. A report of progress can reach the main actor later than that.
+        var isOver = false
+
+        init(_ item: Item) { self.item = item }
+    }
 
     private let push: @Sendable (URL, @escaping Progress) async throws -> String
     private var pending: [Item] = []
-    private var running = false
-    private var cancel = CancelFlag()
-    /// The push of `current`.
-    private var task: Task<Void, Never>?
-    public private(set) var current: Item?
-    /// Set when the file in flight should start again on a new transport (USB plugged in).
-    private var restart = false
-    /// Id of the file in flight. Progress tasks for an older file are dropped, since one can
-    /// reach the main actor after that file's `finished` event.
-    private var currentID = 0
+    private var runs: [Run] = []
+    /// Failed, and tried again in `retryDelay`.
+    private var delayed: [Item] = []
+    /// Files that already used their retry. A file leaves when an attempt moves it forward, since a resumed push that
+    /// keeps progressing is worth another try.
+    private var retried: Set<UUID> = []
+
+    /// The file that moves for the longest time.
+    public var current: Item? { runs.first?.item }
 
     /// `push` runs off the main thread; tests pass a fake.
     public init(push: @escaping @Sendable (URL, @escaping Progress) async throws -> String) {
@@ -73,36 +86,43 @@ public final class FileDropQueue {
         let items = urls.map(Item.init)
         pending += items
         onAdd?(items)
-        if !running { next() }
+        fill()
     }
 
-    /// Stops the current file (adbd drops the partial copy) and clears the queue.
+    /// Stops the files that move (adbd drops the partial copies) and clears the queue.
     public func cancelAll() {
-        let waiting = pending
-        pending.removeAll()
+        let waiting = delayed + pending
+        guard !waiting.isEmpty || !runs.isEmpty else { return }
+        (delayed, pending) = ([], [])
         waiting.forEach { onEnd?($0, false) }
-        restart = false
-        cancel.set()
-        task?.cancel()
+        for run in runs {
+            run.restarts = false
+            run.cancel.set()
+            run.task?.cancel()
+        }
         onAbort?()
-        guard let current else { return }
         // Report the stop now. The push thread may take seconds to notice on a slow link,
         // and the menu kept showing "Sending" until it did (hand test).
-        currentID += 1
-        onEvent?(.stopped(fileName: current.url.lastPathComponent))
-        onEnd?(current, false)
+        for run in runs where !run.isOver {
+            run.isOver = true
+            onEvent?(.stopped(fileName: run.item.url.lastPathComponent))
+            onEnd?(run.item, false)
+        }
+        if runs.isEmpty { onEvent?(.idle) }
     }
 
     /// Whether a file is in flight.
-    public var isSending: Bool { current != nil }
+    public var isSending: Bool { !runs.isEmpty }
 
-    /// Stops the file in flight and sends it again from the start. The push reads its target
+    /// Stops what is in flight and sends it again from the start. The push reads its target
     /// when it starts, so the new copy goes over whatever transport is current then. adbd
     /// drops the partial copy of the first attempt.
     public func restartCurrent() {
-        guard current != nil else { return }
-        restart = true
-        cancel.set()
+        guard !runs.isEmpty else { return }
+        for run in runs where !run.isOver {
+            run.restarts = true
+            run.cancel.set()
+        }
         onAbort?()
     }
 
@@ -120,81 +140,82 @@ public final class FileDropQueue {
         return [words, error.recoverySuggestion].compactMap(\.self).joined(separator: " ")
     }
 
-    private func next() {
-        guard !pending.isEmpty else {
-            running = false
-            onEvent?(.idle)
-            return
+    /// Starts files until enough of them move.
+    private func fill() {
+        while runs.count < max(1, most()) {
+            // The phone knows a transfer by the file's path, so the same one twice has to wait for itself.
+            guard let index = pending.firstIndex(where: { next in !runs.contains { $0.item.url == next.url } }) else { break }
+            start(pending.remove(at: index))
         }
-        running = true
-        let item = pending.removeFirst()
-        current = item
-        let url = item.url
-        let name = url.lastPathComponent
-        let queued = pending.count
-        let push = self.push
-        cancel = CancelFlag()
-        let cancel = self.cancel
-        currentID += 1
-        let id = currentID
-        attemptStart = nil
+        if runs.isEmpty, delayed.isEmpty { onEvent?(.idle) }
+    }
+
+    private func start(_ item: Item) {
+        let run = Run(item)
+        runs.append(run)
+        let (url, push, cancel) = (item.url, self.push, run.cancel)
         // Progress fires per 64 KiB chunk; forward about 20 updates a second at most.
         let throttle = ProgressThrottle(interval: 0.05)
-
-        task = Task.detached { [weak self] in
+        run.task = Task.detached { [weak self] in
             let result = await Self.result {
                 try await push(url) { sent, total in
                     if throttle.shouldFire(done: sent >= total) {
-                        Task { @MainActor in
-                            guard let self, self.currentID == id else { return }
-                            if let start = self.attemptStart {
-                                if sent > start, self.retried == item.id { self.retried = nil }
-                            } else {
-                                self.attemptStart = sent
-                            }
-                            self.onEvent?(.progress(Status(fileName: name, sent: sent, total: total, queued: queued)))
-                        }
+                        Task { @MainActor in self?.moved(item.id, sent, total) }
                     }
                     return !cancel.isSet
                 }
             }
-            await MainActor.run {
-                guard let self else { return }
-                self.currentID += 1
-                self.current = nil
-                switch result {
-                case .success(let remote):
-                    self.onEvent?(.finished(fileName: name, remotePath: remote))
-                    self.onEnd?(item, true)
-                case .failure(is CancellationError) where self.restart:
-                    self.restart = false
-                    self.pending.insert(item, at: 0)
-                case .failure where self.restart:
-                    // The old transport died mid-write (cable pulled): send again on the new one.
-                    self.restart = false
-                    self.pending.insert(item, at: 0)
-                case .failure where cancel.isSet:
-                    // Stopped by the user (already reported), possibly mid-write.
-                    self.onDiscard?(url)
-                case .failure(let error) where self.retried != item.id && Self.mayRetry(error):
-                    // Most failures mid-file are a lost transport (cable pulled, Wi-Fi dropped).
-                    // Try once more after the controller has had time to find the phone again.
-                    self.retried = item.id
-                    self.onRetry?()
-                    self.pending.insert(item, at: 0)
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: UInt64(self.retryDelay * 1_000_000_000))
-                        self.next()
-                    }
-                    return
-                case .failure(let error):
-                    self.onEvent?(.failed(fileName: name, message: Self.describe(error)))
-                    self.onEnd?(item, false)
-                }
-                if case .success = result { self.retried = nil }
-                self.next()
-            }
+            await self?.ended(item.id, result)
         }
+    }
+
+    private func moved(_ id: UUID, _ sent: Int64, _ total: Int64) {
+        guard let run = runs.first(where: { $0.item.id == id }), !run.isOver else { return }
+        if let start = run.start {
+            if sent > start { retried.remove(id) }
+        } else {
+            run.start = sent
+        }
+        onProgress?(run.item, sent, total)
+        onEvent?(.progress(Status(fileName: run.item.url.lastPathComponent, sent: sent, total: total, queued: pending.count)))
+    }
+
+    private func ended(_ id: UUID, _ result: Result<String, any Error>) {
+        guard let index = runs.firstIndex(where: { $0.item.id == id }) else { return }
+        let run = runs.remove(at: index), item = run.item, name = item.url.lastPathComponent
+        let wasStopped = run.isOver
+        run.isOver = true
+        switch result {
+        case .success where wasStopped: break
+        case .success(let remote):
+            retried.remove(id)
+            onEvent?(.finished(fileName: name, remotePath: remote))
+            onEnd?(item, true)
+        case .failure where run.restarts:
+            // The old transport died mid-write (cable pulled): send again on the new one.
+            pending.insert(item, at: 0)
+        case .failure where run.cancel.isSet:
+            // Stopped by the user (already reported), possibly mid-write.
+            onDiscard?(item.url)
+        case .failure(let error) where !retried.contains(id) && Self.mayRetry(error):
+            // Most failures mid-file are a lost transport (cable pulled, Wi-Fi dropped).
+            // Try once more after the controller has had time to find the phone again.
+            retried.insert(id)
+            onRetry?()
+            delayed.append(item)
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(self.retryDelay * 1_000_000_000))
+                // The user may have stopped it meanwhile.
+                guard let index = self.delayed.firstIndex(of: item) else { return }
+                self.pending.insert(self.delayed.remove(at: index), at: 0)
+                self.fill()
+            }
+        case .failure(let error):
+            retried.remove(id)
+            onEvent?(.failed(fileName: name, message: Self.describe(error)))
+            onEnd?(item, false)
+        }
+        fill()
     }
 }
 
