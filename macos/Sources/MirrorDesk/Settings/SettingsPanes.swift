@@ -8,14 +8,14 @@ struct GeneralPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Show Mirror in the menu bar", isOn: $showsStatusItem)
+                Toggle(words("Show Mirror in the menu bar"), isOn: $showsStatusItem)
             } footer: {
-                SettingsNote("Click it for the phone's battery, moving files and recent files.")
+                SettingsNote(words("Click it for the phone's battery, moving files and recent files."))
             }
             Section {
-                Toggle("Always show the toolbar", isOn: Binding(get: { model.facts.keepsToolbar }, set: { model.dock?.keepsToolbar = $0 }))
+                Toggle(words("Always show the toolbar"), isOn: Binding(get: { model.facts.keepsToolbar }, set: { model.dock?.keepsToolbar = $0 }))
             } footer: {
-                SettingsNote("Otherwise it comes when the pointer is near the top of the phone.")
+                SettingsNote(words("Otherwise it comes when the pointer is near the top of the phone."))
             }
         }
         .settingsPane()
@@ -30,26 +30,26 @@ struct PhonePane: View {
         Form {
             if let phone = model.facts.phone {
                 Section {
-                    TextField("Name", text: $name, prompt: Text(model.facts.model ?? phone)).onSubmit(rename)
-                    LabeledContent("Status", value: model.facts.state)
+                    TextField(words("Name"), text: $name, prompt: Text(model.facts.model ?? phone)).onSubmit(rename)
+                    LabeledContent(words("Status"), value: model.facts.state)
                 } footer: {
-                    SettingsNote("The name is for this Mac only. Leave it empty to use the phone's own.")
+                    SettingsNote(words("The name is for this Mac only. Leave it empty to use the phone's own."))
                 }
             } else {
-                Section { Text("No phone is paired. Connect one with a USB cable.") }
+                Section { Text(words("No phone is paired. Connect one with a USB cable.")) }
             }
             Section {
-                LabeledContent("Wi-Fi") {
-                    Button("Use Wi-Fi on This Network") { model.dock?.desk.approveNetwork() }.disabled(!model.facts.canApproveNetwork)
+                LabeledContent(words("Wi-Fi")) {
+                    Button(words("Use Wi-Fi on This Network")) { model.dock?.desk.approveNetwork() }.disabled(!model.facts.canApproveNetwork)
                 }
-                LabeledContent("Pairing") {
+                LabeledContent(words("Pairing")) {
                     HStack {
-                        Button("Pair This Phone") { model.dock?.pair() }.disabled(!model.facts.canPair)
-                        Button("Forget This Phone...", role: .destructive) { model.dock?.askToForget() }.disabled(model.facts.phone == nil)
+                        Button(words("Pair This Phone")) { model.dock?.pair() }.disabled(!model.facts.canPair)
+                        Button(words("Forget This Phone..."), role: .destructive) { model.dock?.askToForget() }.disabled(model.facts.phone == nil)
                     }
                 }
             } footer: {
-                SettingsNote(model.facts.wifiNote ?? "Pairing and a new Wi-Fi network need the cable.")
+                SettingsNote(model.facts.wifiNote ?? words("Pairing and a new Wi-Fi network need the cable."))
             }
         }
         .settingsPane()
@@ -69,13 +69,13 @@ struct MotionPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("Motion and glass", selection: $look) {
-                    Text("Same as this Mac").tag(MotionSettings.mac)
-                    Text("Always full").tag(MotionSettings.full)
+                Picker(words("Motion and glass"), selection: $look) {
+                    Text(words("Same as this Mac")).tag(MotionSettings.mac)
+                    Text(words("Always full")).tag(MotionSettings.full)
                 }
             } footer: {
-                SettingsNote("macOS has Reduce Motion and Reduce Transparency in System Settings, under Accessibility. \"Always full\" ignores both in Mirror. "
-                    + "The toolbar's glass is macOS's own and always follows them.")
+                SettingsNote(words("macOS has Reduce Motion and Reduce Transparency in System Settings, under Accessibility. \"Always full\" ignores both in Mirror.") + " "
+                    + words("The toolbar's glass is macOS's own and always follows them."))
             }
         }
         .settingsPane()
@@ -89,15 +89,15 @@ struct SharingPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Sync the clipboard", isOn: Binding(get: { model.facts.syncsClipboard }, set: { model.dock?.desk.clipboardEnabled = $0 }))
+                Toggle(words("Sync the clipboard"), isOn: Binding(get: { model.facts.syncsClipboard }, set: { model.dock?.desk.clipboardEnabled = $0 }))
             } footer: {
-                SettingsNote("What you copy on one side can be pasted on the other. Android allows it only while the phone is unlocked.")
+                SettingsNote(words("What you copy on one side can be pasted on the other. Android allows it only while the phone is unlocked."))
             }
             Section {
-                LabeledContent("Files from the phone") { Button("Show Downloads") { model.dock?.showReceivedFiles() } }
-                LabeledContent("Quick Share", value: model.facts.quickShare)
+                LabeledContent(words("Files from the phone")) { Button(words("Show Downloads")) { model.dock?.showReceivedFiles() } }
+                LabeledContent(words("Quick Share"), value: model.facts.quickShare)
             } footer: {
-                SettingsNote("Files that you drop on the phone go to its Download folder.")
+                SettingsNote(words("Files that you drop on the phone go to its Download folder."))
             }
         }
         .settingsPane()
@@ -112,26 +112,26 @@ struct AdvancedPane: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Bug report") {
-                    Button(copied ? "Copied" : "Copy Details") {
+                LabeledContent(words("Bug report")) {
+                    Button(copied ? words("Copied") : words("Copy Details")) {
                         model.dock?.copyDetails()
                         copied = true
                     }
                 }
             } footer: {
-                SettingsNote("Versions and the state of the connection. No serial number, address or network name.")
+                SettingsNote(words("Versions and the state of the connection. No serial number, address or network name."))
             }
             Section {
-                LabeledContent("Settings") { Button("Reset Settings...") { asks = true } }
+                LabeledContent(words("Settings")) { Button(words("Reset Settings...")) { asks = true } }
             } footer: {
-                SettingsNote("The phone stays paired and keeps its name.")
+                SettingsNote(words("The phone stays paired and keeps its name."))
             }
         }
         .settingsPane()
-        .confirmationDialog("Reset all settings of Mirror?", isPresented: $asks) {
-            Button("Reset", role: .destructive) { model.dock?.resetSettings() }
+        .confirmationDialog(words("Reset all settings of Mirror?"), isPresented: $asks) {
+            Button(words("Reset"), role: .destructive) { model.dock?.resetSettings() }
         } message: {
-            Text("Every control in this window goes back to how it was at the first start.")
+            Text(words("Every control in this window goes back to how it was at the first start."))
         }
     }
 }

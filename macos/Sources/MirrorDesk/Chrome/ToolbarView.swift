@@ -18,8 +18,8 @@ final class ToolbarView: NSView {
 
     private(set) var isShown = false
     /// The sheet is this much wider than the phone needs. The buttons stay where they are.
-    var drawer: CGFloat = 0 { didSet { if drawer != oldValue { end?.constant = -10 - drawer } } }
-    private var end: NSLayoutConstraint?
+    var drawer: CGFloat = 0 { didSet { if drawer != oldValue { placeEnds() } } }
+    private var start: NSLayoutConstraint?, end: NSLayoutConstraint?
     /// It fills the window behind the phone and grows out of it, with the buttons in its top edge.
     var isSheet = false {
         didSet {
@@ -96,7 +96,7 @@ final class ToolbarView: NSView {
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.toolbar)
-        setAccessibilityLabel("Toolbar")
+        setAccessibilityLabel(words("Toolbar"))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -118,15 +118,21 @@ final class ToolbarView: NSView {
         }
         NSLayoutConstraint.activate(rows)
         let end = actions.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10)
-        self.end = end
+        let start = windowButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16)
+        (self.start, self.end) = (start, end)
         NSLayoutConstraint.activate([
-            end,
-            windowButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            start, end,
             names.leadingAnchor.constraint(equalTo: windowButtons.trailingAnchor, constant: 12),
             names.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -8),
             copy.leadingAnchor.constraint(greaterThanOrEqualTo: windowButtons.trailingAnchor, constant: 8),
             copy.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8),
         ])
+    }
+
+    /// The drawer is at the right, whichever end of the toolbar that is.
+    private func placeEnds() {
+        start?.constant = 16 + (isRightToLeft ? drawer : 0)
+        end?.constant = -10 - (isRightToLeft ? 0 : drawer)
     }
 
     private static func label(_ font: NSFont, _ color: NSColor) -> NSTextField {

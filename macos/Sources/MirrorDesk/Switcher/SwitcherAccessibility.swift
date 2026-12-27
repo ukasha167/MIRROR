@@ -11,11 +11,11 @@ final class SwitcherCardElement: NSAccessibilityElement {
         super.init()
         setAccessibilityRole(.button)
         setAccessibilityLabel(card.name)
-        setAccessibilityHelp("Brings the app to the front")
+        setAccessibilityHelp(words("Brings the app to the front"))
         setAccessibilityParent(parent)
         setAccessibilityFrameInParentSpace(frame)
         setAccessibilitySelected(isSelected)
-        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "End app") {
+        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: words("End app")) {
             MainActor.assumeIsolated { end() }
             return true
         }])

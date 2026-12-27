@@ -207,7 +207,7 @@ public final class DeskController: ObservableObject {
     /// now. Only the menu calls this, so a cafe's Wi-Fi is never trusted by plugging in there.
     public func approveNetwork() {
         guard let adb, let phone, phone.transport == .usb else { return }
-        wifiSetup = "Setting up Wi-Fi..."
+        wifiSetup = words("Setting up Wi-Fi...")
         Task {
             let outcome = await CompanionSetup(adb: adb).run(serial: phone.serial)
             wifiSetup = "Wi-Fi: \(outcome.advice)"

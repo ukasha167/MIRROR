@@ -32,6 +32,9 @@ final class HomeListGrid: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// From the side where reading starts, and back.
+    private func column(_ index: Int) -> Int { isRightToLeft ? columns - 1 - index : index }
+
     func set(_ apps: [HomeAppInfo], columns: Int, width: CGFloat, icon: CGFloat, zoom: CGFloat) {
         self.columns = max(1, columns)
         cell = CGSize(width: width / CGFloat(self.columns), height: (icon + 36 * zoom).rounded())
@@ -49,7 +52,7 @@ final class HomeListGrid: NSView {
             each.show(item, style, catalog: catalog, art: art)
             each.isSelected = false
             if each.layer.superlayer == nil { layer?.addSublayer(each.layer) }
-            each.layer.position = CGPoint(x: (CGFloat(index % self.columns) + 0.5) * cell.width,
+            each.layer.position = CGPoint(x: (CGFloat(column(index % self.columns)) + 0.5) * cell.width,
                                           y: height - (CGFloat(index / self.columns) + 0.5) * cell.height)
             return each
         }
@@ -86,7 +89,7 @@ final class HomeListGrid: NSView {
 
     private func index(at point: CGPoint) -> Int? {
         guard bounds.contains(point) else { return nil }
-        let index = Int((bounds.height - point.y) / cell.height) * columns + min(columns - 1, Int(point.x / cell.width))
+        let index = Int((bounds.height - point.y) / cell.height) * columns + column(min(columns - 1, max(0, Int(point.x / cell.width))))
         return cells.indices.contains(index) ? index : nil
     }
 

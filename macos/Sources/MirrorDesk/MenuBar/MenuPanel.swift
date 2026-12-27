@@ -71,7 +71,7 @@ private struct PanelTop: View {
                 HStack {
                     Text(transfer).font(.subheadline).monospacedDigit().lineLimit(2)
                     Spacer()
-                    if model.facts.canStop { Button("Stop") { model.dock?.desk.stopSending() }.controlSize(.small) }
+                    if model.facts.canStop { Button(words("Stop")) { model.dock?.desk.stopSending() }.controlSize(.small) }
                 }
             }
         }
@@ -88,8 +88,8 @@ private struct PanelTop: View {
         .font(.subheadline)
         .foregroundStyle(battery <= 20 && !model.facts.isCharging ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Battery")
-        .accessibilityValue("\(battery)%\(model.facts.isCharging ? ", charging" : "")")
+        .accessibilityLabel(words("Battery"))
+        .accessibilityValue(model.facts.isCharging ? words("\(battery)%, charging") : "\(battery)%")
     }
 
     private static func symbol(_ battery: Int) -> String {
@@ -103,8 +103,8 @@ private struct PanelBottom: View {
 
     var body: some View {
         HStack {
-            Button(action: open) { Text("Show Phone").frame(maxWidth: .infinity) }.keyboardShortcut(.defaultAction).modifier(PanelButton(isMain: true))
-            Button("Settings", systemImage: "gearshape", action: settings).labelStyle(.iconOnly).modifier(PanelButton(isMain: false)).buttonBorderShape(.circle).help("Settings")
+            Button(action: open) { Text(words("Show Phone")).frame(maxWidth: .infinity) }.keyboardShortcut(.defaultAction).modifier(PanelButton(isMain: true))
+            Button(words("Settings"), systemImage: "gearshape", action: settings).labelStyle(.iconOnly).modifier(PanelButton(isMain: false)).buttonBorderShape(.circle).help(words("Settings"))
         }
         .controlSize(.extraLarge)
         .padding(.horizontal, 16)

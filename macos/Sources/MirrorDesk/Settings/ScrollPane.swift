@@ -8,21 +8,21 @@ struct ScrollPane: View {
     var body: some View {
         Form {
             Section {
-                Picker("Direction", selection: $direction) {
+                Picker(words("Direction"), selection: $direction) {
                     ForEach(ScrollSettings.Direction.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Slider(value: $speed, in: ScrollSettings.speeds, step: 0.25) {
-                    Text("Speed")
+                    Text(words("Speed"))
                 } minimumValueLabel: {
-                    Text("Slow")
+                    Text(words("Slow"))
                 } maximumValueLabel: {
-                    Text("Fast")
+                    Text(words("Fast"))
                 }
-                LabeledContent("Compared with this Mac", value: speed.formatted(.percent))
+                LabeledContent(words("Compared with this Mac"), value: speed.formatted(.percent))
             } header: {
-                Text("Scrolling")
+                Text(words("Scrolling"))
             } footer: {
-                SettingsNote("For apps on the phone, with the trackpad and the mouse wheel. Home, the App Switcher and the swipe back always follow your fingers.")
+                SettingsNote(words("For apps on the phone, with the trackpad and the mouse wheel. Home, the App Switcher and the swipe back always follow your fingers."))
             }
         }
         .settingsPane()
@@ -32,9 +32,9 @@ struct ScrollPane: View {
 private extension ScrollSettings.Direction {
     var title: String {
         switch self {
-        case .mac: "Same as this Mac"
-        case .natural: "Content follows the fingers"
-        case .reversed: "Content goes the other way"
+        case .mac: words("Same as this Mac")
+        case .natural: words("Content follows the fingers")
+        case .reversed: words("Content goes the other way")
         }
     }
 }

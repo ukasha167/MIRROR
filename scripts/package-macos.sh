@@ -56,6 +56,8 @@ cat > $APP/Contents/Info.plist <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>ur</string></array>
     <key>CFBundleExecutable</key><string>Mirror</string>
     <key>CFBundleIdentifier</key><string>dev.mirror.mac</string>
     <key>CFBundleName</key><string>Mirror</string>

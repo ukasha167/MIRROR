@@ -10,12 +10,12 @@ enum SettingsWindow {
 
         var title: String {
             switch self {
-            case .general: "General"
-            case .phone: "Phone"
-            case .motion: "Motion & Glass"
-            case .scrolling: "Trackpad"
-            case .sharing: "Files & Clipboard"
-            case .advanced: "Advanced"
+            case .general: words("General")
+            case .phone: words("Phone")
+            case .motion: words("Motion & Glass")
+            case .scrolling: words("Trackpad")
+            case .sharing: words("Files & Clipboard")
+            case .advanced: words("Advanced")
             }
         }
 

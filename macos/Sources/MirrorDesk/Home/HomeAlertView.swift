@@ -103,8 +103,8 @@ final class HomeAlertView: NSView {
         panel.corner = (34 * zoom).rounded()
         panel.frame = CGRect(x: ((bounds.width - width) / 2).rounded(), y: ((bounds.height - whole) / 2).rounded(), width: width, height: whole)
         let gap = (10 * zoom).rounded(), half = ((inside - gap) / 2).rounded()
-        cancel.frame = CGRect(x: edge, y: edge, width: half, height: button)
-        confirm.frame = CGRect(x: edge + half + gap, y: edge, width: inside - half - gap, height: button)
+        cancel.frame = turned(CGRect(x: edge, y: edge, width: half, height: button), in: width)
+        confirm.frame = turned(CGRect(x: edge + half + gap, y: edge, width: inside - half - gap, height: button), in: width)
         for each in [cancel, confirm] { each.zoom = zoom }
         message.frame = CGRect(x: edge, y: edge + button + edge, width: inside, height: low)
         title.frame = CGRect(x: edge, y: message.frame.maxY + (6 * zoom).rounded(), width: inside, height: top)

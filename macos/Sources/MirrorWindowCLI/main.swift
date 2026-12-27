@@ -38,7 +38,8 @@ func blocking<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> 
 }
 
 if let kind = CommandLine.arguments.dropFirst().first, ["screens", "home"].contains(kind) {
-    let paths = CommandLine.arguments.dropFirst(2).map { URL(fileURLWithPath: $0) }
+    // Options for AppKit may follow, such as -AppleLanguages "(ur)".
+    let paths = CommandLine.arguments.dropFirst(2).prefix { !$0.hasPrefix("-") }.map { URL(fileURLWithPath: $0) }
     guard let folder = paths.first else { fail("usage: mirror-window screens|home <folder> [wallpaper.jpg]") }
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)

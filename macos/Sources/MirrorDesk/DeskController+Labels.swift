@@ -2,15 +2,21 @@ import Foundation
 
 /// The words in the menu.
 extension DeskController {
-    /// One line for the menu, such as "Quick Share: receiving photo.jpg from Pixel 7 Pro".
+    /// One line for the menu, such as "Receiving photo.jpg from Pixel 7 Pro".
     public var quickShareLabel: String {
+        if case .failed(let device, let message) = quickShare { return words("Quick Share from \(device) stopped. \(message)") }
+        return "Quick Share: " + quickShareState
+    }
+
+    /// The same without its name in front.
+    var quickShareState: String {
         switch quickShare {
-        case .off: "Quick Share: off"
-        case .visible: "Quick Share: visible as \(Host.current().localizedName ?? "this Mac")"
-        case .waiting(let device, let summary): "Quick Share: \(device) wants to send \(summary)"
-        case .receiving(let device, let summary): "Quick Share: receiving \(summary) from \(device)"
-        case .received(let summary): "Quick Share: received \(summary)"
-        case .failed(let device, let message): "Quick Share from \(device) stopped. \(message)"
+        case .off: words("Off")
+        case .visible: words("Visible as \(Host.current().localizedName ?? words("this Mac"))")
+        case .waiting(let device, let summary): words("\(device) wants to send \(summary)")
+        case .receiving(let device, let summary): words("Receiving \(summary) from \(device)")
+        case .received(let summary): words("Received \(summary)")
+        case .failed(let device, let message): words("Quick Share from \(device) stopped. \(message)")
         }
     }
 
@@ -47,16 +53,17 @@ extension DeskController {
         case .progress(let s):
             // Several files take turns in telling their numbers.
             if let whole = transfers.whole, whole.files > 1 { return movingLabel }
-            if transferWaits { return "Waiting for the phone to send the rest of \(Self.short(s.fileName))" }
-            let more = s.queued > 0 ? " (+\(s.queued) more)" : ""
-            let via = phone?.transport == .usb ? "USB" : "Wi-Fi"
-            return "Sending \(Self.short(s.fileName))\(more): \(Self.bytes(s.sent)) of \(Self.bytes(s.total)) over \(via)"
+            if transferWaits { return words("Waiting for the phone to send the rest of \(Self.short(s.fileName))") }
+            let more = s.queued > 0 ? words(" (+\(s.queued) more)") : ""
+            let via = phone?.transport == .usb ? "USB" : words("Wi-Fi")
+            return words("Sending \(Self.short(s.fileName))\(more): \(Self.bytes(s.sent)) of \(Self.bytes(s.total)) over \(via)")
         case .finished(let name, let remotePath):
             let saved = (remotePath as NSString).lastPathComponent
-            let renamed = saved == name ? "" : " as \(Self.short(saved))"
-            return "\(Self.short(name)) is in Download on the phone\(renamed)"
-        case .failed(let name, let message): return "\(Self.short(name)) was not sent. \(message)"
-        case .stopped(let name): return "Stopped sending \(Self.short(name))"
+            let renamed = saved == name ? "" : Self.short(saved)
+            return renamed.isEmpty ? words("\(Self.short(name)) is in Download on the phone")
+                : words("\(Self.short(name)) is in Download on the phone as \(renamed)")
+        case .failed(let name, let message): return words("\(Self.short(name)) was not sent. \(message)")
+        case .stopped(let name): return words("Stopped sending \(Self.short(name))")
         }
     }
 
@@ -64,8 +71,9 @@ extension DeskController {
     private var movingLabel: String? {
         guard let whole = transfers.whole else { return nil }
         let name = whole.files == 1 ? Self.short(whole.name) : whole.name
-        if whole.waits { return "Waiting for the phone to go on with \(name)" }
-        return "\(name) \(whole.toPhone ? "to" : "from") the phone: \(Self.bytes(whole.done)) of \(Self.bytes(whole.total))"
+        if whole.waits { return words("Waiting for the phone to go on with \(name)") }
+        let (done, total) = (Self.bytes(whole.done), Self.bytes(whole.total))
+        return whole.toPhone ? words("\(name) to the phone: \(done) of \(total)") : words("\(name) from the phone: \(done) of \(total)")
     }
 
     public var isSending: Bool { if case .progress = transfer { true } else { false } }

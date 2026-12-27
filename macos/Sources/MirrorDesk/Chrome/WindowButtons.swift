@@ -8,9 +8,9 @@ final class WindowButtons: NSView {
 
         var label: String {
             switch self {
-            case .close: "Close"
-            case .minimize: "Minimize"
-            case .zoom: "Zoom"
+            case .close: words("Close")
+            case .minimize: words("Minimize")
+            case .zoom: words("Zoom")
             }
         }
 

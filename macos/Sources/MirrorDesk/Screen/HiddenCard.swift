@@ -9,11 +9,11 @@ struct HiddenCard: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "eye.slash").font(.system(size: 30, weight: .medium)).accessibilityHidden(true)
-            Text("\(app.isEmpty ? "This app" : app) hides this screen").font(.headline).multilineTextAlignment(.center)
-            Text("Android shows it only on the phone itself.").font(.callout).multilineTextAlignment(.center).opacity(0.8)
+            Text(words("\(app.isEmpty ? words("This app") : app) hides this screen")).font(.headline).multilineTextAlignment(.center)
+            Text(words("Android shows it only on the phone itself.")).font(.callout).multilineTextAlignment(.center).opacity(0.8)
             HStack(spacing: 10) {
-                Button("Back", action: back)
-                Button("Open on Phone", action: openOnPhone)
+                Button(words("Back"), action: back)
+                Button(words("Open on Phone"), action: openOnPhone)
             }
             .modifier(MainButton())
         }
@@ -33,8 +33,8 @@ struct ConfirmCard: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "touchid").font(.system(size: 34, weight: .medium)).accessibilityHidden(true)
-            Text("Confirm on your phone").font(.headline)
-            Text("\(app.isEmpty ? "This app" : app) asks for your fingerprint, face or PIN there.")
+            Text(words("Confirm on your phone")).font(.headline)
+            Text(words("\(app.isEmpty ? words("This app") : app) asks for your fingerprint, face or PIN there."))
                 .font(.callout).multilineTextAlignment(.center).opacity(0.8)
         }
         .foregroundStyle(.white)

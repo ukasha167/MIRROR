@@ -58,7 +58,7 @@ extension MirrorWindowController {
     /// `name` in the phone's Download folder.
     func saved(_ name: String, mime: String?) {
         guard !closing, connect?.screen == nil else { return }
-        let text = "\(DeskController.short(name)) is in Download"
+        let text = words("\(DeskController.short(name)) is in Download")
         guard let mime, let share, share.isReady, let displayID, isDesk, session.followsPhone else { return chip.show(text, onChoice: nil) }
         chip.show(text) { [weak share] shares in
             share?.send([ShowSaved(display: UInt32(clamping: displayID), name: name, mime: mime, share: shares)])

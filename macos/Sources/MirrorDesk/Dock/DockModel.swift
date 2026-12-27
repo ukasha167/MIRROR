@@ -57,11 +57,11 @@ final class DockModel: ObservableObject {
 
     /// One short line. `isWatched`: the window is open, so its screen is up to date.
     static func state(_ facts: ConnectFacts, _ screen: ConnectScreen?, isWatched: Bool) -> String {
-        guard facts.phone != nil else { return "No phone is paired" }
-        if facts.session == .live { return "Connected" }
+        guard facts.phone != nil else { return words("No phone is paired") }
+        if facts.session == .live { return words("Connected") }
         // "Connecting to" goes on with the phone's name, which stands there already.
-        if isWatched, let screen { return screen.name == nil ? screen.title : facts.session == .broken ? "Reconnecting" : "Connecting" }
-        return facts.isReachable ? "Connected" : facts.isSearching ? "Looking for the phone" : "Not nearby"
+        if isWatched, let screen { return screen.name == nil ? screen.title : facts.session == .broken ? words("Reconnecting") : words("Connecting") }
+        return facts.isReachable ? words("Connected") : facts.isSearching ? words("Looking for the phone") : words("Not nearby")
     }
 
     /// "Quick Share: visible as MacBook" next to the words "Quick Share".

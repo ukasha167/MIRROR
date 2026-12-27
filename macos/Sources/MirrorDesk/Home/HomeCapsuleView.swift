@@ -100,8 +100,8 @@ final class HomeCapsuleView: NSView {
         dots.frame = bounds
         let (picture, text) = (icon.fittingSize, label.fittingSize)
         let start = ((bounds.width - picture.width - text.width - 3 * zoom) / 2).rounded()
-        icon.frame = CGRect(x: start, y: ((bounds.height - picture.height) / 2).rounded(), width: picture.width, height: picture.height)
-        label.frame = CGRect(x: icon.frame.maxX + 3 * zoom, y: ((bounds.height - text.height) / 2).rounded(), width: text.width, height: text.height)
+        icon.frame = turned(CGRect(x: start, y: ((bounds.height - picture.height) / 2).rounded(), width: picture.width, height: picture.height))
+        label.frame = turned(CGRect(x: start + picture.width + 3 * zoom, y: ((bounds.height - text.height) / 2).rounded(), width: text.width, height: text.height))
         placeDots()
     }
 

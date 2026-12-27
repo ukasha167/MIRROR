@@ -1,10 +1,3736 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "%lld files" : { "localizations" : {
-      "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld file" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld files" } } } } },
-      "ur" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld فائل" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld فائلیں" } } } } }
-    } }
+  "sourceLanguage": "en",
+  "strings": {
+    " (+%lld more)": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": " (+%lld مزید)"
+          }
+        }
+      }
+    },
+    "%@ and this Mac do not know each other any more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ اور یہ Mac اب ایک دوسرے کو نہیں پہچانتے۔"
+          }
+        }
+      }
+    },
+    "%@ answered, but sent no picture. Unlock it and try again. If that does not help, restart it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ نے جواب دیا لیکن تصویر نہیں بھیجی۔ اسے ان لاک کر کے دوبارہ کوشش کریں۔ اگر فائدہ نہ ہو تو اسے دوبارہ چلائیں۔"
+          }
+        }
+      }
+    },
+    "%@ asks for your fingerprint, face or PIN there.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ وہاں آپ کا فنگر پرنٹ، چہرہ یا PIN مانگ رہی ہے۔"
+          }
+        }
+      }
+    },
+    "%@ desk": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ ڈیسک"
+          }
+        }
+      }
+    },
+    "%@ did not open. Try again, or open it on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ نہیں کھلی۔ دوبارہ کوشش کریں یا اسے فون پر کھولیں۔"
+          }
+        }
+      }
+    },
+    "%@ from the phone: %@ of %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ فون سے آ رہا ہے: %3$@ میں سے %2$@"
+          }
+        }
+      }
+    },
+    "%@ hides this screen": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ یہ سکرین چھپاتی ہے"
+          }
+        }
+      }
+    },
+    "%@ in Use": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ استعمال میں ہے"
+          }
+        }
+      }
+    },
+    "%@ is in Download": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ فون کے Download فولڈر میں ہے"
+          }
+        }
+      }
+    },
+    "%@ is in Download on the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ فون کے Download فولڈر میں ہے"
+          }
+        }
+      }
+    },
+    "%@ is in Download on the phone as %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ فون کے Download فولڈر میں اس نام سے ہے: %2$@"
+          }
+        }
+      }
+    },
+    "%@ is in the same Wi-Fi, but this network keeps devices apart. Use the cable or the phone's hotspot.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ اسی Wi-Fi میں ہے لیکن یہ نیٹ ورک آلات کو الگ رکھتا ہے۔ کیبل یا فون کا ہاٹ سپاٹ استعمال کریں۔"
+          }
+        }
+      }
+    },
+    "%@ is not nearby": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ قریب نہیں ہے"
+          }
+        }
+      }
+    },
+    "%@ is part of the phone and cannot be uninstalled": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ فون کا حصہ ہے اور اَن انسٹال نہیں ہو سکتی"
+          }
+        }
+      }
+    },
+    "%@ is uninstalled": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ اَن انسٹال ہو گئی"
+          }
+        }
+      }
+    },
+    "%@ on %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%2$@ پر %1$@"
+          }
+        }
+      }
+    },
+    "%@ to the phone: %@ of %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ فون پر جا رہا ہے: %3$@ میں سے %2$@"
+          }
+        }
+      }
+    },
+    "%@ wants to send %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ آپ کو بھیجنا چاہتا ہے: %2$@"
+          }
+        }
+      }
+    },
+    "%@ was last seen in another network than this Mac is in now. Join the same one with both.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ آخری بار اس Mac کے موجودہ نیٹ ورک سے مختلف نیٹ ورک میں تھا۔ دونوں کو ایک ہی نیٹ ورک سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "%@ was not sent. %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ نہیں بھیجا گیا۔ %@"
+          }
+        }
+      }
+    },
+    "%@ was not uninstalled. Try it on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ اَن انسٹال نہیں ہوئی۔ فون پر کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "%@ was restarted, or Mirror stopped on it. The cable starts it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ دوبارہ چلایا گیا تھا یا اس پر Mirror رک گیا۔ کیبل اسے دوبارہ شروع کرتی ہے۔"
+          }
+        }
+      }
+    },
+    "%@, folder, %lld apps": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@, folder, %lld app"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@, folder, %lld apps"
+                }
+              }
+            }
+          }
+        },
+        "ur": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%@، فولڈر، %lld ایپ"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%@، فولڈر، %lld ایپس"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files"
+                }
+              }
+            }
+          }
+        },
+        "ur": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%lld فائل"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%lld فائلیں"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files copied": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file copied"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files copied"
+                }
+              }
+            }
+          }
+        },
+        "ur": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%lld فائل کاپی ہو گئی"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%lld فائلیں کاپی ہو گئیں"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld files in %@ were not sent": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file in %@ was not sent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files in %@ were not sent"
+                }
+              }
+            }
+          }
+        },
+        "ur": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%2$@ میں سے %1$lld فائل نہیں بھیجی گئی"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "%2$@ میں سے %1$lld فائلیں نہیں بھیجی گئیں"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld از %lld"
+          }
+        }
+      }
+    },
+    "%lld percent": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld فیصد"
+          }
+        }
+      }
+    },
+    "%lld%%, charging": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld%%، چارج ہو رہی ہے"
+          }
+        }
+      }
+    },
+    "1. On the phone, open Settings, About phone, and tap \"Build number\" seven times.\n2. Go back and open System, Developer options. On a Samsung phone they are at the end of Settings.\n3. Turn on USB debugging.\n4. Connect the cable and tap Allow on the phone.\n\nIf the phone still only charges, use another cable. Some cables have no wires for data.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1. فون پر سیٹنگز کھولیں، About phone میں جائیں اور \"Build number\" کو سات بار دبائیں۔\n2. واپس جا کر System اور پھر Developer options کھولیں۔ Samsung فون پر یہ سیٹنگز کے آخر میں ہے۔\n3. USB debugging آن کریں۔\n4. کیبل لگائیں اور فون پر Allow دبائیں۔\n\nاگر فون پھر بھی صرف چارج ہو تو دوسری کیبل استعمال کریں۔ کچھ کیبلوں میں ڈیٹا کی تاریں نہیں ہوتیں۔"
+          }
+        }
+      }
+    },
+    "A part of Mirror is missing.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کا ایک حصہ غائب ہے۔"
+          }
+        }
+      }
+    },
+    "A video of the phone's screen. Its texts can be read with TalkBack on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی سکرین کی ویڈیو۔ اس کا متن فون پر TalkBack سے پڑھا جا سکتا ہے۔"
+          }
+        }
+      }
+    },
+    "About Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کے بارے میں"
+          }
+        }
+      }
+    },
+    "Accept": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "قبول کریں"
+          }
+        }
+      }
+    },
+    "Add to Dock": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈاک میں شامل کریں"
+          }
+        }
+      }
+    },
+    "Add to Folder %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ فولڈر میں شامل کریں"
+          }
+        }
+      }
+    },
+    "Add to Home": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہوم میں شامل کریں"
+          }
+        }
+      }
+    },
+    "Advanced": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اعلیٰ"
+          }
+        }
+      }
+    },
+    "After a restart Mirror cannot run on it before that.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون دوبارہ چلنے کے بعد Mirror اس سے پہلے اس پر نہیں چل سکتا۔"
+          }
+        }
+      }
+    },
+    "All apps": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تمام ایپس"
+          }
+        }
+      }
+    },
+    "Allow Mirror under Privacy & Security, Local Network.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Privacy & Security میں Local Network کے نیچے Mirror کو اجازت دیں۔"
+          }
+        }
+      }
+    },
+    "Always Show Toolbar": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹول بار ہمیشہ دکھائیں"
+          }
+        }
+      }
+    },
+    "Always full": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہمیشہ مکمل"
+          }
+        }
+      }
+    },
+    "Always show the toolbar": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹول بار ہمیشہ دکھائیں"
+          }
+        }
+      }
+    },
+    "Android shows it only on the phone itself.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Android اسے صرف فون پر دکھاتا ہے۔"
+          }
+        }
+      }
+    },
+    "Another device answered in place of your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کے فون کی جگہ کسی اور آلے نے جواب دیا۔"
+          }
+        }
+      }
+    },
+    "App": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ"
+          }
+        }
+      }
+    },
+    "App Switcher": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ سوئچر"
+          }
+        }
+      }
+    },
+    "App switcher": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ سوئچر"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپس"
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "واپس"
+          }
+        }
+      }
+    },
+    "Battery": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بیٹری"
+          }
+        }
+      }
+    },
+    "Bring All to Front": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب کو آگے لائیں"
+          }
+        }
+      }
+    },
+    "Bring it into this Wi-Fi, or connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے اس Wi-Fi میں لائیں یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Brings the app to the front": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ کو آگے لاتا ہے"
+          }
+        }
+      }
+    },
+    "Bug report": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بگ رپورٹ"
+          }
+        }
+      }
+    },
+    "Cafes, hotels and offices often do not let two devices in their Wi-Fi reach each other. Nothing in Mirror can change that.\n\nConnect the cable, or turn on the phone's hotspot and join it with this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیفے، ہوٹل اور دفاتر اکثر اپنے Wi-Fi میں دو آلات کو ایک دوسرے تک نہیں پہنچنے دیتے۔ Mirror اسے بدل نہیں سکتا۔\n\nکیبل لگائیں، یا فون کا ہاٹ سپاٹ آن کر کے اس Mac کو اس سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "منسوخ کریں"
+          }
+        }
+      }
+    },
+    "Check on the phone that the file still exists, then try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر دیکھیں کہ فائل ابھی موجود ہے، پھر دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Check that it still exists and that you may open it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دیکھیں کہ یہ ابھی موجود ہے اور آپ اسے کھول سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "Check that the phone shows PIN %@. %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دیکھیں کہ فون یہ PIN دکھا رہا ہے: %@۔ %@"
+          }
+        }
+      }
+    },
+    "Check the free space and that you may write in the folder.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خالی جگہ دیکھیں اور یہ کہ آپ اس فولڈر میں لکھ سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "Check the free space on the phone and drop it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی خالی جگہ دیکھیں اور اسے دوبارہ چھوڑیں۔"
+          }
+        }
+      }
+    },
+    "Check the free space, then send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خالی جگہ دیکھیں، پھر اسے دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Click it for the phone's battery, moving files and recent files.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی بیٹری، منتقل ہوتی فائلوں اور حالیہ فائلوں کے لیے اس پر کلک کریں۔"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بند کریں"
+          }
+        }
+      }
+    },
+    "Close one and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایک بند کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Compared with this Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac کے مقابلے میں"
+          }
+        }
+      }
+    },
+    "Confirm on your phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنے فون پر تصدیق کریں"
+          }
+        }
+      }
+    },
+    "Connect Again": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ جوڑیں"
+          }
+        }
+      }
+    },
+    "Connect one with a USB cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "USB کیبل سے ایک فون جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Connect the cable and pair the phone again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل لگائیں اور فون دوبارہ جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Connect the cable first.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پہلے کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Connect the cable, pair the phone and forget it again to remove it. %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے ہٹانے کے لیے کیبل لگائیں، فون جوڑیں اور پھر دوبارہ بھول جائیں۔ %@"
+          }
+        }
+      }
+    },
+    "Connect the phone with the cable once.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کو ایک بار کیبل سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Connect the phone with the cable once. Mirror updates it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کو ایک بار کیبل سے جوڑیں۔ Mirror اسے اپ ڈیٹ کر دے گا۔"
+          }
+        }
+      }
+    },
+    "Connect your phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنا فون جوڑیں"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جڑا ہوا ہے"
+          }
+        }
+      }
+    },
+    "Connecting": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جڑ رہا ہے"
+          }
+        }
+      }
+    },
+    "Connecting to": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جڑ رہا ہے"
+          }
+        }
+      }
+    },
+    "Content follows the fingers": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مواد انگلیوں کے ساتھ چلتا ہے"
+          }
+        }
+      }
+    },
+    "Content goes the other way": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مواد الٹی طرف چلتا ہے"
+          }
+        }
+      }
+    },
+    "Copied": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "Copy Details": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تفصیلات کاپی کریں"
+          }
+        }
+      }
+    },
+    "Copy Details for a Bug Report": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بگ رپورٹ کے لیے تفصیلات کاپی کریں"
+          }
+        }
+      }
+    },
+    "Debug Windows": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈیبگ ونڈوز"
+          }
+        }
+      }
+    },
+    "Decline": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مسترد کریں"
+          }
+        }
+      }
+    },
+    "Default Size": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اصل سائز"
+          }
+        }
+      }
+    },
+    "Delete something and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کچھ حذف کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Delete something on the phone and drop it again. Mirror goes on where it stopped.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون سے کچھ حذف کر کے اسے دوبارہ چھوڑیں۔ Mirror وہیں سے آگے بڑھے گا جہاں رکا تھا۔"
+          }
+        }
+      }
+    },
+    "Delete something on the phone and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون سے کچھ حذف کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Desk Mode": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈیسک موڈ"
+          }
+        }
+      }
+    },
+    "Different Wi-Fi": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مختلف Wi-Fi"
+          }
+        }
+      }
+    },
+    "Direction": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سمت"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مکمل"
+          }
+        }
+      }
+    },
+    "Download Mirror and install it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror ڈاؤن لوڈ کر کے دوبارہ انسٹال کریں۔"
+          }
+        }
+      }
+    },
+    "Drop it again. Mirror goes on where it stopped.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے دوبارہ چھوڑیں۔ Mirror وہیں سے آگے بڑھے گا جہاں رکا تھا۔"
+          }
+        }
+      }
+    },
+    "Edit": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ترمیم"
+          }
+        }
+      }
+    },
+    "Emoji & Symbols": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایموجی اور علامات"
+          }
+        }
+      }
+    },
+    "End app": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ ختم کریں"
+          }
+        }
+      }
+    },
+    "Enter or Leave Full Screen": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فل سکرین میں جائیں یا نکلیں"
+          }
+        }
+      }
+    },
+    "Every control in this window goes back to how it was at the first start.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس ونڈو کی ہر سیٹنگ ویسی ہو جاتی ہے جیسی پہلی بار تھی۔"
+          }
+        }
+      }
+    },
+    "Fast": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تیز"
+          }
+        }
+      }
+    },
+    "File copied": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائل کاپی ہو گئی"
+          }
+        }
+      }
+    },
+    "Files & Clipboard": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائلیں اور کلپ بورڈ"
+          }
+        }
+      }
+    },
+    "Files from the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون سے آنے والی فائلیں"
+          }
+        }
+      }
+    },
+    "Files go to Downloads.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائلیں Downloads میں جاتی ہیں۔"
+          }
+        }
+      }
+    },
+    "Files that you drop on the phone go to its Download folder.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جو فائلیں آپ فون پر چھوڑتے ہیں وہ اس کے Download فولڈر میں جاتی ہیں۔"
+          }
+        }
+      }
+    },
+    "Folder": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فولڈر"
+          }
+        }
+      }
+    },
+    "Folder name": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فولڈر کا نام"
+          }
+        }
+      }
+    },
+    "For apps on the phone, with the trackpad and the mouse wheel. Home, the App Switcher and the swipe back always follow your fingers.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی ایپس کے لیے، ٹریک پیڈ اور ماؤس وہیل کے ساتھ۔ ہوم، ایپ سوئچر اور واپسی کا سوائپ ہمیشہ آپ کی انگلیوں کے ساتھ چلتے ہیں۔"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بھول جائیں"
+          }
+        }
+      }
+    },
+    "Forget %@?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیا %@ کو بھولنا ہے؟"
+          }
+        }
+      }
+    },
+    "Forget This Phone...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ فون بھول جائیں..."
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "عمومی"
+          }
+        }
+      }
+    },
+    "Get the first picture": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پہلی تصویر حاصل کرنا"
+          }
+        }
+      }
+    },
+    "Help": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مدد"
+          }
+        }
+      }
+    },
+    "Hide Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror چھپائیں"
+          }
+        }
+      }
+    },
+    "Hide Others": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "باقی چھپائیں"
+          }
+        }
+      }
+    },
+    "Home": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہوم"
+          }
+        }
+      }
+    },
+    "How to Fix": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حل دیکھیں"
+          }
+        }
+      }
+    },
+    "In the dock": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈاک میں"
+          }
+        }
+      }
+    },
+    "Install Mirror on the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror انسٹال کرنا"
+          }
+        }
+      }
+    },
+    "It changed while Mirror sent it. Send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کے بھیجنے کے دوران یہ بدل گئی۔ اسے دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "It did not arrive whole, so Mirror deleted it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ پوری نہیں پہنچی، اس لیے Mirror نے اسے حذف کر دیا۔"
+          }
+        }
+      }
+    },
+    "It is a link or a device, not a file. Send the file itself.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ لنک یا آلہ ہے، فائل نہیں۔ اصل فائل بھیجیں۔"
+          }
+        }
+      }
+    },
+    "It is open on %@ now. You can bring it back to this window.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ ابھی %@ پر کھلی ہے۔ آپ اسے اس ونڈو میں واپس لا سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "It was stopped on the other device.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے دوسرے آلے پر روکا گیا۔"
+          }
+        }
+      }
+    },
+    "It was stopped on this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے اس Mac پر روکا گیا۔"
+          }
+        }
+      }
+    },
+    "Keep it close to this Mac and send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے اس Mac کے قریب رکھیں اور دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Larger": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بڑا"
+          }
+        }
+      }
+    },
+    "Last seen %@.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آخری بار دیکھا گیا: %@۔"
+          }
+        }
+      }
+    },
+    "Leave the cable in.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل لگی رہنے دیں۔"
+          }
+        }
+      }
+    },
+    "Link copied": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لنک کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "Loading...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لوڈ ہو رہا ہے..."
+          }
+        }
+      }
+    },
+    "Looking for the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی تلاش جاری ہے"
+          }
+        }
+      }
+    },
+    "Looking on Wi-Fi": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wi-Fi پر تلاش جاری ہے"
+          }
+        }
+      }
+    },
+    "Make Folder with %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کے ساتھ فولڈر بنائیں"
+          }
+        }
+      }
+    },
+    "Minimize": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "چھوٹا کریں"
+          }
+        }
+      }
+    },
+    "Mirror can send a folder only to a paired phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror فولڈر صرف جڑے ہوئے فون کو بھیج سکتا ہے۔"
+          }
+        }
+      }
+    },
+    "Mirror cannot take this kind of file.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror اس قسم کی فائل نہیں لے سکتا۔"
+          }
+        }
+      }
+    },
+    "Mirror did not start on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror شروع نہیں ہوا۔"
+          }
+        }
+      }
+    },
+    "Mirror does not run on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror نہیں چل رہا۔"
+          }
+        }
+      }
+    },
+    "Mirror forgot the phone, but its program is still on it": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror فون کو بھول گیا لیکن اس کا پروگرام ابھی فون پر ہے"
+          }
+        }
+      }
+    },
+    "Mirror forgot this phone. Pair it to use it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror اس فون کو بھول چکا ہے۔ دوبارہ استعمال کے لیے اسے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کو Android 14 یا اس سے نیا ورژن چاہیے۔ فون کی سیٹنگز میں System کے نیچے اپ ڈیٹ دیکھیں۔"
+          }
+        }
+      }
+    },
+    "Mirror now also works without the cable in %@.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror اب %@ میں کیبل کے بغیر بھی چلتا ہے۔"
+          }
+        }
+      }
+    },
+    "Mirror on the phone is older than on this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror اس Mac والے سے پرانا ہے۔"
+          }
+        }
+      }
+    },
+    "Mirror reaches the phone when it is in the same Wi-Fi as this Mac. A guest network is another network, even from the same router.\n\nWithout a common Wi-Fi, connect the cable, or turn on the phone's hotspot and join it with this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror فون تک تب پہنچتا ہے جب وہ اس Mac والے Wi-Fi میں ہو۔ گیسٹ نیٹ ورک الگ نیٹ ورک ہے، چاہے راؤٹر ایک ہی ہو۔\n\nمشترکہ Wi-Fi نہ ہو تو کیبل لگائیں، یا فون کا ہاٹ سپاٹ آن کر کے اس Mac کو اس سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Mirror stopped while this Mac was locked.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جب یہ Mac لاک تھا تو Mirror رک گیا۔"
+          }
+        }
+      }
+    },
+    "Mirror's app is not on the phone yet. Pair the phone with the cable first, then try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کی ایپ ابھی فون پر نہیں ہے۔ پہلے کیبل سے فون جوڑیں، پھر دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Mirror's program goes from the phone too.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کا پروگرام فون سے بھی ہٹ جائے گا۔"
+          }
+        }
+      }
+    },
+    "Mirror's program stays on the phone, because the cable is not connected.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کا پروگرام فون پر رہے گا کیونکہ کیبل نہیں لگی۔"
+          }
+        }
+      }
+    },
+    "Mirror, %@: %lld%%": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror، %@: %lld%%"
+          }
+        }
+      }
+    },
+    "Motion & Glass": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حرکت اور شیشہ"
+          }
+        }
+      }
+    },
+    "Motion and glass": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حرکت اور شیشہ"
+          }
+        }
+      }
+    },
+    "Move Left": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بائیں لے جائیں"
+          }
+        }
+      }
+    },
+    "Move Right": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دائیں لے جائیں"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نام"
+          }
+        }
+      }
+    },
+    "No apps found": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئی ایپ نہیں ملی"
+          }
+        }
+      }
+    },
+    "No phone is paired": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئی فون جڑا ہوا نہیں"
+          }
+        }
+      }
+    },
+    "No phone is paired with this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac سے کوئی فون جڑا ہوا نہیں۔"
+          }
+        }
+      }
+    },
+    "No phone is paired. Connect one with a USB cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوئی فون جڑا ہوا نہیں۔ USB کیبل سے ایک فون جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Nobody answered in time.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "وقت پر کسی نے جواب نہیں دیا۔"
+          }
+        }
+      }
+    },
+    "Not nearby": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "قریب نہیں ہے"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "شروع نہیں ہوا"
+          }
+        }
+      }
+    },
+    "Nothing of it arrived on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس میں سے کچھ بھی فون تک نہیں پہنچا۔"
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اطلاعات"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بند"
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کھولیں"
+          }
+        }
+      }
+    },
+    "Open App on Phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ فون پر کھولیں"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیٹنگز کھولیں"
+          }
+        }
+      }
+    },
+    "Open a link to %@?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیا %@ کا لنک کھولنا ہے؟"
+          }
+        }
+      }
+    },
+    "Open an app": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ کھولیں"
+          }
+        }
+      }
+    },
+    "Open on Phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر کھولیں"
+          }
+        }
+      }
+    },
+    "Otherwise it comes when the pointer is near the top of the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ورنہ یہ تب آتا ہے جب پوائنٹر فون کے اوپری حصے کے قریب ہو۔"
+          }
+        }
+      }
+    },
+    "Page": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "صفحہ"
+          }
+        }
+      }
+    },
+    "Pair This Phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ فون جوڑیں"
+          }
+        }
+      }
+    },
+    "Pair again": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ جوڑیں"
+          }
+        }
+      }
+    },
+    "Pair it with this Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے اس Mac سے جوڑنا"
+          }
+        }
+      }
+    },
+    "Pair the phone, or send a zip file.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جوڑیں یا zip فائل بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Pair this phone?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیا یہ فون جوڑنا ہے؟"
+          }
+        }
+      }
+    },
+    "Pairing": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جوڑنا"
+          }
+        }
+      }
+    },
+    "Pairing and a new Wi-Fi network need the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جوڑنے اور نئے Wi-Fi نیٹ ورک کے لیے کیبل چاہیے۔"
+          }
+        }
+      }
+    },
+    "Pasting from %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے پیسٹ ہو رہا ہے"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رکا ہوا ہے"
+          }
+        }
+      }
+    },
+    "Phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون"
+          }
+        }
+      }
+    },
+    "Phone's Shape": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی شکل"
+          }
+        }
+      }
+    },
+    "Phone: %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون: %@"
+          }
+        }
+      }
+    },
+    "Phone: %@, battery %lld percent": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون: %@، بیٹری %lld فیصد"
+          }
+        }
+      }
+    },
+    "Phone: %@, battery %lld percent, charging": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون: %@، بیٹری %lld فیصد، چارج ہو رہی ہے"
+          }
+        }
+      }
+    },
+    "Picture copied": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تصویر کاپی ہو گئی"
+          }
+        }
+      }
+    },
+    "Plug in once": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایک بار کیبل لگائیں"
+          }
+        }
+      }
+    },
+    "Plug the cable in again": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل دوبارہ لگائیں"
+          }
+        }
+      }
+    },
+    "Put both in the same network": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دونوں کو ایک ہی نیٹ ورک میں لائیں"
+          }
+        }
+      }
+    },
+    "Put the phone in the same Wi-Fi as this Mac, or connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کو اس Mac والے Wi-Fi میں لائیں یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Quick Share": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quick Share"
+          }
+        }
+      }
+    },
+    "Quick Share from %@ stopped. %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے Quick Share رک گیا۔ %@"
+          }
+        }
+      }
+    },
+    "Quit Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror بند کریں"
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تیار ہے"
+          }
+        }
+      }
+    },
+    "Received %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "موصول ہوا: %@"
+          }
+        }
+      }
+    },
+    "Receiving %@ from %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%2$@ سے آ رہا ہے: %1$@"
+          }
+        }
+      }
+    },
+    "Recent Files": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حالیہ فائلیں"
+          }
+        }
+      }
+    },
+    "Recent files": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حالیہ فائلیں"
+          }
+        }
+      }
+    },
+    "Recent files on the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی حالیہ فائلیں"
+          }
+        }
+      }
+    },
+    "Reconnecting": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ جڑ رہا ہے"
+          }
+        }
+      }
+    },
+    "Reconnecting to": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ جڑ رہا ہے"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہٹائیں"
+          }
+        }
+      }
+    },
+    "Remove Folder": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فولڈر ہٹائیں"
+          }
+        }
+      }
+    },
+    "Remove from Dock": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈاک سے ہٹائیں"
+          }
+        }
+      }
+    },
+    "Remove from Home": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہوم سے ہٹائیں"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ری سیٹ کریں"
+          }
+        }
+      }
+    },
+    "Reset Settings...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیٹنگز ری سیٹ کریں..."
+          }
+        }
+      }
+    },
+    "Reset all settings of Mirror?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیا Mirror کی تمام سیٹنگز ری سیٹ کرنی ہیں؟"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جاری رکھیں"
+          }
+        }
+      }
+    },
+    "Same as this Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac جیسا"
+          }
+        }
+      }
+    },
+    "Saves the file in Downloads": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائل کو Downloads میں محفوظ کرتا ہے"
+          }
+        }
+      }
+    },
+    "Screen of %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کی سکرین"
+          }
+        }
+      }
+    },
+    "Scrolling": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سکرولنگ"
+          }
+        }
+      }
+    },
+    "Search": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تلاش"
+          }
+        }
+      }
+    },
+    "Search apps": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپس تلاش کریں"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بھیجیں"
+          }
+        }
+      }
+    },
+    "Send Files...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائلیں بھیجیں..."
+          }
+        }
+      }
+    },
+    "Send it again to accept it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "قبول کرنے کے لیے اسے دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Send it as a zip file.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے zip فائل بنا کر بھیجیں۔"
+          }
+        }
+      }
+    },
+    "Sending %@%@: %@ of %@ over %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بھیجا جا رہا ہے: %1$@%2$@، %4$@ میں سے %3$@، بذریعہ %5$@"
+          }
+        }
+      }
+    },
+    "Setting up Wi-Fi...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wi-Fi تیار ہو رہا ہے..."
+          }
+        }
+      }
+    },
+    "Setting up your phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کا فون تیار ہو رہا ہے"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیٹنگز"
+          }
+        }
+      }
+    },
+    "Settings...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیٹنگز..."
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "شیئر کریں"
+          }
+        }
+      }
+    },
+    "Show All": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب دکھائیں"
+          }
+        }
+      }
+    },
+    "Show Downloads": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Downloads دکھائیں"
+          }
+        }
+      }
+    },
+    "Show Me How": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "طریقہ دکھائیں"
+          }
+        }
+      }
+    },
+    "Show Mirror in the menu bar": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror کو مینو بار میں دکھائیں"
+          }
+        }
+      }
+    },
+    "Show Phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون دکھائیں"
+          }
+        }
+      }
+    },
+    "Show Received Files": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "موصول فائلیں دکھائیں"
+          }
+        }
+      }
+    },
+    "Slow": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آہستہ"
+          }
+        }
+      }
+    },
+    "Smaller": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "چھوٹا"
+          }
+        }
+      }
+    },
+    "Something unexpected stopped Mirror.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کسی غیر متوقع مسئلے نے Mirror کو روک دیا۔"
+          }
+        }
+      }
+    },
+    "Something went wrong": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کچھ غلط ہو گیا"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رفتار"
+          }
+        }
+      }
+    },
+    "Starting Mirror on the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror شروع ہو رہا ہے"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حالت"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "روکیں"
+          }
+        }
+      }
+    },
+    "Stopped sending %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بھیجنا روک دیا گیا: %@"
+          }
+        }
+      }
+    },
+    "Sync Clipboard": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کلپ بورڈ ہم آہنگ کریں"
+          }
+        }
+      }
+    },
+    "Sync the clipboard": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کلپ بورڈ ہم آہنگ کریں"
+          }
+        }
+      }
+    },
+    "Take Out of Folder": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فولڈر سے نکالیں"
+          }
+        }
+      }
+    },
+    "Tap Allow on your phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنے فون پر Allow دبائیں"
+          }
+        }
+      }
+    },
+    "Text copied": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "متن کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "The Phone Is Not Found on Wi-Fi": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون Wi-Fi پر نہیں ملتا"
+          }
+        }
+      }
+    },
+    "The Phone's Own Screen, Turned Off": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی اپنی سکرین، بند حالت میں"
+          }
+        }
+      }
+    },
+    "The app": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ"
+          }
+        }
+      }
+    },
+    "The app did not open on the phone. Unlock the phone and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایپ فون پر نہیں کھلی۔ فون ان لاک کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The connection to the other device broke.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوسرے آلے سے کنکشن ٹوٹ گیا۔"
+          }
+        }
+      }
+    },
+    "The connection to the phone broke.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون سے کنکشن ٹوٹ گیا۔"
+          }
+        }
+      }
+    },
+    "The dock is full. Remove an app from it first.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ڈاک بھری ہوئی ہے۔ پہلے اس سے ایک ایپ ہٹائیں۔"
+          }
+        }
+      }
+    },
+    "The encrypted connection to the phone failed.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون سے محفوظ کنکشن نہیں بن سکا۔"
+          }
+        }
+      }
+    },
+    "The files go to the Download folder of the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائلیں فون کے Download فولڈر میں جاتی ہیں۔"
+          }
+        }
+      }
+    },
+    "The name is for this Mac only. Leave it empty to use the phone's own.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ نام صرف اس Mac کے لیے ہے۔ فون کا اپنا نام استعمال کرنے کے لیے اسے خالی چھوڑیں۔"
+          }
+        }
+      }
+    },
+    "The phone could not do that.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون یہ نہیں کر سکا۔"
+          }
+        }
+      }
+    },
+    "The phone could not save it in Download.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اسے Download میں محفوظ نہیں کر سکا۔"
+          }
+        }
+      }
+    },
+    "The phone could not save it. Send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اسے محفوظ نہیں کر سکا۔ اسے دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "The phone could not send it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اسے نہیں بھیج سکا۔"
+          }
+        }
+      }
+    },
+    "The phone did not allow it. Unplug the cable, connect it again and try once more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے اجازت نہیں دی۔ کیبل نکال کر دوبارہ لگائیں اور پھر کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone did not answer. Unlock it, connect the cable again and try once more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے جواب نہیں دیا۔ اسے ان لاک کریں، کیبل دوبارہ لگائیں اور پھر کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone did not do what this Mac asked.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے وہ نہیں کیا جو اس Mac نے کہا۔"
+          }
+        }
+      }
+    },
+    "The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جواب نہیں دیتا۔ اسے ایک بار کیبل سے جوڑیں۔ Mirror فون پر خود کو اپ ڈیٹ کر لیتا ہے۔"
+          }
+        }
+      }
+    },
+    "The phone does not answer. Try again when it is connected.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جواب نہیں دیتا۔ جب وہ جڑا ہو تب دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone does not know this Mac any more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اب اس Mac کو نہیں پہچانتا۔"
+          }
+        }
+      }
+    },
+    "The phone does not take a file with this name. Rename it and send it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اس نام کی فائل نہیں لیتا۔ نام بدل کر دوبارہ بھیجیں۔"
+          }
+        }
+      }
+    },
+    "The phone has no photos, videos or downloads.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون میں کوئی تصویر، ویڈیو یا ڈاؤن لوڈ نہیں ہے۔"
+          }
+        }
+      }
+    },
+    "The phone has not allowed this Mac yet.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے ابھی اس Mac کو اجازت نہیں دی۔"
+          }
+        }
+      }
+    },
+    "The phone has too little free space.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون میں خالی جگہ بہت کم ہے۔"
+          }
+        }
+      }
+    },
+    "The phone hides the name of its Wi-Fi. Turn Location on in the phone's quick settings and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اپنے Wi-Fi کا نام چھپاتا ہے۔ فون کی فوری سیٹنگز میں Location آن کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone is not in a Wi-Fi. Join one on the phone and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کسی Wi-Fi میں نہیں ہے۔ فون کو Wi-Fi سے جوڑ کر دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone is not paired with this Mac any more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون اب اس Mac سے جڑا ہوا نہیں۔"
+          }
+        }
+      }
+    },
+    "The phone is on the cable, but it does not answer this Mac. Unplug it and connect it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کیبل سے جڑا ہے لیکن اس Mac کو جواب نہیں دیتا۔ کیبل نکال کر دوبارہ لگائیں۔"
+          }
+        }
+      }
+    },
+    "The phone is only charging": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون صرف چارج ہو رہا ہے"
+          }
+        }
+      }
+    },
+    "The phone is out of reach.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پہنچ سے باہر ہے۔"
+          }
+        }
+      }
+    },
+    "The phone is paired, but it sent no picture. Unlock it and try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جڑ گیا ہے لیکن اس نے تصویر نہیں بھیجی۔ اسے ان لاک کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone sent something that Mirror does not understand.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے ایسی چیز بھیجی جو Mirror نہیں سمجھتا۔"
+          }
+        }
+      }
+    },
+    "The phone shows too many Mirror windows already.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پہلے ہی بہت زیادہ Mirror ونڈوز دکھا رہا ہے۔"
+          }
+        }
+      }
+    },
+    "The phone stays paired and keeps its name.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جڑا رہتا ہے اور اس کا نام باقی رہتا ہے۔"
+          }
+        }
+      }
+    },
+    "The phone stopped answering over the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے کیبل پر جواب دینا بند کر دیا۔"
+          }
+        }
+      }
+    },
+    "The phone stopped answering.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے جواب دینا بند کر دیا۔"
+          }
+        }
+      }
+    },
+    "The phone was set up again since you paired it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جوڑنے کے بعد فون نئے سرے سے سیٹ اپ ہوا ہے۔"
+          }
+        }
+      }
+    },
+    "The set-up did not finish": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیٹ اپ مکمل نہیں ہوا"
+          }
+        }
+      }
+    },
+    "The toolbar's glass is macOS's own and always follows them.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹول بار کا شیشہ macOS کا اپنا ہے اور ہمیشہ ان پر چلتا ہے۔"
+          }
+        }
+      }
+    },
+    "This Android is too old": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Android بہت پرانا ہے"
+          }
+        }
+      }
+    },
+    "This Mac could not read it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac اسے نہیں پڑھ سکا۔"
+          }
+        }
+      }
+    },
+    "This Mac could not read it. Check that you may open it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac اسے نہیں پڑھ سکا۔ دیکھیں کہ آپ اسے کھول سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "This Mac could not read the folder. Check that you may open it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac فولڈر نہیں پڑھ سکا۔ دیکھیں کہ آپ اسے کھول سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "This Mac could not save it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac اسے محفوظ نہیں کر سکا۔"
+          }
+        }
+      }
+    },
+    "This Mac deletes the pairing, the wallpaper and the window's place.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac جوڑی، وال پیپر اور ونڈو کی جگہ حذف کر دیتا ہے۔"
+          }
+        }
+      }
+    },
+    "This Mac has too little free space.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac میں خالی جگہ بہت کم ہے۔"
+          }
+        }
+      }
+    },
+    "This Mac is offline": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac آف لائن ہے"
+          }
+        }
+      }
+    },
+    "This Mac's key for the phone is damaged.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کے لیے اس Mac کی کلید خراب ہے۔"
+          }
+        }
+      }
+    },
+    "This Wi-Fi blocks the connection": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Wi-Fi کنکشن روکتا ہے"
+          }
+        }
+      }
+    },
+    "This Wi-Fi keeps devices apart": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Wi-Fi آلات کو الگ رکھتا ہے"
+          }
+        }
+      }
+    },
+    "This also deletes the app's data from the work profile on your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس سے آپ کے فون کے ورک پروفائل سے ایپ کا ڈیٹا بھی حذف ہو جاتا ہے۔"
+          }
+        }
+      }
+    },
+    "This also deletes the app's data from your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس سے آپ کے فون سے ایپ کا ڈیٹا بھی حذف ہو جاتا ہے۔"
+          }
+        }
+      }
+    },
+    "This app": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ ایپ"
+          }
+        }
+      }
+    },
+    "Toolbar": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹول بار"
+          }
+        }
+      }
+    },
+    "Trackpad": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹریک پیڈ"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ کوشش کریں"
+          }
+        }
+      }
+    },
+    "Try again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "Try again. If it happens again, choose Help, Copy Details for a Bug Report.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ کوشش کریں۔ اگر پھر ہو تو \"مدد\" میں \"بگ رپورٹ کے لیے تفصیلات کاپی کریں\" چنیں۔"
+          }
+        }
+      }
+    },
+    "Try again. If it happens again, connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دوبارہ کوشش کریں۔ اگر پھر ہو تو کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Turn Mirror on in System Settings, Privacy & Security, Local Network.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "System Settings میں Privacy & Security اور پھر Local Network میں Mirror کو آن کریں۔"
+          }
+        }
+      }
+    },
+    "Turn On USB Debugging": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "USB ڈیبگنگ آن کرنا"
+          }
+        }
+      }
+    },
+    "Turn Wi-Fi on, or connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wi-Fi آن کریں یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Turn on USB debugging": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "USB ڈیبگنگ آن کریں"
+          }
+        }
+      }
+    },
+    "Turn on USB debugging on the phone. If it is on, try another cable: some only charge.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر USB ڈیبگنگ آن کریں۔ اگر آن ہے تو دوسری کیبل آزمائیں، کچھ کیبلیں صرف چارج کرتی ہیں۔"
+          }
+        }
+      }
+    },
+    "Two phones are connected": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "دو فون جڑے ہوئے ہیں"
+          }
+        }
+      }
+    },
+    "Uninstall": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اَن انسٹال کریں"
+          }
+        }
+      }
+    },
+    "Uninstall \"%@\"?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیا \"%@\" کو اَن انسٹال کرنا ہے؟"
+          }
+        }
+      }
+    },
+    "Uninstall...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اَن انسٹال کریں..."
+          }
+        }
+      }
+    },
+    "Uninstalling %@...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ اَن انسٹال ہو رہی ہے..."
+          }
+        }
+      }
+    },
+    "Unlock it and tap Allow.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے ان لاک کریں اور Allow دبائیں۔"
+          }
+        }
+      }
+    },
+    "Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\".": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون ان لاک کریں۔ وہ پوچھے گا کہ کیا یہ Mac اسے استعمال کر سکتا ہے۔ \"Always allow from this computer\" پر نشان لگائیں۔"
+          }
+        }
+      }
+    },
+    "Unlock the login keychain in Keychain Access, then open Mirror again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Keychain Access میں login کی چین ان لاک کریں، پھر Mirror دوبارہ کھولیں۔"
+          }
+        }
+      }
+    },
+    "Unlock the phone, unplug the cable and connect it again.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون ان لاک کریں، کیبل نکالیں اور دوبارہ لگائیں۔"
+          }
+        }
+      }
+    },
+    "Unlock your phone once": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنا فون ایک بار ان لاک کریں"
+          }
+        }
+      }
+    },
+    "Unplug the cable and connect it again. If that does not help, restart the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل نکال کر دوبارہ لگائیں۔ اگر فائدہ نہ ہو تو فون دوبارہ چلائیں۔"
+          }
+        }
+      }
+    },
+    "Unplug the one that you do not want to use.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جو فون استعمال نہیں کرنا اسے نکال دیں۔"
+          }
+        }
+      }
+    },
+    "Use Cable or Hotspot": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل یا ہاٹ سپاٹ استعمال کریں"
+          }
+        }
+      }
+    },
+    "Use Here": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہاں استعمال کریں"
+          }
+        }
+      }
+    },
+    "Use Toolbar with the Keyboard": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ٹول بار کی بورڈ سے استعمال کریں"
+          }
+        }
+      }
+    },
+    "Use Wi-Fi on This Network": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس نیٹ ورک پر Wi-Fi استعمال کریں"
+          }
+        }
+      }
+    },
+    "Use a USB cable. After the set-up Mirror also works without it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "USB کیبل استعمال کریں۔ سیٹ اپ کے بعد Mirror کیبل کے بغیر بھی چلتا ہے۔"
+          }
+        }
+      }
+    },
+    "Versions and the state of the connection. No serial number, address or network name.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ورژن اور کنکشن کی حالت۔ سیریل نمبر، پتہ یا نیٹ ورک کا نام شامل نہیں۔"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "منظر"
+          }
+        }
+      }
+    },
+    "Visible as %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کے نام سے نظر آ رہا ہے"
+          }
+        }
+      }
+    },
+    "Waiting for the phone to go on with %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آگے بڑھنے کے لیے فون کا انتظار ہے: %@"
+          }
+        }
+      }
+    },
+    "Waiting for the phone to send the rest of %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "باقی حصہ بھیجنے کے لیے فون کا انتظار ہے: %@"
+          }
+        }
+      }
+    },
+    "Waiting for the picture": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "تصویر کا انتظار ہے"
+          }
+        }
+      }
+    },
+    "What you copy on one side can be pasted on the other. Android allows it only while the phone is unlocked.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جو آپ ایک طرف کاپی کرتے ہیں وہ دوسری طرف پیسٹ ہو سکتا ہے۔ Android اس کی اجازت صرف تب دیتا ہے جب فون ان لاک ہو۔"
+          }
+        }
+      }
+    },
+    "Wi-Fi": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Wi-Fi"
+          }
+        }
+      }
+    },
+    "Wi-Fi on this network": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس نیٹ ورک پر Wi-Fi"
+          }
+        }
+      }
+    },
+    "Window": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ونڈو"
+          }
+        }
+      }
+    },
+    "Working": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جاری ہے"
+          }
+        }
+      }
+    },
+    "You can unplug the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کیبل نکال سکتے ہیں۔"
+          }
+        }
+      }
+    },
+    "You declined it.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ نے اسے مسترد کیا۔"
+          }
+        }
+      }
+    },
+    "You see the address before it opens.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "لنک کھلنے سے پہلے آپ کو پتہ دکھایا جاتا ہے۔"
+          }
+        }
+      }
+    },
+    "Zoom": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "زوم"
+          }
+        }
+      }
+    },
+    "a link titled \"%@\"": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "\"%@\" نام کا لنک"
+          }
+        }
+      }
+    },
+    "an unknown site": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نامعلوم سائٹ"
+          }
+        }
+      }
+    },
+    "and %lld more": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اور مزید %lld"
+          }
+        }
+      }
+    },
+    "macOS blocks Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "macOS نے Mirror کو روک رکھا ہے"
+          }
+        }
+      }
+    },
+    "macOS did not open the keychain, where Mirror keeps the pairing.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "macOS نے کی چین نہیں کھولی، جہاں Mirror جوڑی محفوظ رکھتا ہے۔"
+          }
+        }
+      }
+    },
+    "macOS does not let Mirror reach your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "macOS نے Mirror کو آپ کے فون تک پہنچنے سے روک رکھا ہے۔"
+          }
+        }
+      }
+    },
+    "macOS has Reduce Motion and Reduce Transparency in System Settings, under Accessibility. \"Always full\" ignores both in Mirror.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "macOS میں System Settings کے Accessibility حصے میں Reduce Motion اور Reduce Transparency ہیں۔ \"ہمیشہ مکمل\" Mirror میں دونوں کو نظر انداز کرتا ہے۔"
+          }
+        }
+      }
+    },
+    "paused": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "رکی ہوئی"
+          }
+        }
+      }
+    },
+    "the phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون"
+          }
+        }
+      }
+    },
+    "this Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Mac"
+          }
+        }
+      }
+    },
+    "work": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کام"
+          }
+        }
+      }
+    },
+    "yesterday, %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کل، %@"
+          }
+        }
+      }
+    }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

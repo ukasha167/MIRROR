@@ -18,11 +18,11 @@ final class CopyChip: NSView {
 
         var title: String {
             switch self {
-            case .text: "Text copied"
-            case .link: "Link copied"
-            case .picture: "Picture copied"
-            case .file: "File copied"
-            case .files(let count): "\(count) files copied"
+            case .text: words("Text copied")
+            case .link: words("Link copied")
+            case .picture: words("Picture copied")
+            case .file: words("File copied")
+            case .files(let count): words("\(count) files copied")
             }
         }
     }

@@ -206,9 +206,9 @@ extension MirrorWindowController {
 
     private func launchFailed() {
         guard pending != nil else { return }
-        let name = pending?.app.flatMap { homeCatalog?.info(for: $0)?.label } ?? "The app"
+        let name = pending?.app.flatMap { homeCatalog?.info(for: $0)?.label } ?? words("The app")
         goHome()
-        macHome?.say("\(name) did not open. Try again, or open it on the phone.")
+        macHome?.say(words("\(name) did not open. Try again, or open it on the phone."))
     }
 
     // MARK: - Back Home

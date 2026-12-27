@@ -48,15 +48,15 @@ struct InUseTexts: View {
     let phone: String
     let useHere: () -> Void
 
-    var title: String { "\(app.isEmpty ? "App" : app) in Use" }
-    var text: String { "It is open on \(phone) now. You can bring it back to this window." }
+    var title: String { words("\(app.isEmpty ? words("App") : app) in Use") }
+    var text: String { words("It is open on \(phone) now. You can bring it back to this window.") }
 
     var body: some View {
         VStack(spacing: 0) {
             picture.padding(.bottom, 18)
             Text(title).font(.system(size: 20, weight: .semibold)).padding(.bottom, 6)
             Text(text).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)).padding(.bottom, 20)
-            Button("Use Here", action: useHere).modifier(MainButton()).keyboardShortcut(.defaultAction)
+            Button(words("Use Here"), action: useHere).modifier(MainButton()).keyboardShortcut(.defaultAction)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)

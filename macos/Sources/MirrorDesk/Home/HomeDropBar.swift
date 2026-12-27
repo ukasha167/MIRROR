@@ -171,7 +171,7 @@ private final class HomeDropPill: NSView {
         fill.cornerRadius = bounds.height / 2
         let (picture, text) = (icon.fittingSize, label.fittingSize)
         let start = ((bounds.width - picture.width - text.width - 5 * zoom) / 2).rounded()
-        icon.frame = CGRect(x: start, y: ((bounds.height - picture.height) / 2).rounded(), width: picture.width, height: picture.height)
-        label.frame = CGRect(x: icon.frame.maxX + 5 * zoom, y: ((bounds.height - text.height) / 2).rounded(), width: text.width, height: text.height)
+        icon.frame = turned(CGRect(x: start, y: ((bounds.height - picture.height) / 2).rounded(), width: picture.width, height: picture.height))
+        label.frame = turned(CGRect(x: start + picture.width + 5 * zoom, y: ((bounds.height - text.height) / 2).rounded(), width: text.width, height: text.height))
     }
 }

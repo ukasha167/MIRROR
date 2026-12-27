@@ -176,7 +176,7 @@ final class PhoneConnector {
             if session == .live { $0.failures = 0 }
             if session == .none, old == .starting || old == .opened, !$0.isPaused { $0.failures += 1 }
             if $0.setUp == .pictures, $0.failures >= ConnectFacts.mostFailures {
-                $0.setUp = .failed("The phone is paired, but it sent no picture. Unlock it and try again.")
+                $0.setUp = .failed(words("The phone is paired, but it sent no picture. Unlock it and try again."))
             }
         }
         if session == .live, facts.setUp == .pictures { finishSetUp() }

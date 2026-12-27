@@ -67,7 +67,7 @@ final class SwitcherView: NSView {
         model.onChange = { [weak self] in self?.changed($0) }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("App switcher")
+        setAccessibilityLabel(words("App switcher"))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

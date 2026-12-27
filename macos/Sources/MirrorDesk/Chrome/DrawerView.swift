@@ -41,7 +41,7 @@ final class DrawerView: NSView {
     private func place() {
         let left = bounds.width - Self.width, top = ChromeEdges.sheet.top
         title.sizeToFit()
-        title.setFrameOrigin(CGPoint(x: left + 16, y: bounds.height - (top + title.frame.height) / 2))
+        title.setFrameOrigin(CGPoint(x: isRightToLeft ? bounds.width - 16 - title.frame.width : left + 16, y: bounds.height - (top + title.frame.height) / 2))
         content?.frame = CGRect(x: left, y: 0, width: Self.width, height: max(0, bounds.height - top))
     }
 

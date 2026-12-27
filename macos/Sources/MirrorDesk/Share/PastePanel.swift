@@ -10,7 +10,7 @@ final class PastePanel {
     private let onCancel: () -> Void
 
     init(_ name: String, from phone: String?, onCancel: @escaping () -> Void) {
-        title = "Pasting from \(phone ?? "the phone")"
+        title = words("Pasting from \(phone ?? words("the phone"))")
         (self.name, self.onCancel) = (name, onCancel)
     }
 
@@ -43,7 +43,7 @@ final class PastePanel {
         }
         (bar.isIndeterminate, bar.maxValue) = (false, 1)
         bar.setAccessibilityLabel(title)
-        let cancel = FirstClickButton(title: "Cancel", target: self, action: #selector(stop))
+        let cancel = FirstClickButton(title: words("Cancel"), target: self, action: #selector(stop))
         cancel.controlSize = .small
         let row = NSStackView(views: [bar, cancel])
         row.spacing = 8

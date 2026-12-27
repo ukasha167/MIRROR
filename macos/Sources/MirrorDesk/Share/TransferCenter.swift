@@ -100,7 +100,7 @@ public final class TransferCenter: ObservableObject {
         let files = jobs.count + ended.files
         let known = jobs.filter { $0.total > 0 }
         return Whole(
-            name: files == 1 ? first.name : "\(files) files", files: files, toPhone: jobs.contains(where: \.toPhone),
+            name: files == 1 ? first.name : words("\(files) files"), files: files, toPhone: jobs.contains(where: \.toPhone),
             done: known.reduce(ended.bytes) { $0 + min($1.done, $1.total) }, total: known.reduce(ended.bytes) { $0 + $1.total },
             waits: jobs.contains(where: \.waits))
     }

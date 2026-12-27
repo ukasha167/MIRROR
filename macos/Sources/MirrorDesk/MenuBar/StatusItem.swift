@@ -54,7 +54,7 @@ final class StatusItem: NSObject {
         drawn = (whole.percent, whole.waits)
         button.image = Self.ring(percent: whole.percent, waits: whole.waits)
         button.toolTip = "\(whole.name): \(whole.percent)%"
-        button.setAccessibilityLabel("Mirror, \(whole.name): \(whole.percent)%")
+        button.setAccessibilityLabel(words("Mirror, \(whole.name): \(whole.percent)%"))
     }
 
     /// A template, so that the menu bar gives it its colour.

@@ -118,13 +118,13 @@ final class RecentGrid: NSObject {
 
     /// The last list stays until the new one is there.
     func load() {
-        note.stringValue = entries.isEmpty ? "Loading..." : ""
+        note.stringValue = entries.isEmpty ? words("Loading...") : ""
         loading?.cancel()
         loading = Task {
             let new = await center.recents(Self.most)
             guard !Task.isCancelled else { return }
             guard let new else {
-                if entries.isEmpty { note.stringValue = "The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone." }
+                if entries.isEmpty { note.stringValue = words("The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone.") }
                 return
             }
             show(new)
@@ -141,7 +141,7 @@ final class RecentGrid: NSObject {
     func show(_ new: [RecentFile]) {
         files = new
         arrange(center.transfers.jobs)
-        note.stringValue = entries.isEmpty ? "The phone has no photos, videos or downloads." : ""
+        note.stringValue = entries.isEmpty ? words("The phone has no photos, videos or downloads.") : ""
         pictures = pictures.filter { picture in entries.contains { $0.id == picture.key } }
     }
 

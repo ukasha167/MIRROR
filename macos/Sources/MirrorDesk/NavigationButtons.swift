@@ -21,12 +21,12 @@ enum NavigationButtons {
 
         var label: String {
             switch self {
-            case .back: "Back"
-            case .home: "Home"
-            case .recents: "App switcher"
-            case .shelf: "Recent files"
-            case .notifications: "Notifications"
-            case .apps: "Open an app"
+            case .back: words("Back")
+            case .home: words("Home")
+            case .recents: words("App switcher")
+            case .shelf: words("Recent files")
+            case .notifications: words("Notifications")
+            case .apps: words("Open an app")
             }
         }
 

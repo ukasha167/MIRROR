@@ -162,10 +162,10 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         fieldGlass.corner = height / 2
         let side = (17 * zoom).rounded()
         glassIcon.symbolConfiguration = .init(pointSize: max(11, 14 * zoom), weight: .medium)
-        glassIcon.frame = CGRect(x: (12 * zoom).rounded(), y: ((height - side) / 2).rounded(), width: side, height: side)
+        glassIcon.frame = turned(CGRect(x: (12 * zoom).rounded(), y: ((height - side) / 2).rounded(), width: side, height: side), in: width)
         field.font = .systemFont(ofSize: max(12, 15 * zoom))
-        let line = field.fittingSize.height, start = glassIcon.frame.maxX + (6 * zoom).rounded()
-        field.frame = CGRect(x: start, y: ((height - line) / 2).rounded(), width: width - start - 14 * zoom, height: line)
+        let line = field.fittingSize.height, start = (12 * zoom).rounded() + side + (6 * zoom).rounded()
+        field.frame = turned(CGRect(x: start, y: ((height - line) / 2).rounded(), width: width - start - 14 * zoom, height: line), in: width)
         let margin = (bounds.width * 0.035).rounded(), high = fieldGlass.frame.minY - (8 * zoom).rounded()
         scroll.frame = CGRect(x: margin, y: 0, width: bounds.width - 2 * margin, height: max(40, high))
         // The last row can go above the bar at the bottom.
@@ -204,8 +204,8 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         switch event.keyCode {
         case 53: onClose()
         case 36, 76: openSelected()
-        case 123: select(by: -1)
-        case 124: select(by: 1)
+        case 123: select(by: isRightToLeft ? 1 : -1)
+        case 124: select(by: isRightToLeft ? -1 : 1)
         case 125: select(by: columns)
         case 126: select(by: -columns)
         default:

@@ -189,7 +189,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         buttons = isMain ? [.home, .recents, .shelf] : app != nil ? [.back] : NavigationButtons.Button.forMode(desk: mode != .panelOff)
         chrome = ChromeView(buttons: buttons, edges: edges)
         super.init()
-        window.title = app?.name ?? (isDesk && !isPhone ? "\(phone.model) desk" : phone.model)
+        window.title = app?.name ?? (isDesk && !isPhone ? words("\(phone.model) desk") : phone.model)
         lastApp = app?.package
         window.delegate = self
         window.contentView = chrome

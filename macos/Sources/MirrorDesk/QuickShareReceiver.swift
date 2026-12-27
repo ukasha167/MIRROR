@@ -35,16 +35,16 @@ public final class QuickShareReceiver: MainAppDelegate {
     }
 
     public nonisolated static func summary(files: [String], text: String?) -> String {
-        if let text { return "a link titled \"\(text)\"" }
+        if let text { return words("a link titled \"\(text)\"") }
         if files.count == 1 { return files[0] }
-        return "\(files.count) files"
+        return words("\(files.count) files")
     }
 
     /// The sender picks the title of a link, so ask again with the address it really opens.
     nonisolated static func linkPrompt(_ url: URL) -> (title: String, detail: String) {
         let address = url.absoluteString
         let shown = address.count > 300 ? "\(address.prefix(200))…\(address.suffix(80))" : address
-        return ("Open a link to \(url.host ?? "an unknown site")?", shown)
+        return (words("Open a link to \(url.host ?? words("an unknown site"))?"), shown)
     }
 
     // MARK: - MainAppDelegate (called on NearbyShare's queues)
@@ -56,8 +56,8 @@ public final class QuickShareReceiver: MainAppDelegate {
                 let alert = NSAlert()
                 alert.messageText = prompt.title
                 alert.informativeText = prompt.detail
-                alert.addButton(withTitle: "Open")
-                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: words("Open"))
+                alert.addButton(withTitle: words("Cancel"))
                 NSApp.activate()
                 if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(link) }
             }
@@ -69,7 +69,7 @@ public final class QuickShareReceiver: MainAppDelegate {
         let name = device.name
         let summary = Self.summary(files: transfer.files.map(\.name), text: transfer.textDescription)
         let pin = transfer.pinCode
-        let then = transfer.textDescription == nil ? "Files go to Downloads." : "You see the address before it opens."
+        let then = transfer.textDescription == nil ? words("Files go to Downloads.") : words("You see the address before it opens.")
         DispatchQueue.main.async {
             MainActor.assumeIsolated { self.ask(id: id, device: name, summary: summary, pin: pin, then: then) }
         }
@@ -88,10 +88,10 @@ public final class QuickShareReceiver: MainAppDelegate {
         transfers[id] = (device, summary)
         state = .waiting(device: device, summary: summary)
         let alert = NSAlert()
-        alert.messageText = "\(device) wants to send \(summary)"
-        alert.informativeText = pin.map { "Check that the phone shows PIN \($0). \(then)" } ?? then
-        alert.addButton(withTitle: "Accept")
-        alert.addButton(withTitle: "Decline")
+        alert.messageText = words("\(device) wants to send \(summary)")
+        alert.informativeText = pin.map { words("Check that the phone shows PIN \($0). \(then)") } ?? then
+        alert.addButton(withTitle: words("Accept"))
+        alert.addButton(withTitle: words("Decline"))
         NSApp.activate()
         let accepted = alert.runModal() == .alertFirstButtonReturn
         NearbyConnectionManager.shared.submitUserConsent(transferID: id, accept: accepted)

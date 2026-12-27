@@ -13,14 +13,14 @@ struct ConnectScreen: Equatable, Sendable {
 
         var label: String {
             switch self {
-            case .tryAgain: "Try Again"
-            case .pair: "Pair This Phone"
-            case .resume: "Resume"
-            case .copyDetails: "Copy Details"
-            case .allowLocalNetwork: "Open Settings"
-            case .help(.charging): "Show Me How"
-            case .help(.networks): "How to Fix"
-            case .help(.blocked): "Use Cable or Hotspot"
+            case .tryAgain: words("Try Again")
+            case .pair: words("Pair This Phone")
+            case .resume: words("Resume")
+            case .copyDetails: words("Copy Details")
+            case .allowLocalNetwork: words("Open Settings")
+            case .help(.charging): words("Show Me How")
+            case .help(.networks): words("How to Fix")
+            case .help(.blocked): words("Use Cable or Hotspot")
             }
         }
     }
@@ -61,7 +61,7 @@ struct ConnectScreen: Equatable, Sendable {
         } else if let setUp = facts.setUp {
             self = .settingUp(setUp, facts)
         } else if facts.isPaused {
-            self.init(symbol: "pause.circle", title: "Paused", text: "Mirror stopped while this Mac was locked.", action: .resume)
+            self.init(symbol: "pause.circle", title: words("Paused"), text: words("Mirror stopped while this Mac was locked."), action: .resume)
         } else if facts.session == .live {
             return nil
         } else if facts.session == .broken, facts.waited < Self.quiet {
@@ -88,19 +88,19 @@ struct ConnectScreen: Equatable, Sendable {
     private static func firstPhone(_ facts: ConnectFacts) -> ConnectScreen {
         if let cable = cable(facts.cable) { return cable }
         guard facts.cable == .ready else {
-            return ConnectScreen(symbol: "cable.connector", title: "Connect your phone",
-                                 text: "Use a USB cable. After the set-up Mirror also works without it.")
+            return ConnectScreen(symbol: "cable.connector", title: words("Connect your phone"),
+                                 text: words("Use a USB cable. After the set-up Mirror also works without it."))
         }
         // By itself, pairing starts at once, and this is never read.
         return facts.pairsByItself ? settingUp(.step(.installing), facts)
-            : ConnectScreen(symbol: "smartphone", title: "Pair this phone?", text: "Mirror forgot this phone. Pair it to use it again.", action: .pair)
+            : ConnectScreen(symbol: "smartphone", title: words("Pair this phone?"), text: words("Mirror forgot this phone. Pair it to use it again."), action: .pair)
     }
 
     private static func settingUp(_ setUp: ConnectFacts.SetUp, _ facts: ConnectFacts) -> ConnectScreen {
         if case .failed(let reason) = setUp {
             // What stops it is often still visible on the cable, in clearer words.
             return cable(facts.cable) ?? ConnectScreen(
-                symbol: "exclamationmark.triangle", title: "The set-up did not finish", text: reason, action: .tryAgain, secondAction: .copyDetails)
+                symbol: "exclamationmark.triangle", title: words("The set-up did not finish"), text: reason, action: .tryAgain, secondAction: .copyDetails)
         }
         let done = switch setUp {
         case .step(.installing), .failed: 0
@@ -108,11 +108,11 @@ struct ConnectScreen: Equatable, Sendable {
         case .pictures: 2
         case .done: 3
         }
-        let labels = ["Install Mirror on the phone", "Pair it with this Mac", "Get the first picture"]
+        let labels = [words("Install Mirror on the phone"), words("Pair it with this Mac"), words("Get the first picture")]
         let ticks = labels.enumerated().map { Tick(label: $1, state: $0 < done ? .done : $0 == done ? .working : .waiting) }
         return setUp == .done
-            ? ConnectScreen(symbol: "checkmark.circle", title: "Ready", text: "You can unplug the cable.", ticks: ticks)
-            : ConnectScreen(symbol: "smartphone", title: "Setting up your phone", text: "Leave the cable in.", ticks: ticks)
+            ? ConnectScreen(symbol: "checkmark.circle", title: words("Ready"), text: words("You can unplug the cable."), ticks: ticks)
+            : ConnectScreen(symbol: "smartphone", title: words("Setting up your phone"), text: words("Leave the cable in."), ticks: ticks)
     }
 
     /// What only the user can do, at the cable. Nil when there is nothing to do.
@@ -120,21 +120,21 @@ struct ConnectScreen: Equatable, Sendable {
         switch cable {
         case .none, .ready: nil
         case .chargingOnly:
-            ConnectScreen(symbol: "bolt.fill", title: "The phone is only charging",
-                          text: "Turn on USB debugging on the phone. If it is on, try another cable: some only charge.", action: .help(.charging))
+            ConnectScreen(symbol: "bolt.fill", title: words("The phone is only charging"),
+                          text: words("Turn on USB debugging on the phone. If it is on, try another cable: some only charge."), action: .help(.charging))
         case .notAllowed:
-            ConnectScreen(symbol: "hand.tap", title: "Tap Allow on your phone",
-                          text: "Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\".")
+            ConnectScreen(symbol: "hand.tap", title: words("Tap Allow on your phone"),
+                          text: words("Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\"."))
         case .neverUnlocked:
-            ConnectScreen(symbol: "lock.open", title: "Unlock your phone once", text: "After a restart Mirror cannot run on it before that.")
+            ConnectScreen(symbol: "lock.open", title: words("Unlock your phone once"), text: words("After a restart Mirror cannot run on it before that."))
         case .tooOld:
-            ConnectScreen(symbol: "exclamationmark.triangle", title: "This Android is too old",
-                          text: "Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System.")
+            ConnectScreen(symbol: "exclamationmark.triangle", title: words("This Android is too old"),
+                          text: words("Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System."))
         case .lost:
-            ConnectScreen(symbol: "cable.connector.slash", title: "Plug the cable in again",
-                          text: "The phone is on the cable, but it does not answer this Mac. Unplug it and connect it again.")
+            ConnectScreen(symbol: "cable.connector.slash", title: words("Plug the cable in again"),
+                          text: words("The phone is on the cable, but it does not answer this Mac. Unplug it and connect it again."))
         case .several:
-            ConnectScreen(symbol: "smartphone", title: "Two phones are connected", text: "Unplug the one that you do not want to use.")
+            ConnectScreen(symbol: "smartphone", title: words("Two phones are connected"), text: words("Unplug the one that you do not want to use."))
         }
     }
 
@@ -144,12 +144,12 @@ struct ConnectScreen: Equatable, Sendable {
         if let failure = facts.failure, !facts.isReachable, failure.needsPairing(in: facts.network) {
             let isHere = facts.cable == .ready
             return ConnectScreen(
-                symbol: "link", title: "Pair again", text: "\(name) and this Mac do not know each other any more."
-                    + (isHere ? "" : " Connect the cable first."), action: isHere ? .pair : nil)
+                symbol: "link", title: words("Pair again"), text: words("\(name) and this Mac do not know each other any more.")
+                    + (isHere ? "" : " " + words("Connect the cable first.")), action: isHere ? .pair : nil)
         }
         if !facts.isReachable, let cable = cable(facts.cable) { return cable }
         if facts.failures >= ConnectFacts.mostFailures {
-            return .broken("\(name) answered, but sent no picture. Unlock it and try again. If that does not help, restart it.")
+            return .broken(words("\(name) answered, but sent no picture. Unlock it and try again. If that does not help, restart it."))
         }
         // The first look is not over, or there is a way to the phone.
         let isTrying = facts.isReachable || facts.isSearching || facts.failure == nil || facts.session == .starting || facts.session == .opened
@@ -171,21 +171,21 @@ struct ConnectScreen: Equatable, Sendable {
         case .starting: 0.5
         case .none, .broken: facts.isReachable ? 0.4 : 0
         }
-        let detail = facts.waited < detailAfter ? "" : facts.isReachable ? "Waiting for the picture"
-            : facts.cable == .ready ? "Starting Mirror on the phone" : "Looking on Wi-Fi"
-        var screen = ConnectScreen(background: isBack ? .picture : .wallpaper, title: isBack ? "Reconnecting to" : "Connecting to", text: detail, name: name, progress: progress)
+        let detail = facts.waited < detailAfter ? "" : facts.isReachable ? words("Waiting for the picture")
+            : facts.cable == .ready ? words("Starting Mirror on the phone") : words("Looking on Wi-Fi")
+        var screen = ConnectScreen(background: isBack ? .picture : .wallpaper, title: isBack ? words("Reconnecting to") : words("Connecting to"), text: detail, name: name, progress: progress)
         if facts.waited >= reasonAfter { screen.action = .tryAgain }
         return screen
     }
 
     /// The search is over and found nothing. The reason that fits best comes first.
     private static func missing(_ facts: ConnectFacts, _ name: String, _ clock: Clock) -> ConnectScreen {
-        let plugIn = ConnectScreen(symbol: "cable.connector", title: "Plug in once",
-                                   text: "\(name) was restarted, or Mirror stopped on it. The cable starts it again.")
+        let plugIn = ConnectScreen(symbol: "cable.connector", title: words("Plug in once"),
+                                   text: words("\(name) was restarted, or Mirror stopped on it. The cable starts it again."))
         switch facts.failure {
         case .localNetworkDenied:
-            return ConnectScreen(symbol: "network.slash", title: "macOS blocks Mirror",
-                                 text: "Allow Mirror under Privacy & Security, Local Network.", action: .allowLocalNetwork)
+            return ConnectScreen(symbol: "network.slash", title: words("macOS blocks Mirror"),
+                                 text: words("Allow Mirror under Privacy & Security, Local Network."), action: .allowLocalNetwork)
         case .refused, .versionMismatch:
             // It is there and answers, but not our program, or an old one.
             return plugIn
@@ -195,21 +195,21 @@ struct ConnectScreen: Equatable, Sendable {
         }
         switch facts.network {
         case .offline:
-            return ConnectScreen(symbol: "wifi.slash", title: "This Mac is offline", text: "Turn Wi-Fi on, or connect the cable.", action: .tryAgain)
+            return ConnectScreen(symbol: "wifi.slash", title: words("This Mac is offline"), text: words("Turn Wi-Fi on, or connect the cable."), action: .tryAgain)
         case .other:
-            return ConnectScreen(symbol: "wifi.exclamationmark", title: "Different Wi-Fi",
-                                 text: "\(name) was last seen in another network than this Mac is in now. Join the same one with both.", action: .help(.networks), secondAction: .tryAgain)
+            return ConnectScreen(symbol: "wifi.exclamationmark", title: words("Different Wi-Fi"),
+                                 text: words("\(name) was last seen in another network than this Mac is in now. Join the same one with both."), action: .help(.networks), secondAction: .tryAgain)
         case .same where facts.wasInThisNetwork:
-            return ConnectScreen(symbol: "wifi.exclamationmark", title: "This Wi-Fi blocks the connection",
-                                 text: "\(name) is in the same Wi-Fi, but this network keeps devices apart. Use the cable or the phone's hotspot.", action: .help(.blocked), secondAction: .tryAgain)
+            return ConnectScreen(symbol: "wifi.exclamationmark", title: words("This Wi-Fi blocks the connection"),
+                                 text: words("\(name) is in the same Wi-Fi, but this network keeps devices apart. Use the cable or the phone's hotspot."), action: .help(.blocked), secondAction: .tryAgain)
         case .same, .unknown:
-            return ConnectScreen(symbol: "antenna.radiowaves.left.and.right.slash", title: "\(name) is not nearby",
-                                 text: (facts.lastSeen.map { "Last seen \(clock.text($0)). " } ?? "") + "Bring it into this Wi-Fi, or connect the cable.", action: .tryAgain)
+            return ConnectScreen(symbol: "antenna.radiowaves.left.and.right.slash", title: words("\(name) is not nearby"),
+                                 text: (facts.lastSeen.map { words("Last seen \(clock.text($0)).") + " " } ?? "") + words("Bring it into this Wi-Fi, or connect the cable."), action: .tryAgain)
         }
     }
 
     private static func broken(_ reason: String) -> ConnectScreen {
-        ConnectScreen(symbol: "exclamationmark.triangle", title: "Something went wrong", text: reason, action: .tryAgain, secondAction: .copyDetails)
+        ConnectScreen(symbol: "exclamationmark.triangle", title: words("Something went wrong"), text: reason, action: .tryAgain, secondAction: .copyDetails)
     }
 
     /// "20:47" today, "yesterday, 20:47", or the date.
@@ -222,7 +222,7 @@ struct ConnectScreen: Equatable, Sendable {
             var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
             let time = date.formatted(style)
             if calendar.isDate(date, inSameDayAs: now) { return time }
-            if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) { return "yesterday, \(time)" }
+            if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) { return words("yesterday, \(time)") }
             style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
             return date.formatted(style)
         }
