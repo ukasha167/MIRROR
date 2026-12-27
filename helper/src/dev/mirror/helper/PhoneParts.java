@@ -13,6 +13,7 @@ final class PhoneParts {
     final boolean hardKeys;
     final Share share;
     final PhoneControls controls;
+    final Continuity continuity;
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound) {
         this(home, tasks, screen, data, sound, new AppCatalog() {
@@ -46,6 +47,11 @@ final class PhoneParts {
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps,
             SharedKeyboard keyboard, boolean hardKeys, Share share, PhoneControls controls) {
+        this(home, tasks, screen, data, sound, apps, keyboard, hardKeys, share, controls, Continuity.none());
+    }
+
+    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps,
+            SharedKeyboard keyboard, boolean hardKeys, Share share, PhoneControls controls, Continuity continuity) {
         this.home = home;
         this.tasks = tasks;
         this.screen = screen;
@@ -56,5 +62,6 @@ final class PhoneParts {
         this.hardKeys = hardKeys;
         this.share = share;
         this.controls = controls;
+        this.continuity = continuity;
     }
 }

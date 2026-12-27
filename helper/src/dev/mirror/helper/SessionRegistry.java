@@ -29,6 +29,11 @@ final class SessionRegistry {
         return phone.share;
     }
 
+    /** Notifications, media, calls and Live Updates without a session. */
+    Continuity continuity() {
+        return phone.continuity;
+    }
+
     /** Resumes the session with this id or starts it. Null when it cannot, and then the link has failed. */
     synchronized Session open(SessionRequest request, ControlLink link) {
         if (stopping) {
