@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 import QuartzCore
 
 /// Where an app lands on Home, and where it comes from.
@@ -25,7 +26,7 @@ final class AppStageView: NSView {
     private(set) var card: AppCard?
     private(set) var motion: CardMotion?
     private(set) lazy var clock = MotionClock(self)
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
     var phoneCorner: CGFloat = ChromeLayout.corner
     var zoom: CGFloat = 1
     /// Connects a layer with the phone's live picture. Nil ends it.

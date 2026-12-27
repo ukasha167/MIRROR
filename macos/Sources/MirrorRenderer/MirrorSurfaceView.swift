@@ -106,7 +106,7 @@ public final class MirrorSurfaceView: NSView {
     }
 
     /// Tests replace it.
-    package var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    package var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
 
     /// The view changes its size, and the apps on the display their layout. Until the picture for it
     /// comes, the last one fills the view behind a blur. Reduce Motion leaves the blur out.

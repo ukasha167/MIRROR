@@ -240,7 +240,7 @@ struct TransferCenterTests {
         button.follow(center.transfers)
         let plain = button.image
         #expect(plain != nil && button.fraction == nil)
-        let shelf = RecentShelf(center)
+        let shelf = RecentGrid(center)
         let files = ["a.jpg", "b.mp4"].map { RecentFile(request: 1, file: UUID(), name: $0, mime: "", size: 100, modifiedMs: 0) }
         shelf.show(files)
         let coming = TransferCenter.Job(name: "b.mp4", toPhone: false, done: 20, total: 100, file: files[1].file)

@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 import QuartzCore
 
 /// The toolbar: window buttons, the window's name, and Android's buttons. A bar above the picture, or a
@@ -7,7 +8,7 @@ import QuartzCore
 /// Hidden, it is clear but still there, so that VoiceOver finds its buttons.
 final class ToolbarView: NSView {
     /// Tests replace it.
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
     var onWindowButton: (WindowButtons.Kind) -> Void = { _ in }
     var onButton: (NavigationButtons.Button) -> Void = { _ in }
     /// A button took the keyboard, or gave it up.

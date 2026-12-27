@@ -45,7 +45,7 @@ extension MirrorWindowController {
         let fade = CABasicAnimation(keyPath: "opacity")
         (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.15)
         layer.add(fade, forKey: "open")
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !MotionSettings.reducesMotion else { return }
         let spring = CASpringAnimation(perceptualDuration: 0.45, bounce: 0.15)
         spring.keyPath = "transform"
         // AppKit's layers grow from their lower left corner.

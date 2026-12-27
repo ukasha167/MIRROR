@@ -83,6 +83,7 @@ extension MirrorWindowController {
         // Android makes its colours from the wallpaper.
         if case .style(let new) = news, let old = screen.style, new != old { askForWallpaper() }
         ask(screen.received(news))
+        if case .status = news { onPhoneStatus() }
         watch?.home.front(isHome: screen.isHome)
         if case .front(let front) = news { macHomeFrontChanged(front) }
         showState()

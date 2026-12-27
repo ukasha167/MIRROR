@@ -19,19 +19,23 @@ public final class DockController: NSObject, NSApplicationDelegate {
     private var transfers: AnyCancellable?
     private var networks: AnyCancellable?
     private var watchers: [any NSObjectProtocol] = []
-    private var settings: NSWindow?
+    var settings: NSWindow?
+    private(set) lazy var model = DockModel(self)
+    private var statusItem: StatusItem?
+    var clipboardChoice: AnyCancellable?
 
-    private static let toolbarKey = "MirrorWindow.toolbar"
     var keepsToolbar = UserDefaults.standard.bool(forKey: toolbarKey) {
         didSet {
             UserDefaults.standard.set(keepsToolbar, forKey: Self.toolbarKey)
             window?.keepToolbar(keepsToolbar)
+            model.update()
         }
     }
 
     public override convenience init() {
         MirrorWindowController.homeStore = { .standard }
         self.init(desk: DeskController(), connector: PhoneConnector(resetUsb: UsbReset.run))
+        keepClipboardChoice()
     }
 
     /// Tests give parts that touch no phone.
@@ -50,6 +54,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
         connector.onPaired = { [weak self] in self?.window?.restartIfLost() }
         connector.onScreen = { [weak self] in self?.window?.show($0) }
+        connector.onFacts = { [weak self] in self?.model.update() }
         connector.onPhone = { [weak self] in self?.phoneChanged($0) }
     }
 
@@ -71,6 +76,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         networks = desk.$wifiSetup.dropFirst().sink { [weak self] text in
             if let text, text.hasPrefix("Wi-Fi:") { Task { @MainActor in self?.explain("Wi-Fi on this network", text) } }
         }
+        statusItem = StatusItem(self)
         watchLock()
     }
 
@@ -107,7 +113,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         let session = LinkWindowSession(findLink: { link.withLock { $0 } })
         let phone = connector.saved
         let window = MirrorWindowController(
-            phone: PhoneEndpoint(serial: "", transport: .wifi, model: phone?.name ?? "Mirror"), adbPath: tools.adb, serverPath: tools.server,
+            phone: PhoneEndpoint(serial: "", transport: .wifi, model: phone?.title ?? "Mirror"), adbPath: tools.adb, serverPath: tools.server,
             mode: .defaultDesk, phoneShape: true, phoneSize: phone?.screen, isMain: true, session: session)
         self.window = window
         desk.adopt(window, as: .main)
@@ -119,6 +125,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.onLost = { [weak self] in self?.lost() }
         window.mayStart = { [weak self] in self?.connector.wantsSession ?? false }
         window.onSession = { [weak self] in self?.connector.sessionChanged($0) }
+        window.onPhoneStatus = { [weak self] in self?.model.update() }
         window.wallpaperNumber = { [weak self] in self?.connector.saved?.wallpaperNumber ?? 0 }
         window.onWallpaper = { [weak self] in self?.connector.wallpaperCame($0) }
         window.connect?.onAction = { [weak self] in self?.act($0) }
@@ -154,7 +161,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     private func phoneChanged(_ phone: SavedPhone?) {
         window?.setWallpaper(phone?.look.picture())
-        window?.phoneLearned(name: phone?.name ?? "Mirror", size: phone?.screen, dpi: phone?.dpi,
+        window?.phoneLearned(name: phone?.title ?? "Mirror", size: phone?.screen, dpi: phone?.dpi,
                              hole: phone?.look.hole, resizes: WindowPlace.load() == nil)
     }
 
@@ -189,12 +196,6 @@ public final class DockController: NSObject, NSApplicationDelegate {
     var canPair: Bool {
         if case .step = connector.facts.setUp { return false }
         return connector.facts.cable == .ready
-    }
-
-    func showSettings() {
-        let settings = self.settings ?? SettingsView.window()
-        self.settings = settings
-        settings.makeKeyAndOrderFront(nil)
     }
 
     func perform(_ shortcut: WindowShortcut) { window?.perform(shortcut) }

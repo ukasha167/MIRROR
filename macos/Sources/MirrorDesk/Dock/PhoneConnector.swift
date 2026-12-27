@@ -8,6 +8,8 @@ import MirrorLink
 final class PhoneConnector {
     /// The present screen, after each change. Nil: only the picture.
     var onScreen: (ConnectScreen?) -> Void = { _ in }
+    /// After each change of the facts.
+    var onFacts: () -> Void = {}
     /// The phone's name, size or looks changed. Nil after the phone was forgotten.
     var onPhone: (SavedPhone?) -> Void = { _ in }
     /// The set-up let go of the phone, so a session may start now. The link was ready before that.
@@ -73,7 +75,7 @@ final class PhoneConnector {
         (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
         saved = looks.load()
-        facts.phone = saved?.name
+        facts.phone = saved?.title
         screen = ConnectScreen(facts)
     }
 
@@ -106,6 +108,7 @@ final class PhoneConnector {
             screen = next
             onScreen(next)
         }
+        onFacts()
         setAlarm()
     }
 
@@ -137,7 +140,7 @@ final class PhoneConnector {
         case .notSetUp, .away, .nearby, .reconnecting: false
         }
         change {
-            $0.phone = phone?.model
+            $0.phone = phone.map { saved?.ownName ?? $0.model }
             $0.lastSeen = phone?.lastSeen
             $0.isReachable = isReachable
             if isReachable { $0.failure = nil }
@@ -312,7 +315,7 @@ final class PhoneConnector {
         }
     }
 
-    private func learn(_ edit: (inout SavedPhone) -> Void) {
+    func learn(_ edit: (inout SavedPhone) -> Void) {
         var new = saved ?? SavedPhone()
         edit(&new)
         guard new != saved else { return }

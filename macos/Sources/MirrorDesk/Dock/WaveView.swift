@@ -1,12 +1,13 @@
 import AppKit
 import Metal
+import MirrorRenderer
 import QuartzCore
 
 /// The backdrop with slow waves of bent light. It draws only while it moves. At rest it shows the still
 /// picture, and with Reduce Motion it never moves.
 final class WaveView: NSView {
     /// Tests replace it.
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
     private let metal = CAMetalLayer()
     private var pipeline: MTLRenderPipelineState?
     private var queue: MTLCommandQueue?

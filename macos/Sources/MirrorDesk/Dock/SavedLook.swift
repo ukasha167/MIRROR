@@ -6,6 +6,8 @@ import MirrorLink
 /// What the window needs to know before the phone answers.
 struct SavedPhone: Codable, Equatable, Sendable {
     var name: String?
+    /// What the user calls it on this Mac.
+    var ownName: String?
     /// The size of its screen, in dp.
     var screen: CGSize?
     /// Pixels for each 160 dp.
@@ -13,6 +15,9 @@ struct SavedPhone: Codable, Equatable, Sendable {
     var look = PhoneLook()
     /// Android's number of the wallpaper. Nil when it came over the cable, which does not tell it.
     var wallpaperNumber: UInt32?
+
+    /// What the user reads.
+    var title: String? { ownName ?? name }
 }
 
 /// Keeps what the phone looks like between launches, so that the window has the phone's shape and wallpaper

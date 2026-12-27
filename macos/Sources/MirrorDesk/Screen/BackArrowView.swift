@@ -13,7 +13,7 @@ final class BackArrowView: NSView {
     var colours = Colours() { didSet { if colours != oldValue { colour() } } }
     /// Points for each dp.
     var zoom: CGFloat = 1
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
 
     private let disc = CAShapeLayer(), arrow = CAShapeLayer()
     private(set) var motion = BackArrowMotion()

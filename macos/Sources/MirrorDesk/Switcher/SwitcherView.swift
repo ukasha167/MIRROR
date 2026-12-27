@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 import QuartzCore
 
 /// The App Switcher: a card for each app, over the blurred Home. `SwitcherView+Input.swift` holds mouse, trackpad and
@@ -11,7 +12,7 @@ final class SwitcherView: NSView {
     enum End: Equatable { case home, back }
 
     let model = SwitcherModel()
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
     /// The switcher is gone.
     var onClose: () -> Void = {}
     /// The card of the app in front, from the window. Nil from Home.

@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 import QuartzCore
 
 /// Home, drawn by the Mac: wallpaper, pages of icons, the Search pill, the dock, folders and the app list. Springs
@@ -11,7 +12,7 @@ final class HomeView: NSView {
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { needsLayout = true } } }
     var bars = PhoneBars() { didSet { if bars != oldValue { needsLayout = true } } }
     var phoneCorner: CGFloat = ChromeLayout.corner { didSet { if phoneCorner != oldValue { needsLayout = true } } }
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
 
     /// The user opened an app. The place is where its icon is.
     var onLaunch: (HomeAppId, IconPlace) -> Void = { _, _ in }

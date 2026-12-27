@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 
 /// "photo.jpg is in Download", with Open and Share, at the lower edge of the picture for a few seconds.
 final class SavedChip: NSView {
@@ -9,7 +10,7 @@ final class SavedChip: NSView {
     private var onChoice: (Bool) -> Void = { _ in }
     private var hiding: DispatchWorkItem?
     /// Tests replace it.
-    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
 
     init() {
         super.init(frame: .zero)

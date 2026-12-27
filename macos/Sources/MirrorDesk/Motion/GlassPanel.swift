@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 
 /// A piece of Liquid Glass: the dock, the Search pill, a folder, the search field. `GlassLens` makes its picture from the
 /// wallpaper. Apple's own glass follows the tint that the user chose for macOS, up to nearly no glass at all.
@@ -18,7 +19,7 @@ final class GlassPanel: NSView {
     private let own = CALayer(), shade = CALayer()
     private var shown: GlassLens.Piece?
     /// Tests replace it.
-    static var reducesTransparency: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    static var reducesTransparency: () -> Bool = { MotionSettings.reducesTransparency }
 
     /// `dim`: how dark Home is behind it.
     init(dim: CGFloat = 0) {
@@ -36,6 +37,7 @@ final class GlassPanel: NSView {
         addSubview(content)
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(shape), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(shape), name: MotionSettings.didChange, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

@@ -55,8 +55,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var barHasRested = false
     var screen = ScreenState()
     // See MirrorWindowController+Share.swift.
-    var share: ShareCenter?
-    var drags: WindowDrags?
+    var share: ShareCenter?, drags: WindowDrags?
+    var onPhoneStatus: () -> Void = {}
     var shelfOfRecents: RecentShelf?
     let chip = SavedChip()
     /// See MirrorWindowController+Back.swift.
