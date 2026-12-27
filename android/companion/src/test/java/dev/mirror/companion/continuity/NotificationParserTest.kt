@@ -42,9 +42,16 @@ class NotificationParserTest {
         val style = "android.app.Notification\$CallStyle"
         fun kind(type: Int, fullScreen: Boolean) = NotificationParser.classify(
             "call", style, true, false, true, NotificationParser.NO_PROGRESS, null, type, fullScreen)
-        assertEquals(NotificationKind.LIVE_UPDATE, kind(NotificationParser.CALL_ONGOING, true))
-        assertEquals(NotificationKind.LIVE_UPDATE, kind(NotificationParser.CALL_UNKNOWN, false))
+        assertEquals(NotificationKind.ONGOING_CALL, kind(NotificationParser.CALL_ONGOING, true))
+        assertEquals(NotificationKind.ONGOING_CALL, kind(NotificationParser.CALL_UNKNOWN, false))
         assertEquals(NotificationKind.CALL, kind(NotificationParser.CALL_SCREENING, false))
+    }
+
+    @Test
+    fun keepsTheSubjectOfAMail() {
+        assertEquals("Your code is 482913\nHello", NotificationParser.body("Your code is 482913", "Hello"))
+        assertEquals("Subject\nHello", NotificationParser.body("Subject", "Subject\nHello"))
+        assertEquals("Hello", NotificationParser.body("Hello", null))
     }
 
     @Test

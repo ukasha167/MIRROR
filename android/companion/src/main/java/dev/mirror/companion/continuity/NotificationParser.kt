@@ -89,7 +89,7 @@ object NotificationParser {
                 CALL_ONGOING -> false
                 else -> hasFullScreen
             }
-            return if (rings) NotificationKind.CALL else NotificationKind.LIVE_UPDATE
+            return if (rings) NotificationKind.CALL else NotificationKind.ONGOING_CALL
         }
         if (isPromotedOngoing || !shortCriticalText.isNullOrBlank()) {
             return NotificationKind.LIVE_UPDATE
@@ -107,6 +107,13 @@ object NotificationParser {
         if (combined.isEmpty()) return false
         if (!systemPhrase.isNullOrBlank() && combined.contains(systemPhrase.trim().lowercase())) return true
         return REDACTED_PHRASES.any { combined.contains(it) }
+    }
+
+    /** Mail apps may put the subject in the short text only, and a code may stand in either. */
+    fun body(text: String?, bigText: String?): String {
+        val short = text?.trim().orEmpty()
+        val long = bigText?.trim().orEmpty()
+        return cap(if (long.contains(short)) long else if (short.contains(long)) short else "$short\n$long", 1000)
     }
 
     fun normalizeProgress(progress: Int, max: Int, indeterminate: Boolean): Int {

@@ -7,6 +7,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.util.Log
 import dev.mirror.link.LinkMessages.MediaAction
 import java.io.ByteArrayOutputStream
@@ -97,7 +98,11 @@ internal class MediaWatcher(
         val playback = controller.playbackState
         val playing = playback?.state == PlaybackState.STATE_PLAYING || playback?.state == PlaybackState.STATE_BUFFERING
         val duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0L)
-        val position = (playback?.position ?: 0L).coerceAtLeast(0L)
+        // Android tells where it was at the last change, not where it is.
+        val since = if (playback?.state == PlaybackState.STATE_PLAYING && playback.lastPositionUpdateTime > 0) {
+            ((SystemClock.elapsedRealtime() - playback.lastPositionUpdateTime) * playback.playbackSpeed).toLong()
+        } else 0L
+        val position = ((playback?.position ?: 0L) + since).coerceAtLeast(0L).let { if (duration > 0) it.coerceAtMost(duration) else it }
         val art = compressArt(
             meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
@@ -135,7 +140,7 @@ internal class MediaWatcher(
 
     private fun compressArt(source: Bitmap?): ByteArray {
         source ?: return ByteArray(0)
-        val scaled = Bitmap.createScaledBitmap(source, 160, 160, true)
+        val scaled = Bitmap.createScaledBitmap(source, 256, 256, true)
         val out = ByteArrayOutputStream()
         scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
         if (scaled !== source) scaled.recycle()

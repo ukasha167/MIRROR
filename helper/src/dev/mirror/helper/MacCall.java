@@ -45,6 +45,8 @@ final class MacCall {
     }
 
     void answer(ControlLink link, String wanted) {
+        // The last call ended a moment ago, and this did not look since.
+        if (voices != null && (!wanted.equals(key) || sound.state() != CallSound.State.TALKING)) end(null);
         mac = link;
         if (key != null) {
             // The same call over a new connection.
@@ -134,8 +136,9 @@ final class MacCall {
         voices = null;
         key = null;
         number++;
-        if (open != null) open.close();
+        // Closing takes up to a second, and the Mac shows the call until it hears of the end.
         if (phase != null) tell(phase);
+        if (open != null) open.close();
         mac = null;
     }
 

@@ -111,6 +111,23 @@ public final class MacCallTest {
         assert second.phases.equals(List.of(CallPhase.TALKING)) : second.phases;
     }
 
+    public static void theNextCallIsNotTheLastOne() {
+        Bench bench = new Bench();
+        bench.talk();
+        // WhatsApp uses one key for all its calls.
+        bench.sound.state = CallSound.State.RINGING;
+        bench.relay.handle(bench.mac, new AnswerCall("c"));
+        assert bench.sound.log.equals(List.of("open", "close")) : bench.sound.log;
+        assert bench.app.log.equals(List.of("answer c", "answer c")) : bench.app.log;
+    }
+
+    public static void takesOverACallThatRunsAlready() {
+        Bench bench = new Bench();
+        bench.sound.state = CallSound.State.TALKING;
+        bench.relay.handle(bench.mac, new AnswerCall("c"));
+        assert bench.sound.log.equals(List.of("open")) && bench.app.log.isEmpty() : bench.sound.log + " " + bench.app.log;
+    }
+
     public static void aLostMacGivesTheSoundBack() {
         Bench bench = new Bench();
         bench.talk();

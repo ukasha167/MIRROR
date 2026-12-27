@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
@@ -188,10 +189,9 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         val n = sbn.notification
         val extras = n.extras ?: Bundle.EMPTY
         val title = NotificationParser.cap(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), 200)
-        val body = NotificationParser.cap(
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
-            1000
+        val body = NotificationParser.body(
+            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
         )
         val template = extras.getString(Notification.EXTRA_TEMPLATE)
         val isPromoted = isPromotedLiveUpdate(n)
@@ -223,7 +223,7 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         val replyAction = findReplyAction(n)
         val actionLabels = nonReplyActions(n).map { it.title?.toString().orEmpty() }
         val chronometerEnd = if (hasChronometer && countsDown && n.`when` > 0L) n.`when` else 0L
-        val liveStatus = if (kind == NotificationKind.LIVE_UPDATE) {
+        val liveStatus = if (kind == NotificationKind.LIVE_UPDATE || kind == NotificationKind.ONGOING_CALL) {
             NotificationParser.extractLiveStatus(
                 shortCritical,
                 extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
@@ -294,20 +294,24 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         iconCache.get(pkg)?.let { return it }
         return try {
             val drawable = packageManager.getApplicationIcon(pkg)
-            val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, 64, 64)
-            drawable.draw(canvas)
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
-            bitmap.recycle()
-            val bytes = out.toByteArray()
-            val result = if (bytes.size <= NotificationParser.MAX_ICON_BYTES) bytes else ByteArray(0)
+            // The Mac draws it as the picture of its notification. A colourful icon may be too large at that size.
+            val result = sequenceOf(128, 64).map { drawable.png(it) }
+                .firstOrNull { it.size <= NotificationParser.MAX_ICON_BYTES } ?: ByteArray(0)
             iconCache.put(pkg, result)
             result
         } catch (_: Exception) {
             ByteArray(0)
         }
+    }
+
+    private fun Drawable.png(side: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        setBounds(0, 0, side, side)
+        draw(Canvas(bitmap))
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
+        bitmap.recycle()
+        return out.toByteArray()
     }
 
     companion object {
