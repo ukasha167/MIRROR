@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.16
+# Mirror link protocol, version 1.17
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -284,6 +284,19 @@ When an app opens a file, the helper sends `WantFile` and the app waits, 10 minu
 **After a transfer.** `ShowSaved` opens a file of the Download folder on a display, or offers it to other apps. `ShowProgress` is what the phone's notice says. A `total` of 0 takes the notice away.
 
 `ShowDownloads`, new in 1.16, opens the Download folder on a display. A helper of version 1.15 would skip it without an answer, so the Mac reads `Welcome.minor` first and tells the user to connect the cable once.
+
+## Quick Settings
+
+New in 1.17. Lets the Mac read and toggle the phone's quick settings while the phone stays locked. A helper of version 1.16 would skip these messages without an answer, so the Mac reads `Welcome.minor` first.
+
+| The Mac sends | The phone answers |
+| --- | --- |
+| `GetQuickSettings` | `QuickSettingsState` with the current state of Wi-Fi, Bluetooth, Do Not Disturb, flashlight, brightness and media volume |
+| `SetQuickSetting` | `QuickSettingsState` after applying the change |
+
+- For toggles (`wifi`, `bluetooth`, `doNotDisturb`, `flashlight`): `0` is off, `1` is on, and `255` means unknown or unavailable.
+- For sliders (`brightness`, `volume`): `0` to `100` in per cent, and `255` means unknown or unavailable.
+- `SetQuickSetting` with a value outside those ranges (`> 1` for a toggle, `> 100` for a slider) is a protocol error (`malformedMessage`).
 
 ## Files
 

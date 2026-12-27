@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 16
+    public static let minor: UInt8 = 17
 }
 
 /// The largest payload in bytes.
@@ -117,6 +117,15 @@ public enum DragStep: UInt8, CaseIterable, Sendable {
     case failed = 5
 }
 
+public enum QuickControl: UInt8, CaseIterable, Sendable {
+    case wifi = 1
+    case bluetooth = 2
+    case doNotDisturb = 3
+    case flashlight = 4
+    case brightness = 5
+    case volume = 6
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -204,6 +213,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case showProgress = 124
     case showSaved = 125
     case showDownloads = 126
+    case getQuickSettings = 145
+    case quickSettingsState = 146
+    case setQuickSetting = 147
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -292,6 +304,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .showProgress: 15
         case .showSaved: 15
         case .showDownloads: 16
+        case .getQuickSettings: 17
+        case .quickSettingsState: 17
+        case .setQuickSetting: 17
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -401,6 +416,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .showProgress: .mac
         case .showSaved: .mac
         case .showDownloads: .mac
+        case .getQuickSettings: .mac
+        case .quickSettingsState: .phone
+        case .setQuickSetting: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -510,6 +528,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .showProgress: .control
         case .showSaved: .control
         case .showDownloads: .control
+        case .getQuickSettings: .control
+        case .quickSettingsState: .control
+        case .setQuickSetting: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -618,6 +639,9 @@ public enum LinkMessage: Sendable, Equatable {
     case showProgress(ShowProgress)
     case showSaved(ShowSaved)
     case showDownloads(ShowDownloads)
+    case getQuickSettings(GetQuickSettings)
+    case quickSettingsState(QuickSettingsState)
+    case setQuickSetting(SetQuickSetting)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -724,6 +748,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .showProgress: self = .showProgress(try ShowProgress(from: &reader))
         case .showSaved: self = .showSaved(try ShowSaved(from: &reader))
         case .showDownloads: self = .showDownloads(try ShowDownloads(from: &reader))
+        case .getQuickSettings: self = .getQuickSettings(GetQuickSettings(from: &reader))
+        case .quickSettingsState: self = .quickSettingsState(try QuickSettingsState(from: &reader))
+        case .setQuickSetting: self = .setQuickSetting(try SetQuickSetting(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -832,6 +859,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .showProgress(let payload): payload
         case .showSaved(let payload): payload
         case .showDownloads(let payload): payload
+        case .getQuickSettings(let payload): payload
+        case .quickSettingsState(let payload): payload
+        case .setQuickSetting(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -3005,6 +3035,74 @@ public struct ShowDownloads: LinkPayload {
 
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.u32(display, "display")
+    }
+}
+
+public struct GetQuickSettings: LinkPayload {
+    public static let type = LinkMessageType.getQuickSettings
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
+}
+
+public struct QuickSettingsState: LinkPayload {
+    public static let type = LinkMessageType.quickSettingsState
+    public var wifi: UInt8
+    public var bluetooth: UInt8
+    public var doNotDisturb: UInt8
+    public var flashlight: UInt8
+    public var brightness: UInt8
+    public var volume: UInt8
+
+    public init(wifi: UInt8, bluetooth: UInt8, doNotDisturb: UInt8, flashlight: UInt8, brightness: UInt8, volume: UInt8) {
+        self.wifi = wifi
+        self.bluetooth = bluetooth
+        self.doNotDisturb = doNotDisturb
+        self.flashlight = flashlight
+        self.brightness = brightness
+        self.volume = volume
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        wifi = try reader.u8("wifi")
+        bluetooth = try reader.u8("bluetooth")
+        doNotDisturb = try reader.u8("doNotDisturb")
+        flashlight = try reader.u8("flashlight")
+        brightness = try reader.u8("brightness")
+        volume = try reader.u8("volume")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(wifi, "wifi")
+        try writer.u8(bluetooth, "bluetooth")
+        try writer.u8(doNotDisturb, "doNotDisturb")
+        try writer.u8(flashlight, "flashlight")
+        try writer.u8(brightness, "brightness")
+        try writer.u8(volume, "volume")
+    }
+}
+
+public struct SetQuickSetting: LinkPayload {
+    public static let type = LinkMessageType.setQuickSetting
+    public var control: QuickControl
+    public var value: UInt8
+
+    public init(control: QuickControl, value: UInt8) {
+        self.control = control
+        self.value = value
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        control = try reader.enumeration("control")
+        value = try reader.u8("value")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(control, "control")
+        try writer.u8(value, "value")
     }
 }
 

@@ -12,6 +12,7 @@ final class PhoneParts {
     /** True when a session may have a hardware keyboard of its own. */
     final boolean hardKeys;
     final Share share;
+    final PhoneControls controls;
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound) {
         this(home, tasks, screen, data, sound, new AppCatalog() {
@@ -40,6 +41,11 @@ final class PhoneParts {
 
     PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps,
             SharedKeyboard keyboard, boolean hardKeys, Share share) {
+        this(home, tasks, screen, data, sound, apps, keyboard, hardKeys, share, PhoneControls.none());
+    }
+
+    PhoneParts(HomeScreen home, AppTasks tasks, AppScreen screen, PhoneData data, PhoneSound sound, AppCatalog apps,
+            SharedKeyboard keyboard, boolean hardKeys, Share share, PhoneControls controls) {
         this.home = home;
         this.tasks = tasks;
         this.screen = screen;
@@ -49,5 +55,6 @@ final class PhoneParts {
         this.keyboard = keyboard;
         this.hardKeys = hardKeys;
         this.share = share;
+        this.controls = controls;
     }
 }

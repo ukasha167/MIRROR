@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 16;
+    public static final int MINOR = 17;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -292,6 +292,29 @@ public final class LinkMessages {
         }
     }
 
+    public enum QuickControl {
+        WIFI(1),
+        BLUETOOTH(2),
+        DO_NOT_DISTURB(3),
+        FLASHLIGHT(4),
+        BRIGHTNESS(5),
+        VOLUME(6);
+
+        public final int value;
+
+        QuickControl(int value) {
+            this.value = value;
+        }
+
+        static QuickControl read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (QuickControl known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("QuickControl", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -379,6 +402,9 @@ public final class LinkMessages {
         SHOW_PROGRESS(124, 15, Side.MAC, Channel.CONTROL),
         SHOW_SAVED(125, 15, Side.MAC, Channel.CONTROL),
         SHOW_DOWNLOADS(126, 16, Side.MAC, Channel.CONTROL),
+        GET_QUICK_SETTINGS(145, 17, Side.MAC, Channel.CONTROL),
+        QUICK_SETTINGS_STATE(146, 17, Side.PHONE, Channel.CONTROL),
+        SET_QUICK_SETTING(147, 17, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -500,6 +526,9 @@ public final class LinkMessages {
                 case 124: return SHOW_PROGRESS;
                 case 125: return SHOW_SAVED;
                 case 126: return SHOW_DOWNLOADS;
+                case 145: return GET_QUICK_SETTINGS;
+                case 146: return QUICK_SETTINGS_STATE;
+                case 147: return SET_QUICK_SETTING;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -610,6 +639,9 @@ public final class LinkMessages {
             case SHOW_PROGRESS: return new ShowProgress(reader);
             case SHOW_SAVED: return new ShowSaved(reader);
             case SHOW_DOWNLOADS: return new ShowDownloads(reader);
+            case GET_QUICK_SETTINGS: return new GetQuickSettings();
+            case QUICK_SETTINGS_STATE: return new QuickSettingsState(reader);
+            case SET_QUICK_SETTING: return new SetQuickSetting(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4068,6 +4100,116 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.SHOW_DOWNLOADS, display);
+        }
+    }
+
+    public static final class GetQuickSettings implements LinkMessage {
+        public GetQuickSettings() {
+        }
+
+        @Override public Type type() {
+            return Type.GET_QUICK_SETTINGS;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof GetQuickSettings;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.GET_QUICK_SETTINGS);
+        }
+    }
+
+    public static final class QuickSettingsState implements LinkMessage {
+        public final int wifi;
+        public final int bluetooth;
+        public final int doNotDisturb;
+        public final int flashlight;
+        public final int brightness;
+        public final int volume;
+
+        public QuickSettingsState(int wifi, int bluetooth, int doNotDisturb, int flashlight, int brightness, int volume) {
+            this.wifi = wifi;
+            this.bluetooth = bluetooth;
+            this.doNotDisturb = doNotDisturb;
+            this.flashlight = flashlight;
+            this.brightness = brightness;
+            this.volume = volume;
+        }
+
+        QuickSettingsState(PayloadReader reader) throws LinkException {
+            wifi = reader.u8("wifi");
+            bluetooth = reader.u8("bluetooth");
+            doNotDisturb = reader.u8("doNotDisturb");
+            flashlight = reader.u8("flashlight");
+            brightness = reader.u8("brightness");
+            volume = reader.u8("volume");
+        }
+
+        @Override public Type type() {
+            return Type.QUICK_SETTINGS_STATE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(wifi, "wifi");
+            writer.u8(bluetooth, "bluetooth");
+            writer.u8(doNotDisturb, "doNotDisturb");
+            writer.u8(flashlight, "flashlight");
+            writer.u8(brightness, "brightness");
+            writer.u8(volume, "volume");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof QuickSettingsState)) return false;
+            QuickSettingsState other = (QuickSettingsState) object;
+            return wifi == other.wifi
+                && bluetooth == other.bluetooth
+                && doNotDisturb == other.doNotDisturb
+                && flashlight == other.flashlight
+                && brightness == other.brightness
+                && volume == other.volume;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.QUICK_SETTINGS_STATE, wifi, bluetooth, doNotDisturb, flashlight, brightness, volume);
+        }
+    }
+
+    public static final class SetQuickSetting implements LinkMessage {
+        public final QuickControl control;
+        public final int value;
+
+        public SetQuickSetting(QuickControl control, int value) {
+            this.control = control;
+            this.value = value;
+        }
+
+        SetQuickSetting(PayloadReader reader) throws LinkException {
+            control = QuickControl.read(reader, "control");
+            value = reader.u8("value");
+        }
+
+        @Override public Type type() {
+            return Type.SET_QUICK_SETTING;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(control.value, "control");
+            writer.u8(value, "value");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SetQuickSetting)) return false;
+            SetQuickSetting other = (SetQuickSetting) object;
+            return Objects.equals(control, other.control)
+                && value == other.value;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SET_QUICK_SETTING, control, value);
         }
     }
 

@@ -51,7 +51,8 @@ final class Daemon {
         PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
             new AndroidSound(command), new AndroidApps(command, timers),
             new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys(),
-            new Share(new AndroidShare(tasks, screen, command), download, TaskWorkers.worker("share"), TaskWorkers.worker("recents")));
+            new Share(new AndroidShare(tasks, screen, command), download, TaskWorkers.worker("share"), TaskWorkers.worker("recents")),
+            new AndroidControls(command));
         Transfers transfers = new Transfers(download, files.shared, new AndroidIndex(command)::show);
         // On a thread of its own: a large folder takes time, and nothing waits for it.
         Threads.start("sweep", transfers::sweep);

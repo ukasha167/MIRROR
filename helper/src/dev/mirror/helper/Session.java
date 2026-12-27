@@ -44,6 +44,7 @@ final class Session implements ChildListener {
     final SessionScreen screen;
     final SessionApps apps;
     final SessionStatus status;
+    final SessionControls controls;
     private final SharedKeyboard keyboard;
     private final Share share;
     final SessionKeys keys;
@@ -67,8 +68,8 @@ final class Session implements ChildListener {
         screen = new SessionScreen(phone.screen, phone.tasks, workers.commands, timers, this::answer, sound);
         tasks = new SessionTasks(phone.tasks, workers, timers, this::answer, screen::expect);
         apps = new SessionApps(phone.apps, workers, tasks::beforeCovering, this::answer);
-        // Reading it is slow, as pictures are, and must not hold up a command.
         status = new SessionStatus(phone.data, timers, workers.pictures, this::answer);
+        controls = new SessionControls(phone.controls, workers.commands, this::answer);
         home = new SessionHome(phone.home, tasks::beforeCovering, this::homeStarted);
     }
 
@@ -122,18 +123,10 @@ final class Session implements ChildListener {
         else child.send(scrcpyMessage);
     }
 
-    synchronized void requestKeyFrame(ControlLink link) {
-        if (link == control && state != State.ENDED) video.requestKeyFrame();
-    }
-
-    synchronized void setBitRate(ControlLink link, int bitsPerSecond) {
-        if (isDrivenBy(link)) video.setBitRate(bitsPerSecond);
-    }
-
+    synchronized void requestKeyFrame(ControlLink link) { if (link == control && state != State.ENDED) video.requestKeyFrame(); }
+    synchronized void setBitRate(ControlLink link, int bitsPerSecond) { if (isDrivenBy(link)) video.setBitRate(bitsPerSecond); }
     /** The sound goes on. */
-    synchronized void pauseVideo(ControlLink link, boolean paused) {
-        if (link == control && state != State.ENDED) video.pause(paused);
-    }
+    synchronized void pauseVideo(ControlLink link, boolean paused) { if (link == control && state != State.ENDED) video.pause(paused); }
 
     /** Brings Mirror Home to the front of the display, once there is one. */
     synchronized void openHome(ControlLink link) {
@@ -341,6 +334,7 @@ final class Session implements ChildListener {
         apps.end();
         sound.end();
         status.end();
+        controls.end();
         keyboard.end(displayId);
         if (displayId >= 0) share.displayEnded(displayId);
         keys.end();

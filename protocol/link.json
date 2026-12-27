@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 16 },
+  "version": { "major": 1, "minor": 17 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536, "files": 4198400 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3, "files": 4 },
@@ -18,7 +18,8 @@
     "TextAction": { "insert": 0, "mark": 1, "unmark": 2 },
     "TextKind": { "none": 0, "text": 1, "password": 2 },
     "FileOutcome": { "done": 1, "badName": 2, "noSpace": 3, "badBlock": 4, "failed": 5 },
-    "DragStep": { "ready": 1, "started": 2, "accepted": 3, "refused": 4, "failed": 5 }
+    "DragStep": { "ready": 1, "started": 2, "accepted": 3, "refused": 4, "failed": 5 },
+    "QuickControl": { "wifi": 1, "bluetooth": 2, "doNotDisturb": 3, "flashlight": 4, "brightness": 5, "volume": 6 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -184,6 +185,11 @@
     { "name": "ShowSaved", "type": 125, "since": 15, "channel": "control", "from": "mac", "fields": [
       ["display", "u32"], ["name", "string"], ["mime", "string"], ["share", "bool"] ] },
     { "name": "ShowDownloads", "type": 126, "since": 16, "channel": "control", "from": "mac", "fields": [ ["display", "u32"] ] },
+    { "name": "GetQuickSettings", "type": 145, "since": 17, "channel": "control", "from": "mac", "fields": [] },
+    { "name": "QuickSettingsState", "type": 146, "since": 17, "channel": "control", "from": "phone", "fields": [
+      ["wifi", "u8"], ["bluetooth", "u8"], ["doNotDisturb", "u8"], ["flashlight", "u8"], ["brightness", "u8"], ["volume", "u8"] ] },
+    { "name": "SetQuickSetting", "type": 147, "since": 17, "channel": "control", "from": "mac", "fields": [
+      ["control", "QuickControl"], ["value", "u8"] ] },
     { "name": "OpenTransfer", "type": 128, "since": 14, "channel": "files", "from": "mac", "fields": [ ["transfer", "id"] ] },
     { "name": "TransferOpened", "type": 129, "since": 14, "channel": "files", "from": "phone", "fields": [
       ["resumed", "bool"], ["savedName", "string"] ] },

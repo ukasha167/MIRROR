@@ -14,6 +14,8 @@ public enum ScreenRequest: Equatable, Sendable {
     case goBack
     case openOnPhone(OpenOnPhone)
     case wallpaper(GetWallpaper)
+    case getQuickSettings
+    case setQuickSetting(SetQuickSetting)
 }
 
 /// What the Mac may ask about installed apps, icons, and launching them for Mac Home.
@@ -96,6 +98,8 @@ extension LinkSession {
         case depth(AppDepth)
         /// Where the swipe back that has just begun leads.
         case backTarget(BackTarget)
+        /// Current state of the phone's quick settings.
+        case quickSettings(QuickSettingsState)
 
         /// Nil for every other message.
         init?(_ message: LinkMessage) {
@@ -115,6 +119,7 @@ extension LinkSession {
             case .hardKeyboard(let keyboard): self = .hardKeyboard(keyboard)
             case .appDepth(let depth): self = .depth(depth)
             case .backTarget(let target): self = .backTarget(target)
+            case .quickSettingsState(let state): self = .quickSettings(state)
             default: return nil
             }
         }

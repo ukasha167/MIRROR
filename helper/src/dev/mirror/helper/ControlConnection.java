@@ -24,6 +24,7 @@ import dev.mirror.link.LinkMessages.ResizeDisplay;
 import dev.mirror.link.LinkMessages.ScrcpyControl;
 import dev.mirror.link.LinkMessages.SessionEnded;
 import dev.mirror.link.LinkMessages.SetBitRate;
+import dev.mirror.link.LinkMessages.SetQuickSetting;
 import dev.mirror.link.LinkMessages.SetVideoPaused;
 import dev.mirror.link.LinkMessages.TaskCommand;
 import dev.mirror.link.LinkMessages.TouchPair;
@@ -127,6 +128,8 @@ final class ControlConnection implements ControlLink {
             case CHECK_UNINSTALL:
             case UNINSTALL_APP:
             case GET_WALLPAPER:
+            case GET_QUICK_SETTINGS:
+            case SET_QUICK_SETTING:
                 if (current == null) return refuse(ErrorCode.UNEXPECTED_MESSAGE, message.type() + " arrived before OpenSession.");
                 return forward(message, current);
             default:
@@ -225,6 +228,11 @@ final class ControlConnection implements ControlLink {
             case GET_WALLPAPER:
                 if (current.isDrivenBy(this)) current.status.wallpaper(((GetWallpaper) message).known);
                 return true;
+            case GET_QUICK_SETTINGS:
+                if (current.isDrivenBy(this)) current.controls.refresh();
+                return true;
+            case SET_QUICK_SETTING:
+                return setQuickSetting((SetQuickSetting) message, current);
             default: {
                 byte[] control = ((ScrcpyControl) message).message;
                 String problem = ControlMessages.problem(control);
@@ -240,6 +248,13 @@ final class ControlConnection implements ControlLink {
         if (problem != null) return refuse(ErrorCode.MALFORMED_MESSAGE, problem);
         // A key that goes up shows no use.
         if (message.keys.length > 0 ? current.isUsedBy(this) : current.isDrivenBy(this)) current.keys.press(message);
+        return true;
+    }
+
+    private boolean setQuickSetting(SetQuickSetting message, Session current) {
+        String problem = QuickSettingsText.problem(message.control, message.value);
+        if (problem != null) return refuse(ErrorCode.MALFORMED_MESSAGE, problem);
+        if (current.isUsedBy(this)) current.controls.set(message);
         return true;
     }
 
