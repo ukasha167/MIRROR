@@ -186,10 +186,10 @@ struct M2OpenItemsTests {
     ])
     func quickSettingsLayout(size: CGSize) {
         let layout = QuickSettingsLayout(size, topInset: 34)
-        #expect(layout.side + layout.margin * 2 <= size.width && layout.top + layout.side <= size.height)
+        #expect(layout.side + layout.margin * 2 <= size.width && layout.top + layout.statusHeight + layout.side <= size.height)
         #expect(layout.isWide == (size.width > 600))
-        if size.width >= 1280 { #expect(layout.cell == 72) }
-        if size.width < 600 { #expect(layout.side > size.width * 0.8) }
+        if size.width >= 1280 { #expect(layout.cell == 70) }
+        if size.width < 402 { #expect(abs(layout.side / size.width - 325.0 / 402) < 0.01) }
     }
 
     @Test("Quick Settings opens from Cmd-4, sends requests, updates from phone news, and handles older helpers")

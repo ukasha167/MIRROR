@@ -22,11 +22,13 @@ struct ScreenCheck {
     let adb: AdbClient
     let server: ScrcpyServer
     let folder: URL?
+    /// `quick-check`: Quick Settings and the space on Home. Opens no app, so it runs whatever is open on the phone.
+    var isQuick = false
 
     func callAsFunction() async throws {
         let temporary = try await TemporaryLink.open(adb: adb, server: server) { @MainActor [adb] serial in
             let tasks = OwnTasks(adb: adb, serial: serial)
-            for app in ["com.android.settings", "com.google.android.calculator", "com.google.android.deskclock"] {
+            for app in isQuick ? [] : ["com.android.settings", "com.google.android.calculator", "com.google.android.deskclock"] {
                 try await tasks.requireClosed(app)
             }
         }
@@ -53,6 +55,7 @@ struct ScreenCheck {
         try await Task.sleep(for: .seconds(1))
         let left = try await PhoneTraces(adb: adb, serial: temporary.phone.serial).leftovers()
         guard left.isEmpty else { throw CheckFailure("left behind: \(left.joined(separator: ", "))") }
+        if isQuick { return print("PASS: Quick Settings works on the phone, and nothing is left behind") }
         print("PASS: the window knows what the phone shows, the apps keep space for its bars, and nothing is left behind")
     }
 
@@ -76,6 +79,8 @@ struct ScreenCheck {
         print("ok: text \(style.textScale)%, number in the battery \(style.batteryPercent), density \(density) as on the phone")
         try await wait("space for the bars") { window.hasBars }
         try await spaces(window, display, "home")
+        try await quickSettings(window)
+        if isQuick { return window.close() }
 
         let clock = try await open(Self.clock, window, tasks, display)
         guard window.appToReopen == "com.google.android.deskclock" else { throw CheckFailure("the window would reopen \(window.appToReopen ?? "Home")") }
@@ -198,7 +203,9 @@ struct ScreenCheck {
         try save(window, name)
         guard let space = window.space else { throw CheckFailure("\(name): the window wants no space") }
         let found = try await Set(sources(on: display))
-        guard found == ["statusBars \(space.top)", "navigationBars \(space.bottom)"] else {
+        // No space is no line at all.
+        let wanted = space.bottom == 0 ? ["statusBars \(space.top)"] : ["statusBars \(space.top)", "navigationBars \(space.bottom)"]
+        guard found == Set(wanted) else {
             throw CheckFailure("\(name): the apps have \(found.sorted()), expected \(space.top) and \(space.bottom) pixels")
         }
         print("ok: \(name): every app keeps \(space.top) and \(space.bottom) pixels")
@@ -210,11 +217,11 @@ struct ScreenCheck {
 
     // MARK: - Tools
 
-    private func shell(_ arguments: String...) async throws -> String {
+    func shell(_ arguments: String...) async throws -> String {
         try await ProcessCommandRunner().run(adb.adbPath, ["-d", "shell"] + arguments).stdout
     }
 
-    private func wait(_ what: String, _ condition: () -> Bool) async throws {
+    func wait(_ what: String, _ condition: () -> Bool) async throws {
         for _ in 0..<1000 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
         if !condition() { throw CheckFailure("waited 5 s for \(what)") }
     }

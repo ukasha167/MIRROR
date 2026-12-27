@@ -54,8 +54,12 @@ final class HomeBarView: NSView {
         return true
     }
 
-    /// The bar and some room at its sides. The rest of the strip belongs to an app.
-    private var grip: CGRect { isOnHome ? bounds : bounds.insetBy(dx: (bounds.width - Self.size.width * zoom) / 2 - 16 * zoom, dy: 0) }
+    /// The bar and some room around it. The app under it draws to the edge, and the rest belongs to its buttons.
+    private var grip: CGRect {
+        guard !isOnHome else { return bounds }
+        let width = (Self.size.width + 32) * zoom
+        return CGRect(x: (bounds.width - width) / 2, y: 0, width: width, height: IPhoneShape.barGrip * zoom)
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         !isHidden && alphaValue > 0 && grip.contains(convert(point, from: superview)) ? self : nil

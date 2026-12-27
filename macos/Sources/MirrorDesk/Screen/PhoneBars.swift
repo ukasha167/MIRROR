@@ -1,8 +1,9 @@
 import CoreGraphics
 import MirrorLink
 
-/// The space at the top and the bottom of the picture that belongs to the Mac's status bar and the bar
-/// that goes Home. In dp, as Android counts.
+/// The strips at the top and the bottom of the picture for the Mac's status bar and the bar that goes Home. In dp, as
+/// Android counts. Apps leave only the top free. The bar floats over them, as on an iPhone: with space for it, many apps
+/// draw a grey strip there.
 struct PhoneBars: Equatable {
     var top = IPhoneShape.statusBar
     var bottom = IPhoneShape.homeBar
@@ -17,6 +18,6 @@ struct PhoneBars: Equatable {
 
     func request(dpi: Int) -> ReserveBars {
         func pixels(_ dp: CGFloat) -> UInt16 { UInt16(clamping: Int((dp * CGFloat(dpi) / 160).rounded())) }
-        return ReserveBars(top: pixels(top), bottom: pixels(bottom))
+        return ReserveBars(top: pixels(top), bottom: 0)
     }
 }

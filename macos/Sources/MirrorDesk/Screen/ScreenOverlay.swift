@@ -12,6 +12,8 @@ final class ScreenOverlay: NSView {
     let preview = BackPreviewView()
     /// Under the clock, for an app that draws there although the space is the bar's.
     let shade = ShadeView()
+    /// A swipe down from the clock.
+    let topStrip = TopStripView()
     /// Floating Liquid Glass Quick Settings sheet (Cmd-4 or toolbar button).
     let quickSettings = QuickSettingsHostView()
     private(set) var card: NSHostingView<HiddenCard>?
@@ -39,18 +41,21 @@ final class ScreenOverlay: NSView {
     /// Home has buttons where the clock is.
     var homeCoversStatus = false
     /// The clock goes while the App Switcher is there.
-    var hidesStatus = false { didSet { if hidesStatus != oldValue { fade(statusBar, to: !hidesStatus && showsStatus) } } }
-    private var showsStatus = false
+    var hidesStatus = false { didSet { if hidesStatus != oldValue { fadeBars(); placeStrip() } } }
+    private var showsStatus = false, showsHomeBar = false, showsShade = false
+    /// An iPhone shows neither its clock nor its bar under Control Centre.
+    private var quickIsThere = false { didSet { if quickIsThere != oldValue { fadeBars() } } }
 
     private static let fade = 0.2
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        for view in [preview, shade, arrow, statusBar, homeBar, quickSettings] as [NSView] { addSubview(view) }
+        for view in [preview, shade, arrow, statusBar, topStrip, homeBar, quickSettings] as [NSView] { addSubview(view) }
         shade.alphaValue = 0
         statusBar.alphaValue = 0
         homeBar.alphaValue = 0
+        quickSettings.onShare = { [weak self] in self?.quickIsThere = $0 > 0.3 }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -66,6 +71,7 @@ final class ScreenOverlay: NSView {
         homeBar.zoom = zoom
         let (top, bottom) = (bars.top * zoom, bars.bottom * zoom)
         statusBar.frame = CGRect(x: 0, y: bounds.height - top, width: bounds.width, height: top)
+        topStrip.frame = statusBar.frame
         shade.frame = CGRect(x: 0, y: bounds.height - top * 1.4, width: bounds.width, height: top * 1.4)
         homeBar.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bottom)
         arrow.zoom = zoom
@@ -80,6 +86,7 @@ final class ScreenOverlay: NSView {
     func show(_ state: ScreenState) {
         statusBar.status = state.status
         statusBar.style = state.style
+        if quickSettings.model.status != state.status { quickSettings.model.status = state.status }
         if let style = state.style { arrow.colours = BackArrowView.Colours(style) }
         // The shade over an app in use is dark.
         let onHome = home != .none
@@ -88,15 +95,25 @@ final class ScreenOverlay: NSView {
         homeBar.isOnHome = onHome || state.isHome
         homeBar.hidesBar = onHome && !hidesStatus
         showsStatus = onHome || state.showsStatusBar
-        fade(statusBar, to: showsStatus && !hidesStatus && !(onHome && homeCoversStatus))
-        fade(homeBar, to: onHome || state.showsHomeBar)
+        showsHomeBar = onHome || state.showsHomeBar
         shade.isLight = statusBar.isOnLight
-        fade(shade, to: showsStatus && !hidesStatus && !onHome && state.away == nil && state.glance.topIsMixed)
+        showsShade = showsStatus && !onHome && state.away == nil && state.glance.topIsMixed
+        fadeBars()
         let asks = state.confirms && state.away == nil && !onHome
         showConfirm(asks ? state.front?.label ?? "" : nil)
         // Such an app often hides its screen as well.
         showCard(state.isHidden && state.away == nil && !onHome && !asks ? state.front?.label ?? "" : nil)
         showInUse(state.away)
+        placeStrip()
+    }
+
+    /// Home and the App Switcher have their own swipes, and the message of an app in use has none.
+    private func placeStrip() { topStrip.isHidden = home != .none || hidesStatus || inUse != nil }
+
+    private func fadeBars() {
+        fade(statusBar, to: showsStatus && !hidesStatus && !quickIsThere && !(home != .none && homeCoversStatus))
+        fade(homeBar, to: showsHomeBar && !quickIsThere)
+        fade(shade, to: showsShade && !hidesStatus && !quickIsThere)
     }
 
     private func fade(_ view: NSView, to isShown: Bool) {

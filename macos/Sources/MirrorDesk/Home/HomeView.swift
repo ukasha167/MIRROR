@@ -18,6 +18,8 @@ final class HomeView: NSView {
     var onLaunch: (HomeAppId, IconPlace) -> Void = { _, _ in }
     /// The app list came or went: the status bar needs other colours.
     var onLook: () -> Void = {}
+    /// A swipe down opens Quick Settings.
+    var onPull: (QuickPull) -> Void = { _ in }
 
     let scene = NSView()
     let wallpaper = CALayer()

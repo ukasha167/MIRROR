@@ -11,10 +11,12 @@ public final class ScreenGallery {
     let folder: URL
     let dock: DockController
 
+    let wallpaper: URL?
     /// `wallpaper`: a JPEG, or nil for Mirror's own colours.
     public init(folder: URL, wallpaper: URL?) {
         self.folder = folder
         let looks = SavedLook(folder: folder.appendingPathComponent("saved"))
+        self.wallpaper = wallpaper
         let look = PhoneLook(corner: 21, wallpaper: wallpaper.flatMap { try? Data(contentsOf: $0) })
         try? looks.save(SavedPhone(name: "Pixel 7 Pro", screen: CGSize(width: 457, height: 990), look: look))
         dock = DockController(desk: DeskController(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) }), connector: PhoneConnector(looks: looks))
@@ -24,6 +26,7 @@ public final class ScreenGallery {
     public func runControls() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try await showQuickSettings()
+        try await showQuickInWindow()
     }
 
     public func run() async throws {

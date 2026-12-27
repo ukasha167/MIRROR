@@ -44,6 +44,14 @@ extension MirrorWindowController {
     package func pressBack() { send(.back) }
     /// Without a key, whatever the screen shows.
     package func goBack() { session.ask(.goBack) }
+    package func pressQuickSettings() { toggleQuickSettings() }
+    package var quickValues: (wifi: Bool?, brightness: Double?, volume: Double?) {
+        (quickSettings?.wifi, quickSettings?.brightness, quickSettings?.volume)
+    }
+    package func setQuick(volume: Double, brightness: Double) {
+        quickSettings?.setSlider(.volume, to: volume)
+        quickSettings?.setSlider(.brightness, to: brightness)
+    }
     package func pressOpenOnPhone() { overlay?.onOpenOnPhone() }
     /// The space at the top and the bottom that the apps were asked to keep free, in pixels.
     package var space: ReserveBars? {

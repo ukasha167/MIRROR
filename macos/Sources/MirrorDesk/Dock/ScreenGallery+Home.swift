@@ -54,6 +54,43 @@ extension ScreenGallery {
         window.close()
     }
 
+    /// Quick Settings in the window itself: over Home and over an app's picture, where its blur has to reach both.
+    func showQuickInWindow() async throws {
+        let window = dock.makeWindow()
+        window.showMain(at: nil)
+        window.show(nil)
+        window.received(.bars(BarsReserved(outcome: .done, detail: "")))
+        window.received(.status(PhoneStatus(battery: 80, charging: false, wifi: 3, mobile: 2, clock24: true, timeZone: "")))
+        guard let home = window.macHome, let quick = window.overlay?.quickSettings else { return }
+        fill(home.catalog)
+        home.catalog.edit { _ in HomeOrder(dock: Self.names.prefix(4).map { .app(Self.app($0)) }, grid: Self.names[4..<12].map { .app(Self.app($0)) }) }
+        quick.model.apply(QuickSettingsState(wifi: 1, bluetooth: 0, doNotDisturb: 0, flashlight: 0, brightness: 40, volume: 30))
+        for (name, step) in [("half", QuickPull.moved(70)), ("open", .ended(goes: true))] {
+            quick.pull(step)
+            try await Task.sleep(for: .milliseconds(800))
+            try save(window, as: "quick-home-\(name)")
+        }
+        quick.model.close()
+        window.received(.front(FrontApp(task: 1, app: "com.example.app", label: "Example", hidesTopBar: false, hidesBottomBar: false)))
+        window.appIsThere()
+        if let picture = Self.picture(230) {
+            // Dark lines, as text has.
+            CVPixelBufferLockBaseAddress(picture, [])
+            if let base = CVPixelBufferGetBaseAddressOfPlane(picture, 0) {
+                let row = CVPixelBufferGetBytesPerRowOfPlane(picture, 0)
+                for line in stride(from: 4, to: 128, by: 8) { memset(base + line * row + 8, 30, 40) }
+            }
+            CVPixelBufferUnlockBaseAddress(picture, [])
+            window.surface.frames.submit(pixelBuffer: picture)
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        try save(window, as: "quick-app-before")
+        quick.model.open()
+        try await Task.sleep(for: .milliseconds(800))
+        try save(window, as: "quick-app")
+        window.close()
+    }
+
     /// A view alone, drawn into a file. macOS's glass exists only on screen: a dark `sheet` with this corner stands in for it.
     /// This works behind other windows and on a locked Mac.
     private func save(_ home: NSView, as name: String, sheet corner: CGFloat? = nil) throws {

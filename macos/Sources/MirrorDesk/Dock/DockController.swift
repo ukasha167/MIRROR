@@ -149,6 +149,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
         window.window.onUserActivity = { [weak self] in self?.noteInput() }
         window.onUserActivity = { [weak self] in self?.noteInput() }
+        window.isOnCable = { [weak self] in self?.connector.facts.cable == .ready }
         window.onPhoneStatus = { [weak self] in self?.model.update() }
         window.onAppsChanged = { [weak self, weak window] in
             if let catalog = window?.homeCatalog { self?.indexAppsForSpotlight(catalog) }

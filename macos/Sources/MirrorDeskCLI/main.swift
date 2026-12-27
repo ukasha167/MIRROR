@@ -29,6 +29,7 @@ import MirrorRenderer
 //   swift run mirror-desk turn-check               the same window turns with its display and back
 //   swift run mirror-desk resize-check [folder]  the phone-shaped window over the new link: tablet and
 //                                             desktop width, back, smaller. Saves pictures in the folder.
+//   swift run mirror-desk quick-check            Quick Settings: Wi-Fi is known, and the phone follows both sliders
 //   swift run mirror-desk screen-check [folder]  space for the bars, status, app in front, Back on a hidden
 //                                             screen, open on the phone. Uses Settings, Calculator, Clock and,
 //                                             if it is closed, a private tab of Chrome.
@@ -55,7 +56,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | call-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | call-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -186,6 +187,10 @@ case "screen-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await ScreenCheck(adb: adb, server: makeServer(), folder: folder)() }
+
+case "quick-check":
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around { try await ScreenCheck(adb: adb, server: makeServer(), folder: nil, isQuick: true)() }
 
 case "frames-check":
     let numbers = args.dropFirst().filter { $0 != "wifi" }.map { Int($0) ?? 0 }

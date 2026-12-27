@@ -33,7 +33,7 @@ extension ScreenGallery {
         let song = NowPlayingItem(message: NowPlaying(
             active: true, playing: true, app: "com.example.music", appLabel: "Music", title: "Midnight City", artist: "M83", album: "Hurry Up",
             durationMs: 243_000, positionMs: 75_000, artwork: cover))
-        for (name, size) in [("phone", CGSize(width: 353, height: 782)), ("small", CGSize(width: 260, height: 563)), ("desktop", CGSize(width: 1280, height: 800))] {
+        for (name, size) in [("phone", CGSize(width: 353, height: 782)), ("small", CGSize(width: 260, height: 563)), ("between", CGSize(width: 507, height: 723)), ("desktop", CGSize(width: 1280, height: 800))] {
             let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             let back = NSView(frame: CGRect(origin: .zero, size: size))
@@ -41,9 +41,15 @@ extension ScreenGallery {
             back.layer?.contentsGravity = .resizeAspectFill
             let pictures = "/System/Library/Desktop Pictures"
             let files = (try? FileManager.default.contentsOfDirectory(atPath: pictures))?.filter { $0.hasSuffix(".heic") }.sorted() ?? []
-            back.layer?.contents = files.first.flatMap { NSImage(contentsOfFile: "\(pictures)/\($0)") } ?? colours
+            back.layer?.contents = wallpaper.flatMap { NSImage(contentsOf: $0) } ?? files.first.flatMap { NSImage(contentsOfFile: "\(pictures)/\($0)") } ?? colours
             let host = QuickSettingsHostView(frame: back.bounds)
+            let picture = NSView(frame: back.bounds)
+            picture.wantsLayer = true
+            picture.layer?.contentsGravity = .resizeAspectFill
+            picture.layer?.contents = back.layer?.contents
+            back.addSubview(picture)
             back.addSubview(host)
+            host.blur.place(under: host)
             window.contentView = back
             window.center()
             window.makeKeyAndOrderFront(nil)
@@ -53,8 +59,10 @@ extension ScreenGallery {
                     host.model.apply(QuickSettingsState(wifi: 1, bluetooth: 1, doNotDisturb: 0, flashlight: 0, brightness: 64, volume: 12))
                     host.model.nowPlaying = song
                 } else {
+                    host.model.apply(QuickSettingsState(wifi: 0, bluetooth: 1, doNotDisturb: 1, flashlight: 1, brightness: 20, volume: 60))
                     host.model.nowPlaying = nil
                 }
+                host.model.status = PhoneStatus(battery: 80, charging: false, wifi: 3, mobile: 2, clock24: true, timeZone: "")
                 host.model.open()
                 host.setShown(true, animated: false)
                 try await Task.sleep(for: .milliseconds(700))

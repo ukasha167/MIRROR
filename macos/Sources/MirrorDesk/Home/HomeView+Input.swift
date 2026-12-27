@@ -4,7 +4,7 @@ import AppKit
 extension HomeView {
     /// Two fingers, or a drag on a free place. The first points decide what it moves.
     struct Swipe {
-        enum Axis { case undecided, pages, list }
+        enum Axis { case undecided, pages, list, quick }
         var axis = Axis.undecided
         var moved = CGVector.zero
         let page: CGFloat
@@ -101,6 +101,8 @@ extension HomeView {
             turn(to: currentPage + (event.scrollingDeltaX < 0 ? 1 : -1))
         } else if event.scrollingDeltaY < 0 {
             openList()
+        } else if event.scrollingDeltaY > 0, !hasOverlay {
+            onPull(.ended(goes: true))
         }
     }
 
@@ -117,11 +119,12 @@ extension HomeView {
         now.moved = moved
         now.speed.moved(to: moved, at: time)
         if now.axis == .undecided, max(abs(moved.dx), abs(moved.dy)) > Self.slop {
-            now.axis = abs(moved.dx) >= abs(moved.dy) ? .pages : .list
+            now.axis = abs(moved.dx) >= abs(moved.dy) ? .pages : moved.dy < 0 && listShare.value == 0 ? .quick : .list
         }
         swipe = now
         switch now.axis {
         case .undecided: return
+        case .quick: return onPull(.moved(max(0, -moved.dy)))
         case .pages:
             let place = now.page - moved.dx / max(1, spots.grid.width), last = CGFloat(pageCount - 1)
             page.set(place < 0 ? place * 0.3 : place > last ? last + (place - last) * 0.3 : place)
@@ -138,6 +141,7 @@ extension HomeView {
         swipe = nil
         let speed = now.speed.at(time)
         switch now.axis {
+        case .quick: onPull(.ended(goes: QuickPull.goes(-now.moved.dy, speed: -speed.dy)))
         case .undecided: turn(to: Int(page.value.rounded()))
         case .pages:
             let start = Int(now.page.rounded()), quick = -speed.dx / max(1, spots.grid.width)

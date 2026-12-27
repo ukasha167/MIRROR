@@ -1931,6 +1931,16 @@
         }
       }
     },
+    "Mirror uses it for this window. The window loses the phone until you turn Wi-Fi on again on the phone, or connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror اس ونڈو کے لیے اسے استعمال کرتا ہے۔ جب تک آپ فون پر Wi-Fi دوبارہ آن نہ کریں یا کیبل نہ لگائیں، ونڈو کا فون سے رابطہ نہیں رہے گا۔"
+          }
+        }
+      }
+    },
     "Mirror's app is not on the phone yet. Pair the phone with the cable first, then try again.": {
       "localizations": {
         "ur": {
@@ -3931,6 +3941,16 @@
         }
       }
     },
+    "Turn Off": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بند کریں"
+          }
+        }
+      }
+    },
     "Turn On USB Debugging": {
       "localizations": {
         "ur": {
@@ -3947,6 +3967,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Wi-Fi آن کریں یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
+    "Turn off the phone's Wi-Fi?": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کا Wi-Fi بند کریں؟"
           }
         }
       }
