@@ -8,7 +8,7 @@ extension DockController {
     static let settingKeys = [
         toolbarKey, clipboardKey, StatusItem.key, MotionSettings.key,
         ScrollSettings.directionKey, ScrollSettings.speedKey, SessionAuthPolicy.key,
-    ]
+    ] + ContinuityPreferences.allKeys
 
     func showSettings() {
         let settings = self.settings ?? SettingsWindow.make(model)
@@ -22,6 +22,7 @@ extension DockController {
         keepsToolbar = false
         desk.clipboardEnabled = true
         Self.settingKeys.forEach(defaults.removeObject)
+        if defaults === UserDefaults.standard { desk.continuity.preferences.reset() }
         NotificationCenter.default.post(name: MotionSettings.didChange, object: nil)
         NotificationCenter.default.post(name: SessionAuthPolicy.didChange, object: nil)
     }

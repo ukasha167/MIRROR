@@ -41,6 +41,26 @@
         }
       }
     },
+    "%@ battery is at %lld%%, charging.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کی بیٹری %lld%% پر ہے، چارج ہو رہی ہے۔"
+          }
+        }
+      }
+    },
+    "%@ battery is at %lld%%.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کی بیٹری %lld%% پر ہے"
+          }
+        }
+      }
+    },
     "%@ desk": {
       "localizations": {
         "ur": {
@@ -531,6 +551,16 @@
         }
       }
     },
+    "Allow All": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب کی اجازت دیں"
+          }
+        }
+      }
+    },
     "Allow Mirror under Privacy & Security, Local Network.": {
       "localizations": {
         "ur": {
@@ -627,6 +657,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ایپس"
+          }
+        }
+      }
+    },
+    "Apps appear here as notifications arrive from your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جیسے جیسے آپ کے فون سے اطلاعات آئیں گی، ایپس یہاں نظر آئیں گی۔"
           }
         }
       }
@@ -801,6 +841,16 @@
         }
       }
     },
+    "Choose at least one file to send.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "بھیجنے کے لیے کم از کم ایک فائل منتخب کریں۔"
+          }
+        }
+      }
+    },
     "Clear History": {
       "localizations": {
         "ur": {
@@ -961,6 +1011,16 @@
         }
       }
     },
+    "Connect your phone in Mirror before sending files.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فائلیں بھیجنے سے پہلے Mirror میں اپنا فون جوڑیں۔"
+          }
+        }
+      }
+    },
     "Connected": {
       "localizations": {
         "ur": {
@@ -1017,6 +1077,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کاپی کریں"
+          }
+        }
+      }
+    },
+    "Copy %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ کاپی کریں"
           }
         }
       }
@@ -1441,6 +1521,16 @@
         }
       }
     },
+    "If Android hides a one-time code, Mirror offers Open on Phone instead.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اگر Android یک بارگی کوڈ چھپا دے تو Mirror اس کے بجائے فون پر کھولیں پیش کرتا ہے۔"
+          }
+        }
+      }
+    },
     "In Download": {
       "localizations": {
         "ur": {
@@ -1457,6 +1547,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ڈاک میں"
+          }
+        }
+      }
+    },
+    "Incoming call": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آنے والی کال"
+          }
+        }
+      }
+    },
+    "Incoming call banner": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آنے والی کال کا بینر"
           }
         }
       }
@@ -1577,6 +1687,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "لنک کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "Live Updates in the menu bar": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مینو بار میں Live Updates"
           }
         }
       }
@@ -1811,6 +1931,16 @@
         }
       }
     },
+    "Most frequent apps": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب سے زیادہ اطلاعات والی ایپس"
+          }
+        }
+      }
+    },
     "Motion & Glass": {
       "localizations": {
         "ur": {
@@ -1851,12 +1981,32 @@
         }
       }
     },
+    "Mute All": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب خاموش کریں"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "نام"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اگلا"
           }
         }
       }
@@ -1971,6 +2121,16 @@
         }
       }
     },
+    "Now Playing and media keys": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Now Playing اور میڈیا کلیدیں"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "ur": {
@@ -1987,6 +2147,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "چالو"
+          }
+        }
+      }
+    },
+    "One-Time Code": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یک بارگی کوڈ"
+          }
+        }
+      }
+    },
+    "One-time code copy helper": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یک بارگی کوڈ کاپی مددگار"
           }
         }
       }
@@ -2021,6 +2201,16 @@
         }
       }
     },
+    "Open System Settings": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سسٹم سیٹنگز کھولیں"
+          }
+        }
+      }
+    },
     "Open a link to %@?": {
       "localizations": {
         "ur": {
@@ -2041,12 +2231,32 @@
         }
       }
     },
+    "Open in Mirror": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mirror میں کھولیں"
+          }
+        }
+      }
+    },
     "Open on Phone": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "فون پر کھولیں"
+          }
+        }
+      }
+    },
+    "Open your phone in Mirror to change quick settings.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فوری ترتیبات بدلنے کے لیے Mirror میں اپنا فون کھولیں۔"
           }
         }
       }
@@ -2151,6 +2361,16 @@
         }
       }
     },
+    "Pause": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "روکیں"
+          }
+        }
+      }
+    },
     "Paused": {
       "localizations": {
         "ur": {
@@ -2167,6 +2387,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فون"
+          }
+        }
+      }
+    },
+    "Phone app on %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ پر فون ایپ"
+          }
+        }
+      }
+    },
+    "Phone battery is currently unavailable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی بیٹری اس وقت دستیاب نہیں ہے۔"
+          }
+        }
+      }
+    },
+    "Phone notifications appear with inline reply, actions and two-way dismiss. macOS Focus modes apply.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی اطلاعات فوری جواب، کارروائیوں اور دوطرفہ برطرفی کے ساتھ آتی ہیں۔ macOS Focus موڈز لاگو ہوتے ہیں۔"
+          }
+        }
+      }
+    },
+    "Phone notifications arrive, but macOS keeps them out of sight. Choose Banners for Mirror in System Settings.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی اطلاعات پہنچتی ہیں، مگر macOS انھیں نہیں دکھاتا۔ سسٹم سیٹنگز میں مرر کے لیے بینر چنیں۔"
           }
         }
       }
@@ -2221,6 +2481,16 @@
         }
       }
     },
+    "Play": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "چلائیں"
+          }
+        }
+      }
+    },
     "Plug in once": {
       "localizations": {
         "ur": {
@@ -2241,12 +2511,32 @@
         }
       }
     },
+    "Previous": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پچھلا"
+          }
+        }
+      }
+    },
     "Privacy": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "رازداری"
+          }
+        }
+      }
+    },
+    "Progress": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "پیش رفت"
           }
         }
       }
@@ -2451,6 +2741,16 @@
         }
       }
     },
+    "Reply...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جواب دیں..."
+          }
+        }
+      }
+    },
     "Require Touch ID or password": {
       "localizations": {
         "ur": {
@@ -2621,6 +2921,26 @@
         }
       }
     },
+    "Sending %lld files to your phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آپ کے فون پر %lld فائلیں بھیجی جا رہی ہیں۔"
+          }
+        }
+      }
+    },
+    "Sensitive notification content hidden. Open on your phone to view.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "حساس اطلاع کا مواد چھپا ہوا ہے۔ دیکھنے کے لیے اپنے فون پر کھولیں۔"
+          }
+        }
+      }
+    },
     "Sessions": {
       "localizations": {
         "ur": {
@@ -2757,6 +3077,26 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Download فولڈر میں دکھائیں"
+          }
+        }
+      }
+    },
+    "Show phone notifications on this Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac پر فون کی اطلاعات دکھائیں"
+          }
+        }
+      }
+    },
+    "Silence": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "خاموش کریں"
           }
         }
       }
@@ -3721,6 +4061,16 @@
         }
       }
     },
+    "Updated phone setting.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون کی ترتیب تازہ ہو گئی۔"
+          }
+        }
+      }
+    },
     "Use Cable or Hotspot": {
       "localizations": {
         "ur": {
@@ -4027,6 +4377,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "macOS میں System Settings کے Accessibility حصے میں Reduce Motion اور Reduce Transparency ہیں۔ \"ہمیشہ مکمل\" Mirror میں دونوں کو نظر انداز کرتا ہے۔"
+          }
+        }
+      }
+    },
+    "macOS shows no banners from Mirror.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "macOS مرر کی اطلاعات کے بینر نہیں دکھاتا۔"
           }
         }
       }

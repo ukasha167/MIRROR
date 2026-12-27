@@ -33,14 +33,23 @@ APP=$OUT/Mirror.app
 
 $ROOT/scripts/build-tls.sh $ARCH
 cd $ROOT/macos
+# Shortcuts reads the app's actions from Metadata.appintents. Xcode makes it, SwiftPM does not.
+export MIRROR_CONST_VALUES=$ROOT/build/swift-$ARCH/const-values
+mkdir -p $MIRROR_CONST_VALUES
+echo '["AppIntent","AppEntity","AppEnum","EntityQuery","EntityStringQuery","AppShortcutsProvider","AppIntentsPackage","DynamicOptionsProvider"]' \
+  > $MIRROR_CONST_VALUES/protocols.json
 swift build -c release --arch $ARCH --product MirrorDock \
+  --scratch-path $ROOT/build/swift-$ARCH -Xswiftc -enforce-exclusivity=unchecked
+swift build -c release --arch $ARCH --product MirrorWidget \
   --scratch-path $ROOT/build/swift-$ARCH -Xswiftc -enforce-exclusivity=unchecked
 BIN=$(swift build -c release --arch $ARCH --product MirrorDock \
   --scratch-path $ROOT/build/swift-$ARCH --show-bin-path)
 
-rm -rf $OUT && mkdir -p $APP/Contents/{MacOS,Resources,Helpers}
+rm -rf $OUT && mkdir -p $APP/Contents/{MacOS,Resources,Helpers,PlugIns/MirrorWidget.appex/Contents/MacOS}
 cp $BIN/MirrorDock $APP/Contents/MacOS/Mirror
 strip -x $APP/Contents/MacOS/Mirror
+cp $BIN/MirrorWidget $APP/Contents/PlugIns/MirrorWidget.appex/Contents/MacOS/MirrorWidget
+strip -x $APP/Contents/PlugIns/MirrorWidget.appex/Contents/MacOS/MirrorWidget
 cp $SERVER $HELPER $APP/Contents/Resources/
 lipo $ADB_DIR/adb -thin $ARCH -output $APP/Contents/Helpers/adb
 cp $ADB_DIR/NOTICE.txt $APP/Contents/Resources/adb-NOTICE.txt
@@ -50,6 +59,17 @@ xcrun actool $ROOT/macos/AppIcon.icon --compile $APP/Contents/Resources --platfo
   --minimum-deployment-target 26.0 --app-icon AppIcon \
   --output-partial-info-plist $OUT/icon-partial.plist >/dev/null
 for b in $BIN/*.bundle(N); do cp -R $b $APP/Contents/Resources/; done
+print -l $ROOT/macos/Sources/MirrorDesk/**/*.swift > $MIRROR_CONST_VALUES/sources.txt
+echo $MIRROR_CONST_VALUES/MirrorDesk.swiftconstvalues > $MIRROR_CONST_VALUES/values.txt
+xcrun appintentsmetadataprocessor --output $APP/Contents/Resources --module-name MirrorDesk \
+  --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" --sdk-root "$(xcrun --show-sdk-path)" \
+  --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" --platform-family macOS \
+  --deployment-target 26.0 --target-triple $ARCH-apple-macos26.0 --force --no-app-shortcuts-localization \
+  --source-file-list $MIRROR_CONST_VALUES/sources.txt --swift-const-vals-list $MIRROR_CONST_VALUES/values.txt
+grep -q ShowPhoneIntent $APP/Contents/Resources/Metadata.appintents/extract.actionsdata || {
+  echo "Metadata.appintents has no ShowPhoneIntent: Shortcuts would show no actions."
+  exit 1
+}
 
 cat > $APP/Contents/Info.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -76,8 +96,44 @@ cat > $APP/Contents/Info.plist <<PLIST
 </plist>
 PLIST
 
-# Not --deep: adb keeps Google's own signature.
+cat > $APP/Contents/PlugIns/MirrorWidget.appex/Contents/Info.plist <<WPLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Mirror Battery</string>
+    <key>CFBundleExecutable</key><string>MirrorWidget</string>
+    <key>CFBundleIdentifier</key><string>dev.mirror.mac.widget</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>MirrorWidget</string>
+    <key>CFBundlePackageType</key><string>XPC!</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$VERSION</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>
+    </dict>
+</dict>
+</plist>
+WPLIST
+
+# Not --deep: adb keeps Google's own signature. Sign the widget extension first, then the app.
 SIGN=${SIGN:-$(security find-identity -v -p codesigning | awk '/"Apple Development: / { print $2; exit }')}
+# macOS loads a widget only from a sandbox. It may read the one file that Mirror writes for it.
+cat > $OUT/widget.entitlements <<ENTITLEMENTS
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key><true/>
+    <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+    <array><string>/Library/Application Support/Mirror/Phone/widget-state.json</string></array>
+</dict>
+</plist>
+ENTITLEMENTS
+codesign --force --sign ${SIGN:--} --entitlements $OUT/widget.entitlements $APP/Contents/PlugIns/MirrorWidget.appex
 codesign --force --sign ${SIGN:--} $APP
 codesign --verify --deep --strict $APP
 cd $OUT && ditto -c -k --keepParent Mirror.app $ROOT/build/release/Mirror-v$VERSION-macos-$ARCH.zip

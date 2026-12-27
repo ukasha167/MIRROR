@@ -44,15 +44,15 @@ public struct OTPEvent: Sendable, Identifiable, Hashable {
 public final class OTPExtractor: Sendable {
     public init() {}
 
-    // Regex pattern looking for 4-8 digit numeric codes or standard hyphenated (e.g. 123-456)
-    // with context words indicating a verification code.
-    private static let contextKeywords = [
-        "code", "verification", "verify", "otp", "one-time", "passcode",
-        "pin", "secret", "security", "confirm", "confirmation", "login",
-        "log in", "log-in", "account", "auth", "two-factor", "2fa"
-    ]
+    /// Whole words. "account" and "confirm" are not here: a bank's note of a payment has them too.
+    private static let contextPattern =
+        #"\b(?:code|otp|one[- ]time|passcode|verification|verify|2fa|two[- ]factor|pin|log[- ]?in|sign[- ]?in)\b|کوڈ"#
 
-    private static let digitPattern = #"(?<!\d)(?:(?<prefix>\d{3})-(?<suffix>\d{3})|(?<code>\d{4,8}))(?!\d)"#
+    /// 4 to 8 digits, or 3 and 3 with a hyphen. Not a part of a longer number, an amount with decimals or a masked card.
+    private static let digitPattern =
+        #"(?<![\d*•.,])(?<!\d-)(?<!\b[xX]{1,12})(?:(?<prefix>\d{3})-(?<suffix>\d{3})|(?<code>\d{4,8}))(?!\d|[.,-]\d)"#
+    /// What stands before a number that is no code.
+    private static let otherNumber = #"(?:\b(?:rs|pkr|inr|usd|eur|gbp|aed|sar|ending(?: (?:in|with))?|a/c|acct?)\b\.?|[$€£₨₹])[ :#]*$"#
 
     private static let knownServices = [
         "Google", "GitHub", "Apple", "Microsoft", "Amazon", "Twitter",
@@ -63,51 +63,28 @@ public final class OTPExtractor: Sendable {
     /// Extracts an OTP code and optional service name from notification or SMS body.
     public func extractOTP(from text: String, receivedAt: Date = Date()) -> OTPEvent? {
         let lowerText = text.lowercased()
-
-        // 1. Must contain at least one context keyword
-        let hasContext = Self.contextKeywords.contains { lowerText.contains($0) }
-        guard hasContext else { return nil }
-
-        // 2. Search for 4 to 8 digit numbers
-        guard let regex = try? NSRegularExpression(pattern: Self.digitPattern, options: []) else {
-            return nil
-        }
-
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        let matches = regex.matches(in: text, options: [], range: range)
+        guard let context = try? NSRegularExpression(pattern: Self.contextPattern, options: .caseInsensitive),
+              let digits = try? NSRegularExpression(pattern: Self.digitPattern) else { return nil }
+        let words = context.matches(in: text, range: range).map(\.range)
+        guard !words.isEmpty else { return nil }
 
-        for match in matches {
-            var extractedCode: String?
-            if let codeRange = Range(match.range(withName: "code"), in: text) {
-                extractedCode = String(text[codeRange])
-            } else if let preRange = Range(match.range(withName: "prefix"), in: text),
-                      let sufRange = Range(match.range(withName: "suffix"), in: text) {
-                extractedCode = "\(text[preRange])\(text[sufRange])"
-            }
-
-            guard let code = extractedCode else { continue }
-
-            // Filter out common false positives like years (e.g. 2024, 2025, 2026) if 4 digits
-            if code.count == 4, let num = Int(code), num >= 1990 && num <= 2030 {
-                // If it looks like a year, only accept if "code is" or "code:" appears right next to it
-                let immediateContext = lowerText.contains("code is \(code)") ||
-                                       lowerText.contains("code: \(code)") ||
-                                       lowerText.contains("code: \(code)")
-                if !immediateContext {
-                    continue
-                }
-            }
-
-            let service = detectService(in: text)
-            return OTPEvent(
-                code: code,
-                service: service,
-                originalText: text,
-                receivedAt: receivedAt
-            )
+        // The number nearest to a word about codes.
+        var best: (code: String, distance: Int)?
+        for match in digits.matches(in: text, range: range) {
+            guard let place = Range(match.range, in: text) else { continue }
+            let before = text[..<place.lowerBound].suffix(24)
+            if before.range(of: Self.otherNumber, options: [.regularExpression, .caseInsensitive]) != nil { continue }
+            let code = text[place].filter { $0 != "-" }
+            // A year, unless the text calls it the code.
+            if code.count == 4, let year = Int(code), (1990...2030).contains(year),
+               !lowerText.contains("code is \(code)"), !lowerText.contains("code: \(code)") { continue }
+            let distance = words.map { word in
+                max(match.range.location - NSMaxRange(word), word.location - NSMaxRange(match.range))
+            }.min() ?? .max
+            if best.map({ distance < $0.distance }) ?? true { best = (code, distance) }
         }
-
-        return nil
+        return best.map { OTPEvent(code: $0.code, service: detectService(in: text), originalText: text, receivedAt: receivedAt) }
     }
 
     private func detectService(in text: String) -> String? {

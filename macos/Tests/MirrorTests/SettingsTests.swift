@@ -103,7 +103,7 @@ struct SettingsTests {
     @Test("Each tab of the settings has its own content")
     func tabs() throws {
         let tabs = try #require(SettingsWindow.make(dock().model).contentViewController as? NSTabViewController)
-        #expect(tabs.tabViewItems.map(\.label) == ["General", "Phone", "Motion & Glass", "Trackpad", "Files & Clipboard", "Privacy", "Advanced"])
+        #expect(tabs.tabViewItems.map(\.label) == ["General", "Phone", "Motion & Glass", "Trackpad", "Files & Clipboard", "Notifications", "Privacy", "Advanced"])
         #expect(tabs.tabViewItems.allSatisfy { $0.image != nil })
     }
 

@@ -39,7 +39,7 @@ public final class DeskController: ObservableObject {
 
     /// Everything that moves now, for the Dock, the menu bar, Finder and the phone.
     public let transfers = TransferCenter()
-    /// Drags, copies and files over the link (see DeskController+Share.swift).
+    public let continuity = ContinuityCenter()
     private(set) lazy var share = ShareCenter(transfers: transfers)
     private(set) lazy var linkClipboard = ShareClipboard(share)
     var outlets: [AnyCancellable] = [], waiting: Set<URL> = []

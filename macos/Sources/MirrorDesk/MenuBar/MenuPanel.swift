@@ -74,6 +74,12 @@ private struct PanelTop: View {
                     if model.facts.canStop { Button(words("Stop")) { model.dock?.desk.stopSending() }.controlSize(.small) }
                 }
             }
+            if let otp = model.facts.activeOTP, !otp.isExpired() {
+                OTPPanelCard(event: otp) { model.dock?.desk.continuity.copyOTP(otp) }
+            }
+            if let playing = model.facts.nowPlaying {
+                NowPlayingCard(item: playing) { model.dock?.desk.continuity.sendMedia($0) }
+            }
         }
         .padding(.horizontal, 22)
         .padding(.top, 20)

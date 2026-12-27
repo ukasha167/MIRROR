@@ -39,7 +39,11 @@ extension MirrorWindowController {
         pin(stage, .above, switcher ?? surface)
         let session = self.session
         homeCatalog.ask = { session.ask($0) }
-        homeCatalog.onChange = { [weak macHome] in macHome?.changed($0) }
+        homeCatalog.onChange = { [weak self, weak macHome] change in
+            macHome?.changed(change)
+            if case .apps = change { self?.onAppsChanged() }
+            if case .icon = change { self?.onAppsChanged() }
+        }
         homeCatalog.onUnsupported = { [weak self] in self?.macHomeIsMissing() }
         macHome.onLaunch = { [weak self] in self?.launch($0, from: $1) }
         macHome.onLook = { [weak self] in self?.showState() }

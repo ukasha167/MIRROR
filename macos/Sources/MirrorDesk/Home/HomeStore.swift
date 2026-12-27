@@ -185,9 +185,14 @@ struct HomeStore: Sendable {
     }
 
     func loadIcon(for id: HomeAppId) -> CGImage? {
+        guard let data = loadIconData(for: id) else { return nil }
+        return PhonePicture.icon(data)
+    }
+
+    func loadIconData(for id: HomeAppId) -> Data? {
         let url = iconURL(for: id)
         guard let data = try? Data(contentsOf: url), data.count <= Self.maxIconBytes else { return nil }
-        return PhonePicture.icon(data)
+        return data
     }
 
     func hasIcon(for id: HomeAppId) -> Bool {

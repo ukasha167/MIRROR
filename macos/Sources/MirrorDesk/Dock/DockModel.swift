@@ -29,6 +29,8 @@ final class DockModel: ObservableObject {
         var sessions: [SavedSession] = []
         /// The first of them still runs.
         var isInSession = false
+        var nowPlaying: NowPlayingItem?
+        var activeOTP: OTPEvent?
     }
 
     @Published private(set) var facts = Facts()
@@ -56,7 +58,9 @@ final class DockModel: ObservableObject {
             canPair: dock.canPair, canApproveNetwork: desk.canApproveNetwork, wifiNote: desk.wifiSetup,
             syncsClipboard: desk.clipboardEnabled, keepsToolbar: dock.keepsToolbar,
             quickShare: Self.quickShare(desk.quickShareLabel), transfer: desk.transferLabel, canStop: desk.isSending,
-            sessions: connector.history.sessions, isInSession: connector.history.isRunning)
+            sessions: connector.history.sessions, isInSession: connector.history.isRunning,
+            nowPlaying: desk.continuity.preferences.nowPlayingEnabled ? desk.continuity.nowPlaying : nil,
+            activeOTP: desk.continuity.preferences.otpHelperEnabled ? desk.continuity.activeOTP : nil)
         if new != facts { facts = new }
     }
 

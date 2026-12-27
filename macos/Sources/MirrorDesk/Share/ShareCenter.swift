@@ -23,7 +23,9 @@ public final class ShareCenter {
     private(set) var isReady = false
     /// Called with each new connection.
     var onReady: () -> Void = {}
+    var onLost: () -> Void = {}
     var onClipboard: (Items) -> Void = { _ in }
+    var onContinuity: (LinkMessage) -> Void = { _ in }
     /// As the user calls it.
     var phoneName: () -> String? = { nil }
 
@@ -68,6 +70,7 @@ public final class ShareCenter {
         pictures.values.forEach { $0.resume(returning: nil) }
         (lists, pictures) = ([:], [:])
         windows.allObjects.forEach { $0.phoneLost() }
+        onLost()
     }
 
     /// In the order of the calls. Lost without a connection.
@@ -241,6 +244,8 @@ public final class ShareCenter {
             lists.removeValue(forKey: list.request)?.resume(returning: list.outcome == .done ? files : nil)
         case .thumbnail(let picture):
             pictures.removeValue(forKey: picture.request)?.resume(returning: picture.jpeg.isEmpty ? nil : picture.jpeg)
+        case .phoneNotification, .notificationRemoved, .nowPlaying:
+            onContinuity(message)
         default: break
         }
     }

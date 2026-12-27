@@ -8,6 +8,12 @@ if !FileManager.default.fileExists(atPath: tls + "/libmirror_tls.a") {
     fatalError("build/tls/libmirror_tls.a is missing. Run scripts/build-tls.sh first.")
 }
 
+// package-macos.sh sets it. The compiler then writes down the Shortcuts actions, which Xcode does by itself.
+let constValues: [SwiftSetting] = Context.environment["MIRROR_CONST_VALUES"].map { folder in
+    [.unsafeFlags(["-emit-const-values-path", "\(folder)/MirrorDesk.swiftconstvalues",
+                   "-Xfrontend", "-const-gather-protocols-file", "-Xfrontend", "\(folder)/protocols.json"])]
+} ?? []
+
 let package = Package(
     name: "MirrorMac",
     defaultLocalization: "en",
@@ -15,8 +21,9 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        // The app in the Dock, and the menu bar app that stays for debugging.
+        // The app in the Dock, the WidgetKit battery widget, and the menu bar app that stays for debugging.
         .executable(name: "MirrorDock", targets: ["MirrorDock"]),
+        .executable(name: "MirrorWidget", targets: ["MirrorWidget"]),
         .executable(name: "MirrorApp", targets: ["MirrorAppLauncher"]),
         .library(name: "MirrorRenderer", targets: ["MirrorRenderer"]),
         .library(name: "MirrorDesk", targets: ["MirrorDesk"]),
@@ -67,7 +74,8 @@ let package = Package(
         .target(
             name: "MirrorDesk",
             dependencies: ["MirrorLink", "MirrorRenderer", "MirrorWords", "NearbyShare"],
-            path: "Sources/MirrorDesk"
+            path: "Sources/MirrorDesk",
+            swiftSettings: constValues
         ),
         .executableTarget(
             name: "MirrorDeskCLI",
@@ -83,6 +91,12 @@ let package = Package(
             name: "MirrorDock",
             dependencies: ["MirrorDesk"],
             path: "Sources/MirrorDock"
+        ),
+        .executableTarget(
+            name: "MirrorWidget",
+            path: "Sources/MirrorWidget",
+            // macOS starts an extension there, not at main.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
         .executableTarget(
             name: "MirrorAppLauncher",

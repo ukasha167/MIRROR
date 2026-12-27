@@ -28,6 +28,7 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | `protocol` | The link protocol: schema, generator, Java codec, golden frames | Change `link.json`, then run `generate.py` and `test.sh`. Never edit generated files. |
 | `helper` | The program on the phone that serves the link, as the adb shell user | New in M1. The Dock app installs it when it pairs. |
 | `macos/Sources/MirrorDock` | The app in the Dock, product `MirrorDock`. Only its start: the rest is in `macos/Sources/MirrorDesk/Dock`. | New in MD. `scripts/package-macos.sh` packages this one. |
+| `macos/Sources/MirrorWidget` | The battery widget, product `MirrorWidget`. It runs in a sandbox and reads one file that the app writes. | New in M7. `scripts/package-macos.sh` puts it into the app, and makes the list of Shortcuts actions. |
 | `macos/Sources/MirrorAppLauncher` | Menu bar app, product `MirrorApp` | The debug menu |
 | `macos/Sources/MirrorDeskCLI`, `MirrorWindowCLI` | `mirror-desk` (phone checks) and `mirror-window` (one window) | Keep. `mirror-window screens <folder>` saves a picture of each state of the Dock app's window, without a phone. `mirror-window home <folder> [wallpaper.jpg]` does the same for Home with invented apps. Add `-AppleLanguages "(ur)" -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES` for Urdu. |
 | `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |

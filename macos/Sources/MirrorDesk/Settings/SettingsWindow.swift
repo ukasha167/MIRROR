@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 enum SettingsWindow {
     enum Pane: CaseIterable {
-        case general, phone, motion, scrolling, sharing, privacy, advanced
+        case general, phone, motion, scrolling, sharing, notifications, privacy, advanced
 
         var title: String {
             switch self {
@@ -15,6 +15,7 @@ enum SettingsWindow {
             case .motion: words("Motion & Glass")
             case .scrolling: words("Trackpad")
             case .sharing: words("Files & Clipboard")
+            case .notifications: words("Notifications")
             case .privacy: words("Privacy")
             case .advanced: words("Advanced")
             }
@@ -27,6 +28,7 @@ enum SettingsWindow {
             case .motion: "sparkles"
             case .scrolling: "rectangle.and.hand.point.up.left"
             case .sharing: "doc.on.clipboard"
+            case .notifications: "bell.badge"
             case .privacy: "hand.raised"
             case .advanced: "wrench.and.screwdriver"
             }
@@ -39,6 +41,7 @@ enum SettingsWindow {
             case .motion: MotionPane()
             case .scrolling: ScrollPane()
             case .sharing: SharingPane(model: model)
+            case .notifications: NotificationsPane(preferences: model.dock?.desk.continuity.preferences ?? ContinuityPreferences())
             case .privacy: PrivacyPane()
             case .advanced: AdvancedPane(model: model)
             }
@@ -66,9 +69,9 @@ enum SettingsWindow {
 }
 
 extension View {
-    /// All panes have one width, so only the height changes from tab to tab.
+    /// All panes have one width, with room for the names of all tabs, so only the height changes from tab to tab.
     func settingsPane() -> some View {
-        formStyle(.grouped).scrollDisabled(true).frame(width: 520).fixedSize(horizontal: false, vertical: true)
+        formStyle(.grouped).scrollDisabled(true).frame(width: 660).fixedSize(horizontal: false, vertical: true)
     }
 }
 

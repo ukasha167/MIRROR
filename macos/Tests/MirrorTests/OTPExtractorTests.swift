@@ -36,6 +36,23 @@ struct OTPExtractorTests {
         #expect(otp?.service == "Microsoft")
     }
 
+    @Test("A bank's note of a payment has no code", arguments: [
+        "Your account 1234 was debited by Rs 5000 at 14:20.",
+        "PKR 25,000.00 sent. Verify at your branch. Card ending 4321.",
+        "Rs. 5000 paid with your PIN, card xxxx4321",
+        "Shopping list: 2000 grams of rice",
+        "Your login helpline: 0300-1234567",
+    ])
+    func paymentsAreNoCodes(text: String) { #expect(extractor.extractOTP(from: text)?.code == nil) }
+
+    @Test("Takes the number that belongs to the word", arguments: [
+        ("Your OTP is 739104 for Rs 5000 with card ending 4321", "739104"),
+        ("Order 88123: use the code 5512", "5512"),
+        ("G-482913 is your Google verification code.", "482913"),
+        ("آپ کا کوڈ 482913 ہے", "482913"),
+    ])
+    func nearestNumber(text: String, code: String) { #expect(extractor.extractOTP(from: text)?.code == code) }
+
     @Test("Rejects text without verification context")
     func testRejectsNonOTPText() {
         let text = "Meeting at 1400 on 5th Avenue with John."

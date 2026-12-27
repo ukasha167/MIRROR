@@ -58,6 +58,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // See MirrorWindowController+Share.swift.
     var share: ShareCenter?, drags: WindowDrags?
     var onPhoneStatus: () -> Void = {}
+    var onAppsChanged: () -> Void = {}
     var shelfOfRecents: RecentShelf?, drawer: RecentDrawer?
     let chip = SavedChip()
     weak var dropRing: DropRing?

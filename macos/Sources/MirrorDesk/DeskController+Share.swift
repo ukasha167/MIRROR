@@ -13,8 +13,15 @@ extension DeskController {
         // The phone's notice needs no more than one change a second, and none for what is over in a moment.
         let notice = PhoneNotice { [weak self] in self?.share.send([$0]) }
         transfers.$whole.sink { whole in MainActor.assumeIsolated { notice.show(whole) } }.store(in: &outlets)
-        share.onReady = { [weak self] in self?.clipboardChanged() }
+        share.onReady = { [weak self] in
+            self?.clipboardChanged()
+            self?.continuity.connected()
+        }
+        share.onLost = { [weak self] in self?.continuity.disconnected() }
         share.onClipboard = { [weak self] in self?.linkClipboard.received($0) }
+        share.onContinuity = { [weak self] in self?.continuity.received($0) }
+        continuity.send = { [weak self] in self?.share.send($0) }
+        continuity.onStateChange = { [weak self] in self?.objectWillChange.send() }
         linkClipboard.onCopied = { [weak self] kind in self?.windows.values.forEach { $0.copied(kind) } }
     }
 

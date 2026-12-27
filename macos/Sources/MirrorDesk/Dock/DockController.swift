@@ -13,21 +13,20 @@ public final class DockController: NSObject, NSApplicationDelegate {
     /// The window's session finds the link here, since the window opens first.
     private let link = OSAllocatedUnfairLock<PhoneLink?>(initialState: nil)
     private var tools = (adb: "", server: "")
-    /// Comes back when the window opens again.
-    private var lastApp: String?
+    var lastApp: String?, waitingNotice: (key: String, since: Date)?
     private var usb: UsbPhones?
-    private var transfers: AnyCancellable?
-    private var networks: AnyCancellable?
-    private var watchers: [any NSObjectProtocol] = []
-    private var workspaceWatchers: [any NSObjectProtocol] = []
-    private var appWatchers: [any NSObjectProtocol] = []
-    private var isScreenLocked = false
-    private var isMacAsleep = false
+    private var transfers: AnyCancellable?, networks: AnyCancellable?
+    private var watchers: [any NSObjectProtocol] = [], workspaceWatchers: [any NSObjectProtocol] = [], appWatchers: [any NSObjectProtocol] = []
+    var continuityWatchers: [AnyCancellable] = []
+    private var isScreenLocked = false, isMacAsleep = false
     let idle: IdleWatch
     private let authenticate: @Sendable (String) async -> AuthOutcome
     var settings: NSWindow?
     private(set) lazy var model = DockModel(self)
     private var statusItem: StatusItem?
+    var callBanner: CallBannerPanel?, otpBanner: OTPBannerPanel?, liveUpdateBar: LiveUpdateBar?
+    let spotlight = SpotlightIndexer()
+    var widgetStore = WidgetSnapshotStore.standard
     var clipboardChoice: AnyCancellable?
 
     var keepsToolbar = UserDefaults.standard.bool(forKey: toolbarKey) {
@@ -92,6 +91,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
         statusItem = StatusItem(self)
         watchLockAndSleep()
+        startContinuity()
     }
 
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -103,6 +103,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     public func applicationWillTerminate(_ notification: Notification) {
         savePlace()
+        stopContinuity()
         idle.stop()
         usb?.stop()
         connector.stop()
@@ -144,10 +145,14 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.onSession = { [weak self] state in
             self?.connector.sessionChanged(state)
             self?.idle.setActive(state == .live)
+            if state == .live { self?.openWaitingNotice() }
         }
         window.window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
         window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
         window.onPhoneStatus = { [weak self] in self?.model.update() }
+        window.onAppsChanged = { [weak self, weak window] in
+            if let catalog = window?.homeCatalog { self?.indexAppsForSpotlight(catalog) }
+        }
         window.wallpaperNumber = { [weak self] in self?.connector.saved?.wallpaperNumber ?? 0 }
         window.onWallpaper = { [weak self] in self?.connector.wallpaperCame($0) }
         window.connect?.onAction = { [weak self] in self?.act($0) }
@@ -330,6 +335,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window?.homeCatalog?.forget()
         window?.shelf.clear()
         WindowPlace.forget()
+        forgetContinuity()
         Task {
             do { try await connector.forget { window?.endSession() } } catch {
                 explain(words("Mirror forgot the phone, but its program is still on it"),
