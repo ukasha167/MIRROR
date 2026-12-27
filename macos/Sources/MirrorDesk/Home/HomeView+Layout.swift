@@ -45,7 +45,12 @@ extension HomeView {
             veilBlur.layer.frame = bounds
             measure()
             capsule.zoom = zoom
-            for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] { glass.zoom = zoom }
+            for glass in [dock, capsule.glass, list.fieldGlass, folder.panel] {
+                glass.zoom = zoom
+                // It shows what lies behind it, which is something else in a window of another size. AppKit lays out a view
+                // again when it gets another size, and not when it only moves: in a wide window the dock keeps its size.
+                glass.needsLayout = true
+            }
             capsule.frame = spots.capsule
             dock.frame = spots.dock
             dock.corner = min(max(phoneCorner - spots.dock.minY, spots.icon * 0.3), spots.dock.height / 2)

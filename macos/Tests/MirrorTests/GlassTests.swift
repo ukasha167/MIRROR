@@ -71,6 +71,25 @@ struct GlassTests {
         #expect(!panel.isGlass && shown() === picture)
     }
 
+    @Test("The dock shows what is behind it in a wider window too, where it only moves")
+    func wideWindow() throws {
+        guard GlassLens.shared != nil else { return }
+        let before = GlassPanel.reducesTransparency
+        defer { GlassPanel.reducesTransparency = before }
+        GlassPanel.reducesTransparency = { false }
+        let home = HomeView(catalog: HomeCatalog(store: TestHome.store(["Phone", "Mail"])))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = home
+        home.setWallpaper(try Self.stripes())
+        home.layoutSubtreeIfNeeded()
+        func shown() -> AnyObject? { home.dock.layer?.sublayers?.first?.contents.map { $0 as AnyObject } }
+        let (old, size) = (try #require(shown()), home.dock.frame.size)
+        window.setContentSize(CGSize(width: 1100, height: 700))
+        home.layoutSubtreeIfNeeded()
+        #expect(home.dock.frame.size == size && home.dock.isGlass && shown() !== old)
+    }
+
     @Test("A window that changes its size has time for its glass in each frame")
     func speed() throws {
         guard let lens = GlassLens.shared else { return }
