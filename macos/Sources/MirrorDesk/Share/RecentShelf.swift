@@ -1,7 +1,7 @@
 import AppKit
 import MirrorLink
 
-/// The recent files behind a button of the toolbar.
+/// The recent files in a pop-up of the toolbar's button, for a window without room for the drawer.
 @MainActor
 final class RecentShelf: NSObject, NSPopoverDelegate {
     static let size = CGSize(width: 340, height: 400)
@@ -23,6 +23,8 @@ final class RecentShelf: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
     }
+
+    var isShown: Bool { popover.isShown }
 
     func toggle(from button: NSView) {
         if popover.isShown { return popover.performClose(nil) }

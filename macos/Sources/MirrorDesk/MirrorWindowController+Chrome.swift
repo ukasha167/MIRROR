@@ -143,6 +143,7 @@ extension MirrorWindowController {
     }
 
     public func windowWillEnterFullScreen(_ notification: Notification) {
+        shutDrawer()
         shapeBeforeFullScreen = shape
         setFullScreen(true)
     }

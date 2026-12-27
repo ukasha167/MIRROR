@@ -17,6 +17,9 @@ final class ToolbarView: NSView {
     var onLeave: () -> Void = {}
 
     private(set) var isShown = false
+    /// The sheet is this much wider than the phone needs. The buttons stay where they are.
+    var drawer: CGFloat = 0 { didSet { if drawer != oldValue { end?.constant = -10 - drawer } } }
+    private var end: NSLayoutConstraint?
     /// It fills the window behind the phone and grows out of it, with the buttons in its top edge.
     var isSheet = false {
         didSet {
@@ -113,11 +116,13 @@ final class ToolbarView: NSView {
             rows.append(view.centerYAnchor.constraint(equalTo: content.topAnchor, constant: ChromeLayout.bar / 2))
         }
         NSLayoutConstraint.activate(rows)
+        let end = actions.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10)
+        self.end = end
         NSLayoutConstraint.activate([
+            end,
             windowButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             names.leadingAnchor.constraint(equalTo: windowButtons.trailingAnchor, constant: 12),
             names.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -8),
-            actions.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -10),
         ])
     }
 
@@ -162,7 +167,7 @@ final class ToolbarView: NSView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         let actions = CGFloat(phoneButtons.count) * 32 - 2
-        names.isHidden = newSize.width - WindowButtons.size.width - actions - 46 < 44
+        names.isHidden = newSize.width - drawer - WindowButtons.size.width - actions - 46 < 44
     }
 
     // MARK: - Mouse

@@ -32,16 +32,21 @@ final class PhoneShadow: NSWindow {
         contentView = view
     }
 
-    /// `phone` is the picture, on the screen.
-    func follow(_ phone: CGRect, corner: CGFloat) {
-        let frame = phone.insetBy(dx: -Self.margin, dy: -Self.margin)
-        guard frame != self.frame || shadow.shadowPath == nil || corner != lastCorner else { return }
-        let resized = frame.size != self.frame.size || corner != lastCorner || shadow.shadowPath == nil
-        lastCorner = corner
-        setFrame(frame, display: false)
+    /// macOS moves a window down that would reach under the menu bar. This one does when the phone is close to it.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    /// `phone` is the picture on the screen, with the drawer beside it. `room`: how much wider it may become soon. This
+    /// window has space for that from the start, so that only a path changes while the drawer moves.
+    func follow(_ phone: CGRect, corner: CGFloat, room: CGFloat = 0) {
+        let space = CGRect(x: phone.minX, y: phone.minY, width: phone.width + max(0, room), height: phone.height)
+        let frame = space.insetBy(dx: -Self.margin, dy: -Self.margin)
+        guard frame != self.frame || shadow.shadowPath == nil || corner != lastCorner || phone.width != lastWidth else { return }
+        let resized = frame.size != self.frame.size || corner != lastCorner || phone.width != lastWidth || shadow.shadowPath == nil
+        (lastCorner, lastWidth) = (corner, phone.width)
+        if frame != self.frame { setFrame(frame, display: false) }
         guard resized else { return }
         let bounds = CGRect(origin: .zero, size: frame.size)
-        let inside = bounds.insetBy(dx: Self.margin, dy: Self.margin)
+        let inside = CGRect(x: Self.margin, y: Self.margin, width: phone.width, height: phone.height)
         let radius = min(corner, inside.width / 2, inside.height / 2)
         // The same curve as the picture's layer has.
         let path = RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: inside).cgPath
@@ -56,5 +61,5 @@ final class PhoneShadow: NSWindow {
         CATransaction.commit()
     }
 
-    private var lastCorner: CGFloat = -1
+    private var lastCorner: CGFloat = -1, lastWidth: CGFloat = -1
 }

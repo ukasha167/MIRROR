@@ -69,6 +69,7 @@ extension MirrorWindowController {
 
     /// `contents`: what the phone showed before. `place`: where in the window it was.
     private func turnWindow(showing contents: Any?, at place: CGRect? = nil, next: (() -> CGImage?)? = nil) {
+        shutDrawer()
         let start = side
         endTurnPanel()
         if let upright = turn.upright { giveBack(upright) } else { layOnSide() }
@@ -154,6 +155,7 @@ extension MirrorWindowController {
         guard let upright = turn.upright else { return }
         // In full screen macOS gives the window its old frame back at the end.
         guard !chrome.isFullScreen else { return }
+        shutDrawer()
         giveBack(upright)
         expectUpright()
     }

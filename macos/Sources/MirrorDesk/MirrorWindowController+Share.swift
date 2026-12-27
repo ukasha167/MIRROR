@@ -14,7 +14,9 @@ extension MirrorWindowController {
         // Home, the toolbar and the edges: no app is there.
         chrome.onDropFiles = { [weak self] in self?.onDropFiles?($0) }
         pin(chip: chip)
-        (chrome.toolbar.button(.shelf) as? TransferButton)?.follow(center.transfers)
+        guard let button = chrome.toolbar.button(.shelf) as? TransferButton else { return }
+        button.onMove = { [weak self] in self?.chrome.reveal.set(.transfer, $0) }
+        button.follow(center.transfers)
     }
 
     private var takesDrops: Bool {
@@ -45,8 +47,11 @@ extension MirrorWindowController {
         ScrcpyControlEncoder.tapKeycode(ScrcpyControlEncoder.AndroidKeyCode.paste.rawValue).forEach { session.sendControl($0) }
     }
 
+    /// The recent files: in the drawer, or in a pop-up where the screen has no room beside the phone.
     func toggleShelf() {
         guard let share, connect?.screen == nil, let button = chrome.toolbar.button(.shelf) else { return }
+        if drawer?.isOpen == true { return closeDrawer() }
+        if shelfOfRecents?.isShown != true, openDrawer(share) { return }
         if shelfOfRecents == nil {
             let shelf = RecentShelf(share)
             shelf.onShown = { [weak self] in self?.chrome.reveal.set(.shelf, $0) }

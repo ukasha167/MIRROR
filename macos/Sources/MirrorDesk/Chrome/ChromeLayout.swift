@@ -4,6 +4,8 @@ import CoreGraphics
 /// window, so the picture stays in its place when the toolbar comes.
 struct ChromeEdges: Equatable {
     var top, side, bottom: CGFloat
+    /// Clear space at the right end of the window, into which the drawer of the recent files comes out.
+    var drawer: CGFloat = 0
 
     /// The debug windows: a separate bar above the picture.
     static let pill = ChromeEdges(top: ChromeLayout.strip, side: 0, bottom: 0)
@@ -11,12 +13,14 @@ struct ChromeEdges: Equatable {
     /// as in iPhone Mirroring, but fixed: buttons do not shrink with the window.
     static let sheet = ChromeEdges(top: 36, side: 6, bottom: 6)
 
+    var isSheet: Bool { side > 0 }
+
     func window(for picture: CGSize) -> CGSize {
-        CGSize(width: picture.width + 2 * side, height: picture.height + top + bottom)
+        CGSize(width: picture.width + 2 * side + drawer, height: picture.height + top + bottom)
     }
 
     func picture(in window: CGSize) -> CGSize {
-        CGSize(width: max(0, window.width - 2 * side), height: max(0, window.height - top - bottom))
+        CGSize(width: max(0, window.width - 2 * side - drawer), height: max(0, window.height - top - bottom))
     }
 }
 
@@ -50,11 +54,13 @@ struct ChromeLayout: Equatable {
     let hover: CGRect
     let corner: CGFloat
 
-    init(bounds: CGRect, isFullScreen: Bool, isShown: Bool, edges: ChromeEdges = .pill, corner: CGFloat = Self.corner) {
+    /// `drawer`: how far it is out.
+    init(bounds: CGRect, isFullScreen: Bool, isShown: Bool, edges: ChromeEdges = .pill, drawer: CGFloat = 0, corner: CGFloat = Self.corner) {
         guard isFullScreen else {
             picture = CGRect(origin: CGPoint(x: edges.side, y: edges.bottom), size: edges.picture(in: bounds.size))
-            toolbar = edges == .pill ? CGRect(x: 0, y: picture.maxY + Self.gap, width: bounds.width, height: Self.bar) : bounds
-            hover = CGRect(x: 0, y: picture.maxY - Self.nearTop, width: bounds.width, height: Self.nearTop + edges.top)
+            let width = bounds.width - edges.drawer + drawer
+            toolbar = edges.isSheet ? CGRect(x: 0, y: 0, width: width, height: bounds.height) : CGRect(x: 0, y: picture.maxY + Self.gap, width: width, height: Self.bar)
+            hover = CGRect(x: 0, y: picture.maxY - Self.nearTop, width: width, height: Self.nearTop + edges.top)
             self.corner = corner
             return
         }

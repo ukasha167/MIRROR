@@ -143,7 +143,10 @@ public final class DockController: NSObject, NSApplicationDelegate {
         return WindowPlace.load()?.usable(on: NSScreen.screens.map(\.visibleFrame), least: least)
     }
 
-    private func savePlace() { window?.place?.save() }
+    private func savePlace() {
+        window?.shutDrawer()
+        window?.place?.save()
+    }
 
     private func windowClosed() {
         savePlace()

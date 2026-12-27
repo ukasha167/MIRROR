@@ -12,7 +12,9 @@ final class ToolbarReveal {
         case keyboard
         /// The toolbar tells something about the connection.
         case notice
-        /// The Recents shelf hangs from one of its buttons.
+        /// Files move, and one of its buttons shows how far they are.
+        case transfer
+        /// The recent files are open: the drawer is part of the sheet, or the pop-up hangs from one of its buttons.
         case shelf
         /// "Always Show Toolbar" in the menu.
         case always
@@ -41,7 +43,7 @@ final class ToolbarReveal {
 
     /// For a window that goes away.
     func hideNow() {
-        reasons.formIntersection([.always])
+        reasons.formIntersection([.always, .transfer])
         hiding?.cancel()
         hiding = nil
         change(to: !reasons.isEmpty)

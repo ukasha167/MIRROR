@@ -57,10 +57,9 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     // See MirrorWindowController+Share.swift.
     var share: ShareCenter?, drags: WindowDrags?
     var onPhoneStatus: () -> Void = {}
-    var shelfOfRecents: RecentShelf?
+    var shelfOfRecents: RecentShelf?, drawer: RecentDrawer?
     let chip = SavedChip()
-    /// See MirrorWindowController+Back.swift.
-    var back = BackState()
+    var back = BackState() // See MirrorWindowController+Back.swift.
     private(set) var watch: PictureWatch?
     private var beat: PictureBeat<CVPixelBuffer>?
     /// Behind an app that is dragged up by the bar at the bottom.
@@ -325,6 +324,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
         powerWatcher?.stop()
         powerWatcher = nil
         resizeWork?.cancel()
+        shutDrawer()
         chrome.reveal.hideNow()
         turnWork?.cancel()
         coverWork?.cancel()

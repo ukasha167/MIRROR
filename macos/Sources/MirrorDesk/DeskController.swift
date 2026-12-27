@@ -15,7 +15,6 @@ public final class DeskController: ObservableObject {
     @Published public private(set) var transfer: FileDropQueue.Event = .idle
     /// The phone is out of reach in the middle of a transfer.
     @Published public internal(set) var transferWaits = false
-    var waiting: Set<URL> = []
     /// Result of the last "Use Wi-Fi on This Network", for the menu.
     @Published public private(set) var wifiSetup: String?
     @Published public var clipboardEnabled = true {
@@ -43,7 +42,7 @@ public final class DeskController: ObservableObject {
     /// Drags, copies and files over the link (see DeskController+Share.swift).
     private(set) lazy var share = ShareCenter(transfers: transfers)
     private(set) lazy var linkClipboard = ShareClipboard(share)
-    var outlets: [AnyCancellable] = []
+    var outlets: [AnyCancellable] = [], waiting: Set<URL> = []
     /// The window that got the files.
     weak var dropWindow: MirrorWindowController?
 

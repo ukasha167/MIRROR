@@ -6,6 +6,8 @@ final class TransferButton: ChromeButton {
     private let ring = ProgressRing(side: 24, line: 2, color: .labelColor)
     private var plain: (image: NSImage?, help: String?) = (nil, nil)
     private var following: AnyCancellable?
+    /// Something began to move, or nothing does any more.
+    var onMove: (Bool) -> Void = { _ in }
     var fraction: Double? { ring.isHidden ? nil : ring.fraction }
     var percent: Int? { ring.isHidden ? nil : ring.percent }
 
@@ -23,6 +25,7 @@ final class TransferButton: ChromeButton {
         guard let whole else {
             guard !ring.isHidden else { return }
             ring.isHidden = true
+            onMove(false)
             (image, toolTip) = plain
             cell?.setAccessibilityLabel(label)
             return
@@ -30,6 +33,7 @@ final class TransferButton: ChromeButton {
         if ring.isHidden {
             ring.isHidden = false
             image = nil
+            onMove(true)
         }
         (ring.fraction, ring.percent, ring.waits) = (whole.fraction, whole.percent, whole.waits)
         let words = "\(whole.name): \(whole.percent)%"

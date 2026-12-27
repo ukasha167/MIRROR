@@ -97,7 +97,10 @@ extension MirrorWindowController {
         guard let shadow else { return }
         let isWanted = window.isVisible && !chrome.isFullScreen
         shadow.alphaValue = isWanted ? 1 : 0
-        if isWanted { shadow.follow(window.convertToScreen(chrome.convert(chrome.picture.frame, to: nil)), corner: chrome.phoneCorner) }
+        guard isWanted else { return }
+        var phone = window.convertToScreen(chrome.convert(chrome.picture.frame, to: nil))
+        phone.size.width += chrome.drawerShown
+        shadow.follow(phone, corner: chrome.phoneCorner, room: chrome.edges.drawer - chrome.drawerShown)
     }
 
     // MARK: - The session
@@ -167,6 +170,7 @@ extension MirrorWindowController {
             macHome?.veilUp()
         }
         connect.show(screen)
+        if screen != nil { closeDrawer() }
         if screen != nil {
             if window.firstResponder === surface || (window.firstResponder as? NSView)?.isDescendant(of: chrome.picture) == true {
                 window.makeFirstResponder(nil)
