@@ -4,6 +4,12 @@ import MirrorLink
 /// The settings and the menu bar panel, with an invented phone.
 extension ScreenGallery {
     func showSettings() async throws {
+        for (hours, minutes) in [(75, 130), (50, 0), (27, 42), (3, 8)] {
+            let start = Date(timeIntervalSinceNow: Double(-hours * 3600))
+            dock.connector.history.begin(at: start)
+            dock.connector.history.end(at: start + Double(minutes * 60))
+        }
+        dock.model.update()
         let window = SettingsWindow.make(dock.model)
         window.makeKeyAndOrderFront(nil)
         guard let tabs = window.contentViewController as? NSTabViewController else { return }

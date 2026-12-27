@@ -771,6 +771,16 @@
         }
       }
     },
+    "Clear History": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ہسٹری صاف کریں"
+          }
+        }
+      }
+    },
     "Click it for the phone's battery, moving files and recent files.": {
       "localizations": {
         "ur": {
@@ -1127,6 +1137,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ایپ ختم کریں"
+          }
+        }
+      }
+    },
+    "End unknown": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اختتام معلوم نہیں"
           }
         }
       }
@@ -1771,6 +1791,16 @@
         }
       }
     },
+    "No sessions yet": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ابھی تک کوئی سیشن نہیں"
+          }
+        }
+      }
+    },
     "Nobody answered in time.": {
       "localizations": {
         "ur": {
@@ -1817,6 +1847,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "اطلاعات"
+          }
+        }
+      }
+    },
+    "Now": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ابھی"
           }
         }
       }
@@ -2411,6 +2451,16 @@
         }
       }
     },
+    "Sessions": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سیشن"
+          }
+        }
+      }
+    },
     "Setting up Wi-Fi...": {
       "localizations": {
         "ur": {
@@ -2467,6 +2517,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "سب دکھائیں"
+          }
+        }
+      }
+    },
+    "Show All...": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سب دکھائیں..."
           }
         }
       }
@@ -3321,6 +3381,16 @@
         }
       }
     },
+    "Under a minute": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ایک منٹ سے کم"
+          }
+        }
+      }
+    },
     "Uninstall": {
       "localizations": {
         "ur": {
@@ -3547,6 +3617,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "جو آپ ایک طرف کاپی کرتے ہیں وہ دوسری طرف پیسٹ ہو سکتا ہے۔ Android اس کی اجازت صرف تب دیتا ہے جب فون ان لاک ہو۔"
+          }
+        }
+      }
+    },
+    "When this Mac showed the phone. Mirror keeps the last %lld on this Mac, without the names of apps.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس Mac نے فون کب دکھایا۔ Mirror آخری %lld سیشن اسی Mac پر رکھتا ہے، ایپس کے ناموں کے بغیر۔"
           }
         }
       }

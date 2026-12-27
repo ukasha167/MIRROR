@@ -22,6 +22,9 @@ final class PhoneConnector {
 
     private(set) var adb: (any AdbBridge)?
     let clock: any LinkClock
+    /// The time of day, for the history.
+    let today: () -> Date
+    var history: SessionHistory
     let addresses: any SavedPhoneStore
     private let looks: SavedLook
     private let findNetworks: @Sendable () -> MacNetworks
@@ -70,7 +73,8 @@ final class PhoneConnector {
     /// Only the app itself passes `resetUsb`, so that no test touches a real cable.
     init(looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
          clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() },
-         resetUsb: @escaping @Sendable () async -> Bool = { false }) {
+         today: @escaping () -> Date = { Date() }, resetUsb: @escaping @Sendable () async -> Bool = { false }) {
+        (self.today, history) = (today, SessionHistory(folder: looks.folder))
         self.resetUsb = resetUsb
         (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
@@ -94,6 +98,7 @@ final class PhoneConnector {
     }
 
     func stop() {
+        note(.none)
         for task in watchers + [alarm, retry, ending, unlockCheck, lostCheck].compactMap({ $0 }) { task.cancel() }
     }
 
@@ -169,6 +174,7 @@ final class PhoneConnector {
     func sessionChanged(_ session: ConnectFacts.Session) {
         let old = facts.session
         guard session != old else { return }
+        note(session)
         // A broken session that ends goes on being the same wait.
         if old == .live { waitFromNow() }
         change {
@@ -255,6 +261,7 @@ final class PhoneConnector {
     func forget(gone: () -> Void = {}) async throws {
         let onCable = serial != nil && serial == paired?.serial ? serial : nil
         ending?.cancel()
+        history.forget()
         looks.forget()
         addresses.forgetAddress()
         saved = nil

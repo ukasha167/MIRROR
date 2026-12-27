@@ -106,5 +106,44 @@ struct SettingsTests {
         #expect(tabs.tabViewItems.map(\.label) == ["General", "Phone", "Motion & Glass", "Trackpad", "Files & Clipboard", "Advanced"])
         #expect(tabs.tabViewItems.allSatisfy { $0.image != nil })
     }
-}
 
+    @Test("Each session is in the history with its length, a break does not split it, and quitting ends it")
+    func history() throws {
+        try looks.save(SavedPhone(name: "Pixel 7 Pro"))
+        let time = LinkBox(Date(timeIntervalSince1970: 1_000_000))
+        func connector() -> PhoneConnector { PhoneConnector(looks: looks, clock: LinkTestClock(), today: { time.value }) }
+        let first = connector()
+        for (step, seconds) in [(ConnectFacts.Session.starting, 5.0), (.opened, 5), (.live, 60), (.broken, 10), (.live, 60), (.none, 600), (.starting, 5), (.none, 5)] {
+            first.sessionChanged(step)
+            time.edit { $0 += seconds }
+        }
+        #expect(first.history.sessions.map { $0.length(isRunning: false) } == ["2 min"] && !first.history.isRunning)
+        first.sessionChanged(.live)
+        #expect(connector().history.sessions.map { $0.length(isRunning: false) } == ["End unknown", "2 min"], "as after a crash")
+        #expect(first.history.sessions[0].length(isRunning: first.history.isRunning) == "Now")
+        time.edit { $0 += 30 }
+        first.stop()
+        #expect(connector().history.sessions.map { $0.length(isRunning: false) } == ["Under a minute", "2 min"])
+    }
+
+    @Test("The history keeps the newest, stands in the settings, and goes with the phone")
+    func historyEnds() async throws {
+        try looks.save(SavedPhone(name: "Pixel 7 Pro"))
+        let dock = dock()
+        for number in 0..<SessionHistory.limit + 5 {
+            dock.connector.history.begin(at: Date(timeIntervalSince1970: Double(number) * 1000))
+            // The Mac's clock was set back.
+            dock.connector.history.end(at: Date(timeIntervalSince1970: 0))
+        }
+        #expect(dock.connector.history.sessions.count == SessionHistory.limit && dock.connector.history.sessions.allSatisfy { $0.end == $0.start })
+        dock.connector.sessionChanged(.live)
+        #expect(dock.model.facts.isInSession && dock.model.facts.sessions.count == SessionHistory.limit)
+        dock.connector.clearHistory()
+        #expect(dock.model.facts.sessions.count == 1 && dock.model.facts.isInSession, "the one that runs stays")
+        // The session ends after the phone is gone, and must not bring the file back.
+        try await dock.connector.forget { dock.connector.sessionChanged(.none) }
+        #expect(dock.model.facts.sessions.isEmpty && !FileManager.default.fileExists(atPath: folder.path))
+        try Data("[{]".utf8).write(to: { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); return folder.appendingPathComponent("sessions.json") }())
+        #expect(SessionHistory(folder: folder).sessions.isEmpty)
+    }
+}

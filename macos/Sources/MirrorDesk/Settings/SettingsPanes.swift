@@ -51,6 +51,7 @@ struct PhonePane: View {
             } footer: {
                 SettingsNote(model.facts.wifiNote ?? words("Pairing and a new Wi-Fi network need the cable."))
             }
+            if model.facts.phone != nil { SessionSection(model: model) }
         }
         .settingsPane()
         .onAppear { name = model.facts.ownName ?? "" }

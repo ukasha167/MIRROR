@@ -25,6 +25,10 @@ final class DockModel: ObservableObject {
         var transfer: String?
         /// The files that wait or move can be stopped from here.
         var canStop = false
+        /// The newest first.
+        var sessions: [SavedSession] = []
+        /// The first of them still runs.
+        var isInSession = false
     }
 
     @Published private(set) var facts = Facts()
@@ -51,7 +55,8 @@ final class DockModel: ObservableObject {
             battery: status.map { min(Int($0.battery), 100) }, isCharging: status?.charging ?? false,
             canPair: dock.canPair, canApproveNetwork: desk.canApproveNetwork, wifiNote: desk.wifiSetup,
             syncsClipboard: desk.clipboardEnabled, keepsToolbar: dock.keepsToolbar,
-            quickShare: Self.quickShare(desk.quickShareLabel), transfer: desk.transferLabel, canStop: desk.isSending)
+            quickShare: Self.quickShare(desk.quickShareLabel), transfer: desk.transferLabel, canStop: desk.isSending,
+            sessions: connector.history.sessions, isInSession: connector.history.isRunning)
         if new != facts { facts = new }
     }
 
