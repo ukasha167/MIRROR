@@ -53,7 +53,7 @@ final class Daemon {
             new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys(),
             new Share(new AndroidShare(tasks, screen, command), download, TaskWorkers.worker("share"), TaskWorkers.worker("recents")),
             new AndroidControls(command),
-            new Continuity(new AndroidContinuity(), TaskWorkers.worker("continuity"), timers));
+            new Continuity(new AndroidContinuity(), new AndroidCallSound(), TaskWorkers.worker("continuity"), timers));
         Transfers transfers = new Transfers(download, files.shared, new AndroidIndex(command)::show);
         // On a thread of its own: a large folder takes time, and nothing waits for it.
         Threads.start("sweep", transfers::sweep);

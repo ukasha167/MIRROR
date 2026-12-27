@@ -1,9 +1,12 @@
 package dev.mirror.helper;
 
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.AnswerCall;
 import dev.mirror.link.LinkMessages.CallAction;
 import dev.mirror.link.LinkMessages.CallCommand;
 import dev.mirror.link.LinkMessages.DismissNotification;
+import dev.mirror.link.LinkMessages.HangUpCall;
+import dev.mirror.link.LinkMessages.MacVoice;
 import dev.mirror.link.LinkMessages.MediaCommand;
 import dev.mirror.link.LinkMessages.NotificationAction;
 import dev.mirror.link.LinkMessages.NotificationRemoved;
@@ -29,18 +32,21 @@ final class Continuity implements ContinuityPhone.Events {
 
     private final Executor worker;
     private final Timers timers;
+    /** Null without a phone. */
+    private final MacCall calls;
     private volatile ControlLink mac;
     private volatile boolean watching;
 
-    Continuity(ContinuityPhone phone, Executor worker, Timers timers) {
+    Continuity(ContinuityPhone phone, CallSound sound, Executor worker, Timers timers) {
         this.phone = phone;
         this.worker = worker;
         this.timers = timers;
+        calls = phone == null ? null : new MacCall(phone, sound, worker, timers);
         if (phone != null) phone.listen(this);
     }
 
     static Continuity none() {
-        return new Continuity(null, Runnable::run, null);
+        return new Continuity(null, null, Runnable::run, null);
     }
 
     static boolean takes(LinkMessage message) {
@@ -52,6 +58,9 @@ final class Continuity implements ContinuityPhone.Events {
             case OPEN_NOTIFICATION:
             case MEDIA_COMMAND:
             case CALL_COMMAND:
+            case ANSWER_CALL:
+            case HANG_UP_CALL:
+            case MAC_VOICE:
                 return true;
             default:
                 return false;
@@ -106,8 +115,28 @@ final class Continuity implements ContinuityPhone.Events {
             case CALL_COMMAND: {
                 CallCommand call = (CallCommand) message;
                 if (call.key.isEmpty()) return "CallCommand arrived with an empty key.";
-                if (call.action == CallAction.SILENCE) run("The phone cannot stop ringing", () -> need().silenceRinger());
+                if (call.action == CallAction.SILENCE) run("The phone cannot stop ringing", () -> calls.silence());
                 run("Call command failed", () -> need().callCommand(call.key, call.action));
+                return null;
+            }
+            case ANSWER_CALL: {
+                AnswerCall answer = (AnswerCall) message;
+                if (answer.key.isEmpty()) return "AnswerCall arrived with an empty key.";
+                if (calls != null) worker.execute(() -> calls.answer(link, answer.key));
+                return null;
+            }
+            case HANG_UP_CALL: {
+                HangUpCall hangUp = (HangUpCall) message;
+                if (hangUp.key.isEmpty()) return "HangUpCall arrived with an empty key.";
+                if (calls != null) worker.execute(() -> calls.hangUp(hangUp.key));
+                return null;
+            }
+            case MAC_VOICE: {
+                byte[] pcm = ((MacVoice) message).pcm;
+                if (pcm.length > MacCall.MAX_VOICE_BYTES || pcm.length % 2 != 0) {
+                    return "MacVoice has " + pcm.length + " bytes. Expected an even number, at most " + MacCall.MAX_VOICE_BYTES + ".";
+                }
+                if (calls != null) calls.say(link, pcm);
                 return null;
             }
             default:
@@ -116,6 +145,7 @@ final class Continuity implements ContinuityPhone.Events {
     }
 
     void lost(ControlLink link) {
+        if (calls != null) worker.execute(() -> calls.lost(link));
         if (mac != link) return;
         mac = null;
         watching = false;

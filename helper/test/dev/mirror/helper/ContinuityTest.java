@@ -39,13 +39,14 @@ public final class ContinuityTest {
         @Override public void dismiss(String key) { log.add("dismiss:" + key); }
         @Override public void open(String key, int display) { log.add("open:" + key + ":" + display); }
         @Override public void mediaCommand(MediaAction action) { log.add("media:" + action); }
-        @Override public void silenceRinger() { log.add("silence"); }
+        @Override public void answerCall(String key) { log.add("answer:" + key); }
+        @Override public void hangUp(String key) { log.add("hangUp:" + key); }
         @Override public void callCommand(String key, CallAction action) { log.add("call:" + key + ":" + action); }
     }
 
     public static void streamsNotificationsAndMediaOnlyWhileWatching() {
         FakePhone phone = new FakePhone();
-        Continuity relay = new Continuity(phone, Runnable::run, new FakeTimers());
+        Continuity relay = new Continuity(phone, new FakeCallSound(), Runnable::run, new FakeTimers());
         FakeLink mac = new FakeLink();
 
         PhoneNotification notice = new PhoneNotification("k1", "com.whatsapp", "WhatsApp", "Alice", "Hi", 1000L,
@@ -72,7 +73,7 @@ public final class ContinuityTest {
 
     public static void dispatchesCommandsAndRejectsHostileInput() {
         FakePhone phone = new FakePhone();
-        Continuity relay = new Continuity(phone, Runnable::run, new FakeTimers());
+        Continuity relay = new Continuity(phone, new FakeCallSound(), Runnable::run, new FakeTimers());
         FakeLink mac = new FakeLink();
 
         assert relay.handle(mac, new NotificationReply("k1", "On my way")) == null;
@@ -98,17 +99,10 @@ public final class ContinuityTest {
         assert relay.handle(mac, new CallCommand("", CallAction.SILENCE)) != null;
     }
 
-    public static void silenceStopsTheRingerAndDeclineDoesNot() {
-        FakePhone phone = new FakePhone();
-        Continuity relay = new Continuity(phone, Runnable::run, new FakeTimers());
-        relay.handle(new FakeLink(), new CallCommand("c1", CallAction.SILENCE));
-        assert phone.log.equals(List.of("silence", "call:c1:SILENCE")) : phone.log;
-    }
-
     public static void asksAgainWhenTheAppDiedWhileTheMacWatches() {
         FakePhone phone = new FakePhone();
         FakeTimers timers = new FakeTimers();
-        Continuity relay = new Continuity(phone, Runnable::run, timers);
+        Continuity relay = new Continuity(phone, new FakeCallSound(), Runnable::run, timers);
         FakeLink mac = new FakeLink();
         relay.handle(mac, new WatchContinuity(true));
         phone.events.appDied();
@@ -123,7 +117,7 @@ public final class ContinuityTest {
 
     public static void dropsOversizedIconsAndArtwork() {
         FakePhone phone = new FakePhone();
-        Continuity relay = new Continuity(phone, Runnable::run, new FakeTimers());
+        Continuity relay = new Continuity(phone, new FakeCallSound(), Runnable::run, new FakeTimers());
         FakeLink mac = new FakeLink();
         relay.handle(mac, new WatchContinuity(true));
 

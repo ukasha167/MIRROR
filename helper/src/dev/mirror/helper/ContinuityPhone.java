@@ -23,7 +23,9 @@ interface ContinuityPhone {
 
     void callCommand(String key, CallAction action);
 
-    void silenceRinger();
+    void answerCall(String key);
+
+    void hangUp(String key);
 
     interface Events {
         void notification(PhoneNotification notice);

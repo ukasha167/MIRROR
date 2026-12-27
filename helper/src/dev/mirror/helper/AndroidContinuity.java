@@ -98,11 +98,14 @@ final class AndroidContinuity implements ContinuityPhone {
         tell(ContinuityChannel.MEDIA_COMMAND, data -> data.writeInt(action.value));
     }
 
-    /** As the volume key does while the phone rings. The app may not do this, the shell user may. */
     @Override
-    public void silenceRinger() {
-        Hidden.call(AndroidService.find("telecom", "com.android.internal.telecom.ITelecomService"), "silenceRinger",
-            new Class<?>[] {String.class}, "com.android.shell");
+    public void answerCall(String key) {
+        tell(ContinuityChannel.ANSWER_CALL, data -> data.writeString(key));
+    }
+
+    @Override
+    public void hangUp(String key) {
+        tell(ContinuityChannel.HANG_UP, data -> data.writeString(key));
     }
 
     @Override
