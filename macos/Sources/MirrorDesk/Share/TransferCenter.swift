@@ -25,6 +25,7 @@ public final class TransferCenter: ObservableObject {
         }
 
         public var fraction: Double { total > 0 ? (Double(done) / Double(total)).clamped(to: 0...1) : 0 }
+        public var percent: Int { TransferCenter.percent(done, total) }
     }
 
     /// All jobs as one, with those that ended since nothing moved the last time. So the numbers do not go back when one
@@ -39,8 +40,12 @@ public final class TransferCenter: ObservableObject {
         public var waits: Bool
 
         public var fraction: Double { total > 0 ? (Double(done) / Double(total)).clamped(to: 0...1) : 0 }
-        /// A film of 2 GB at 99.9% is not there yet.
-        public var percent: Int { Int((fraction * 100).rounded(.down)) }
+        public var percent: Int { TransferCenter.percent(done, total) }
+    }
+
+    /// Rounded down: a film of 2 GB at 99.9% is not there yet.
+    nonisolated static func percent(_ done: Int64, _ total: Int64) -> Int {
+        total > 0 ? Int((Double(done) * 100 / Double(total)).clamped(to: 0...100)) : 0
     }
 
     /// Also the ones that wait for their turn.

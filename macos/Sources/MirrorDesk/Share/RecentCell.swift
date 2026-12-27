@@ -30,8 +30,10 @@ final class RecentCell: NSCollectionViewItem {
     var onOpen: () -> Void = {}
     private let picture = NSImageView()
     private let name = NSTextField(labelWithString: "")
-    private let ring = ProgressRing(side: 38, line: 4.5, color: .labelColor)
+    private let ring = ProgressRing(side: 42, line: 4, color: .labelColor)
     private(set) var progress: Double?
+    /// The number in the ring.
+    var percent: Int? { ring.isHidden ? nil : ring.percent }
 
     override func loadView() {
         let view = CellView()
@@ -68,6 +70,7 @@ final class RecentCell: NSCollectionViewItem {
     }
 
     func show(_ entry: ShelfEntry, _ image: NSImage?) {
+        loadViewIfNeeded()
         progress = entry.job?.fraction
         picture.image = image ?? NSWorkspace.shared.icon(for: entry.type)
         picture.alphaValue = progress == nil ? 1 : 0.3
@@ -75,9 +78,9 @@ final class RecentCell: NSCollectionViewItem {
         name.stringValue = entry.name
         name.textColor = progress == nil ? .labelColor : .secondaryLabelColor
         ring.isHidden = progress == nil
-        (ring.fraction, ring.waits) = (progress ?? 0, entry.job?.waits ?? false)
+        (ring.fraction, ring.percent, ring.waits) = (progress ?? 0, entry.job?.percent ?? 0, entry.job?.waits ?? false)
         view.toolTip = entry.name
-        view.setAccessibilityLabel(progress.map { "\(entry.name), \(Int($0 * 100))%" } ?? entry.name)
+        view.setAccessibilityLabel(entry.job.map { "\(entry.name), \($0.percent)%" } ?? entry.name)
     }
 
     private static let grey = [CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 0])].compactMap(\.self)

@@ -1,6 +1,6 @@
 import AppKit
 
-/// A round progress bar. It takes no clicks: what lies under it does.
+/// A round progress bar with the percent as a number inside. It takes no clicks: what lies under it does.
 final class ProgressRing: NSView {
     /// So that a start is seen too.
     private static let least = 0.03
@@ -8,11 +8,20 @@ final class ProgressRing: NSView {
     private let arc = CAShapeLayer()
     private let line: CGFloat
     private let color: NSColor
+    private let number = NSTextField(labelWithString: "")
 
     /// 0 to 1.
     var fraction = 0.0 { didSet { if fraction != oldValue { arc.strokeEnd = max(fraction, Self.least) } } }
+    /// 0 to 100, whole numbers only.
+    var percent = 0 { didSet { if percent != oldValue { number.stringValue = String(percent) } } }
     /// The phone is out of reach.
-    var waits = false { didSet { if waits != oldValue { arc.opacity = waits ? 0.45 : 1 } } }
+    var waits = false {
+        didSet {
+            guard waits != oldValue else { return }
+            arc.opacity = waits ? 0.45 : 1
+            number.alphaValue = waits ? 0.45 : 1
+        }
+    }
 
     init(side: CGFloat, line: CGFloat, color: NSColor) {
         (self.line, self.color) = (line, color)
@@ -30,8 +39,18 @@ final class ProgressRing: NSView {
             layer?.addSublayer(part)
         }
         arc.strokeEnd = Self.least
+        // Digits of one width, so that the number does not shake while it counts. "100" has to fit too.
+        number.font = .monospacedDigitSystemFont(ofSize: ((side - 2 * line) * 0.46).rounded(), weight: .semibold)
+        number.textColor = color
+        number.stringValue = "0"
+        number.setAccessibilityElement(false)
+        number.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(number)
         translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: side), heightAnchor.constraint(equalToConstant: side)])
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: side), heightAnchor.constraint(equalToConstant: side),
+            number.centerXAnchor.constraint(equalTo: centerXAnchor), number.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
         setAccessibilityElement(false)
     }
 

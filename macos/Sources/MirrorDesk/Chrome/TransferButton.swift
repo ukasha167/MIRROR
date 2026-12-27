@@ -3,10 +3,11 @@ import Combine
 
 /// The toolbar's button for the recent files. While files move it is a ring that shows how far all of them are together.
 final class TransferButton: ChromeButton {
-    private let ring = ProgressRing(side: 17, line: 2.5, color: .labelColor)
+    private let ring = ProgressRing(side: 24, line: 2, color: .labelColor)
     private var plain: (image: NSImage?, help: String?) = (nil, nil)
     private var following: AnyCancellable?
     var fraction: Double? { ring.isHidden ? nil : ring.fraction }
+    var percent: Int? { ring.isHidden ? nil : ring.percent }
 
     func follow(_ center: TransferCenter) {
         guard following == nil else { return }
@@ -30,7 +31,7 @@ final class TransferButton: ChromeButton {
             ring.isHidden = false
             image = nil
         }
-        (ring.fraction, ring.waits) = (whole.fraction, whole.waits)
+        (ring.fraction, ring.percent, ring.waits) = (whole.fraction, whole.percent, whole.waits)
         let words = "\(whole.name): \(whole.percent)%"
         if toolTip != words {
             toolTip = words
