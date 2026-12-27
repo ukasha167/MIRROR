@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 15
+    public static let minor: UInt8 = 16
 }
 
 /// The largest payload in bytes.
@@ -203,6 +203,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case phoneClipboard = 123
     case showProgress = 124
     case showSaved = 125
+    case showDownloads = 126
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -290,6 +291,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneClipboard: 15
         case .showProgress: 15
         case .showSaved: 15
+        case .showDownloads: 16
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -398,6 +400,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneClipboard: .phone
         case .showProgress: .mac
         case .showSaved: .mac
+        case .showDownloads: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -506,6 +509,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .phoneClipboard: .control
         case .showProgress: .control
         case .showSaved: .control
+        case .showDownloads: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -613,6 +617,7 @@ public enum LinkMessage: Sendable, Equatable {
     case phoneClipboard(PhoneClipboard)
     case showProgress(ShowProgress)
     case showSaved(ShowSaved)
+    case showDownloads(ShowDownloads)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -718,6 +723,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .phoneClipboard: self = .phoneClipboard(try PhoneClipboard(from: &reader))
         case .showProgress: self = .showProgress(try ShowProgress(from: &reader))
         case .showSaved: self = .showSaved(try ShowSaved(from: &reader))
+        case .showDownloads: self = .showDownloads(try ShowDownloads(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -825,6 +831,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .phoneClipboard(let payload): payload
         case .showProgress(let payload): payload
         case .showSaved(let payload): payload
+        case .showDownloads(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -2981,6 +2988,23 @@ public struct ShowSaved: LinkPayload {
         try writer.string(name, "name")
         try writer.string(mime, "mime")
         try writer.bool(share, "share")
+    }
+}
+
+public struct ShowDownloads: LinkPayload {
+    public static let type = LinkMessageType.showDownloads
+    public var display: UInt32
+
+    public init(display: UInt32) {
+        self.display = display
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        display = try reader.u32("display")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u32(display, "display")
     }
 }
 

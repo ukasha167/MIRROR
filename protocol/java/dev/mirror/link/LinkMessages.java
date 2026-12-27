@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 15;
+    public static final int MINOR = 16;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -378,6 +378,7 @@ public final class LinkMessages {
         PHONE_CLIPBOARD(123, 15, Side.PHONE, Channel.CONTROL),
         SHOW_PROGRESS(124, 15, Side.MAC, Channel.CONTROL),
         SHOW_SAVED(125, 15, Side.MAC, Channel.CONTROL),
+        SHOW_DOWNLOADS(126, 16, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -498,6 +499,7 @@ public final class LinkMessages {
                 case 123: return PHONE_CLIPBOARD;
                 case 124: return SHOW_PROGRESS;
                 case 125: return SHOW_SAVED;
+                case 126: return SHOW_DOWNLOADS;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -607,6 +609,7 @@ public final class LinkMessages {
             case PHONE_CLIPBOARD: return new PhoneClipboard(reader);
             case SHOW_PROGRESS: return new ShowProgress(reader);
             case SHOW_SAVED: return new ShowSaved(reader);
+            case SHOW_DOWNLOADS: return new ShowDownloads(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4035,6 +4038,36 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.SHOW_SAVED, display, name, mime, share);
+        }
+    }
+
+    public static final class ShowDownloads implements LinkMessage {
+        public final long display;
+
+        public ShowDownloads(long display) {
+            this.display = display;
+        }
+
+        ShowDownloads(PayloadReader reader) throws LinkException {
+            display = reader.u32("display");
+        }
+
+        @Override public Type type() {
+            return Type.SHOW_DOWNLOADS;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u32(display, "display");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof ShowDownloads)) return false;
+            ShowDownloads other = (ShowDownloads) object;
+            return display == other.display;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SHOW_DOWNLOADS, display);
         }
     }
 

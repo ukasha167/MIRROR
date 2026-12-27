@@ -77,9 +77,12 @@ public final class ScreenGallery {
             try await Task.sleep(for: .milliseconds(500))
             try save(window, as: name)
         }
-        window.chip.show("Holiday photo.jpg is in Download") { _ in }
+        window.chip.show(file: "Holiday photo.jpg", type: .jpeg, onChoice: { _ in })
         try await Task.sleep(for: .milliseconds(600))
         try save(window, as: "file-saved")
+        window.chip.show(problem: "Film.mp4 was not sent. " + Advice.of(FileTransferFailure.noSpace("")).text)
+        try await Task.sleep(for: .milliseconds(600))
+        try save(window, as: "file-failed")
         window.chip.hide()
         window.received(.style(PhoneStyle(textScale: 115, batteryPercent: true, backArrow: 0xFFD7_E3FF, backDisc: 0xFF3B_4858)))
         for (name, distance) in [("back-begins", CGFloat(12)), ("back-goes", 40), ("back-far", 250)] {

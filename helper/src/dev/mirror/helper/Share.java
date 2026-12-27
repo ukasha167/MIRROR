@@ -14,6 +14,7 @@ import dev.mirror.link.LinkMessages.PrepareDrag;
 import dev.mirror.link.LinkMessages.SetClipboard;
 import dev.mirror.link.LinkMessages.ShareFile;
 import dev.mirror.link.LinkMessages.ShowProgress;
+import dev.mirror.link.LinkMessages.ShowDownloads;
 import dev.mirror.link.LinkMessages.ShowSaved;
 import dev.mirror.link.LinkMessages.WantFile;
 import dev.mirror.link.LinkMessages.WatchClipboard;
@@ -96,7 +97,7 @@ final class Share implements SharePhone.Events {
     static boolean takes(LinkMessage message) {
         switch (message.type()) {
             case SHARE_FILE: case PREPARE_DRAG: case FILE_UNAVAILABLE: case LIST_RECENTS: case GET_THUMBNAIL:
-            case WATCH_CLIPBOARD: case SET_CLIPBOARD: case SHOW_PROGRESS: case SHOW_SAVED: return true;
+            case WATCH_CLIPBOARD: case SET_CLIPBOARD: case SHOW_PROGRESS: case SHOW_SAVED: case SHOW_DOWNLOADS: return true;
             default: return false;
         }
     }
@@ -140,6 +141,7 @@ final class Share implements SharePhone.Events {
                 return null;
             }
             case SHOW_SAVED: return show((ShowSaved) message);
+            case SHOW_DOWNLOADS: run("The folder does not open", () -> need().showDownloads((int) ((ShowDownloads) message).display)); return null;
             case FILE_UNAVAILABLE: refuse(((FileUnavailable) message).file); return null;
             case WATCH_CLIPBOARD: watch(((WatchClipboard) message).on); return null;
             case LIST_RECENTS: pictures.execute(() -> tell(recents.list((ListRecents) message, this::keep))); return null;

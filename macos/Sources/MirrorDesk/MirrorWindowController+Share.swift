@@ -1,6 +1,7 @@
 import AppKit
 import MirrorLink
 import MirrorRenderer
+import UniformTypeIdentifiers
 
 /// Drags, the Recents shelf, and what the window says about a file that went to Download.
 extension MirrorWindowController {
@@ -58,17 +59,23 @@ extension MirrorWindowController {
     /// `name` in the phone's Download folder.
     func saved(_ name: String, mime: String?) {
         guard !closing, connect?.screen == nil else { return }
-        let text = words("\(DeskController.short(name)) is in Download")
-        guard let mime, let share, share.isReady, let displayID, isDesk, session.followsPhone else { return chip.show(text, onChoice: nil) }
-        chip.show(text) { [weak share] shares in
-            share?.send([ShowSaved(display: UInt32(clamping: displayID), name: name, mime: mime, share: shares)])
-        }
+        let ending = (name as NSString).pathExtension
+        let type = mime.flatMap { UTType(mimeType: $0) } ?? (ending.isEmpty ? .folder : UTType(filenameExtension: ending)) ?? .data
+        guard let share, share.isReady, let displayID, isDesk, session.followsPhone else { return chip.show(file: name, type: type, onChoice: nil) }
+        let display = UInt32(clamping: displayID)
+        chip.show(file: name, type: type, onChoice: { [weak self, weak share] choice in
+            switch choice {
+            case .open, .share: share?.send([ShowSaved(display: display, name: name, mime: mime ?? "", share: choice == .share)])
+            case .folder:
+                Task { do { try await share?.showDownloads(on: display) } catch { self?.failed(Advice(error).text) } }
+            }
+        }, canOpen: mime != nil)
     }
 
     /// Something that the user asked for did not happen. `text` says what to do.
     func failed(_ text: String) {
         guard !closing, connect?.screen == nil else { return }
-        chip.show(text, onChoice: nil)
+        chip.show(problem: text)
     }
 
     func pressPaste() {

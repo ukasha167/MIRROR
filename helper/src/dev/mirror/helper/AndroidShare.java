@@ -1,6 +1,7 @@
 package dev.mirror.helper;
 
 import android.app.ActivityOptions;
+import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
@@ -9,6 +10,7 @@ import android.os.IBinder;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
+import android.provider.DocumentsContract;
 import dev.mirror.link.LinkMessages.DragStep;
 import dev.mirror.link.ShareChannel;
 import java.io.IOException;
@@ -151,6 +153,19 @@ final class AndroidShare implements SharePhone {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         Intent start = shares ? Intent.createChooser(intent, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) : intent;
         corner.start(start.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(display));
+    }
+
+    @Override
+    public void showDownloads(int display) {
+        ActivityOptions there = ActivityOptions.makeBasic().setLaunchDisplayId(display);
+        try {
+            corner.start(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), there);
+        } catch (IllegalStateException e) {
+            // No app lists downloads here. Any file manager can show the folder.
+            Uri folder = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download");
+            corner.start(new Intent(Intent.ACTION_VIEW).setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), there);
+        }
     }
 
     @Override

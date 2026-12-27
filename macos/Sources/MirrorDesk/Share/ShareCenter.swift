@@ -73,6 +73,12 @@ public final class ShareCenter {
     /// In the order of the calls. Lost without a connection.
     func send(_ messages: [any LinkPayload]) { feed?.yield(messages) }
 
+    /// Opens the phone's Download folder on a display. Throws, because a helper before 1.16 does not know how.
+    func showDownloads(on display: UInt32) async throws {
+        guard let link else { throw LinkFailure.notConnected }
+        try await link.share([ShowDownloads(display: display)])
+    }
+
     func nextRequest() -> UInt32 {
         lastRequest &+= 1
         return lastRequest

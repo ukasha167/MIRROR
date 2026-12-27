@@ -1341,6 +1341,16 @@
         }
       }
     },
+    "In Download": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Download فولڈر میں"
+          }
+        }
+      }
+    },
     "In the dock": {
       "localizations": {
         "ur": {
@@ -2507,6 +2517,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "موصول فائلیں دکھائیں"
+          }
+        }
+      }
+    },
+    "Show in Download": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Download فولڈر میں دکھائیں"
           }
         }
       }

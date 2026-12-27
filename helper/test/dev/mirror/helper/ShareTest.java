@@ -18,6 +18,7 @@ import dev.mirror.link.LinkMessages.RecentFile;
 import dev.mirror.link.LinkMessages.RecentList;
 import dev.mirror.link.LinkMessages.SetClipboard;
 import dev.mirror.link.LinkMessages.ShareFile;
+import dev.mirror.link.LinkMessages.ShowDownloads;
 import dev.mirror.link.LinkMessages.ShowSaved;
 import dev.mirror.link.LinkMessages.WantFile;
 import dev.mirror.link.LinkMessages.WatchClipboard;
@@ -61,6 +62,7 @@ public final class ShareTest {
         @Override public List<Recent> recents(int most) { return recents; }
         @Override public byte[] thumbnail(Recent file) { return new byte[] {7}; }
         @Override public void show(int display, SharedFile file, boolean shares) { calls.add("show " + file.name + " " + shares); }
+        @Override public void showDownloads(int display) { calls.add("downloads on " + display); }
         @Override public void showProgress(String title, boolean toPhone, long done, long total) { calls.add(title + " " + done + "/" + total); }
 
         private static String names(List<SharedFile> files) {
@@ -104,6 +106,13 @@ public final class ShareTest {
             Check.isTrue(test.share.handle(test.mac, new ShowSaved(57, name, "", false)) != null, "'" + name + "' does not open");
         }
         Check.equal(List.of(), test.phone.calls);
+    }
+
+    public static void theDownloadFolderOpensOnTheDisplay() {
+        ShareTest test = new ShareTest();
+        Check.isTrue(Share.takes(new ShowDownloads(57)), "it is for this class");
+        Check.equal(null, test.share.handle(test.mac, new ShowDownloads(57)));
+        Check.equal(List.of("downloads on 57"), test.phone.calls);
     }
 
     public static void anAppThatOpensAFileWaitsForTheMac() throws Exception {

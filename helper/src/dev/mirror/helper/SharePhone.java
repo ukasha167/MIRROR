@@ -35,6 +35,9 @@ interface SharePhone {
     /** Opens a file on the display in the app that shows such files, or offers it to the apps that take them. */
     void show(int display, SharedFile file, boolean shares);
 
+    /** Opens the Download folder on the display. */
+    void showDownloads(int display);
+
     void showProgress(String title, boolean toPhone, long done, long total);
 
     interface Source {

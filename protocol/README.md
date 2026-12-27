@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.15
+# Mirror link protocol, version 1.16
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -282,6 +282,8 @@ When an app opens a file, the helper sends `WantFile` and the app waits, 10 minu
 **Recent files.** `ListRecents` gives one `RecentFile` for each of the newest photos, videos and downloads, then `RecentList`. `GetThumbnail` gives a `Thumbnail`, a JPEG or nothing. A file keeps its id until it changes.
 
 **After a transfer.** `ShowSaved` opens a file of the Download folder on a display, or offers it to other apps. `ShowProgress` is what the phone's notice says. A `total` of 0 takes the notice away.
+
+`ShowDownloads`, new in 1.16, opens the Download folder on a display. A helper of version 1.15 would skip it without an answer, so the Mac reads `Welcome.minor` first and tells the user to connect the cable once.
 
 ## Files
 
