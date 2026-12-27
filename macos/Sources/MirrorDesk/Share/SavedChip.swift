@@ -33,7 +33,7 @@ final class SavedChip: NSView {
         NSLayoutConstraint.activate([
             glass.leadingAnchor.constraint(equalTo: leadingAnchor), glass.trailingAnchor.constraint(equalTo: trailingAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor), glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            heightAnchor.constraint(equalToConstant: 40),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 40),
         ])
     }
 
@@ -74,6 +74,10 @@ final class SavedChip: NSView {
         label.stringValue = text
         self.onChoice = onChoice ?? { _ in }
         buttons.isHidden = onChoice == nil
+        // Without buttons it may be a longer text about what went wrong, which has to be read whole.
+        label.lineBreakMode = onChoice == nil ? .byWordWrapping : .byTruncatingMiddle
+        label.maximumNumberOfLines = onChoice == nil ? 4 : 1
+        label.preferredMaxLayoutWidth = onChoice == nil ? max(120, (superview?.bounds.width ?? 360) - 24 - 24) : 0
         isHidden = false
         superview?.layoutSubtreeIfNeeded()
         fade(to: 1)

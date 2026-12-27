@@ -159,7 +159,7 @@ final class PhoneConnector {
         change {
             $0.isSearching = isSearching
             if !isSearching { $0.failure = $0.isReachable ? nil : failure }
-            if !isSearching, let failure, $0.setUp == .pictures { $0.setUp = .failed(Self.words(failure)) }
+            if !isSearching, let failure, $0.setUp == .pictures { $0.setUp = .failed(Advice(failure).text) }
             $0.network = network
             $0.wasInThisNetwork = isFresh && network == .same
         }
@@ -176,7 +176,7 @@ final class PhoneConnector {
             if session == .live { $0.failures = 0 }
             if session == .none, old == .starting || old == .opened, !$0.isPaused { $0.failures += 1 }
             if $0.setUp == .pictures, $0.failures >= ConnectFacts.mostFailures {
-                $0.setUp = .failed("The phone is paired, but it sent no picture.")
+                $0.setUp = .failed("The phone is paired, but it sent no picture. Unlock it and try again.")
             }
         }
         if session == .live, facts.setUp == .pictures { finishSetUp() }
@@ -229,7 +229,7 @@ final class PhoneConnector {
                 if facts.isReachable { readLook() }
                 onPaired()
             } catch {
-                change { $0.setUp = .failed(Self.words(error)) }
+                change { $0.setUp = .failed(Advice(error).text) }
             }
         }
     }
@@ -247,11 +247,6 @@ final class PhoneConnector {
             do { try await clock.sleep(until: end) } catch { return }
             self?.change { $0.setUp = nil }
         }
-    }
-
-    private static func words(_ error: any Error) -> String {
-        guard let error = error as? any LocalizedError else { return error.localizedDescription }
-        return [error.errorDescription, error.recoverySuggestion].compactMap { $0 }.joined(separator: " ")
     }
 
     /// Deletes the phone from this Mac, and Mirror's program from the phone when it is on the cable. Throws

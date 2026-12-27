@@ -124,7 +124,7 @@ final class RecentGrid: NSObject {
             let new = await center.recents(Self.most)
             guard !Task.isCancelled else { return }
             guard let new else {
-                if entries.isEmpty { note.stringValue = "The phone does not answer. Connect the cable once to update Mirror on the phone." }
+                if entries.isEmpty { note.stringValue = "The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone." }
                 return
             }
             show(new)
@@ -153,7 +153,7 @@ final class RecentGrid: NSObject {
                 let place = try await center.fetch(phoneFile, to: FreeName.url(phoneFile.name, in: folder))
                 NSWorkspace.shared.activateFileViewerSelecting([place])
             } catch {
-                NSAlert(error: error).runModal()
+                NSAlert(error: Advice(error).error).runModal()
             }
         }
     }

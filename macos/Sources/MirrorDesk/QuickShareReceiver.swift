@@ -76,7 +76,7 @@ public final class QuickShareReceiver: MainAppDelegate {
     }
 
     public nonisolated func incomingTransfer(id: String, didFinishWith error: Error?) {
-        let message = error.map { "\($0)" }
+        let message = error.map { Advice($0).text }
         DispatchQueue.main.async {
             MainActor.assumeIsolated { self.finish(id: id, error: message) }
         }

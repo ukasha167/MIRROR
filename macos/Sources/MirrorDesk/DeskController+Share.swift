@@ -47,7 +47,8 @@ extension DeskController {
         case .finished(_, let remote):
             let name = (remote as NSString).lastPathComponent
             dropWindow?.saved(name, mime: (name as NSString).pathExtension.isEmpty ? nil : ShareOffer.mime(of: URL(fileURLWithPath: name)))
-        case .progress, .failed, .stopped, .idle: break
+        case .failed(let name, let message): dropWindow?.failed("\(Self.short(name)) was not sent. \(message)")
+        case .progress, .stopped, .idle: break
         }
     }
 

@@ -53,7 +53,7 @@ struct ConnectScreenTests {
     @Test("Not nearby")
     func notNearby() throws {
         let screen = try #require(away())
-        #expect(screen.title == "Pixel 7 Pro is not nearby" && screen.text == "" && screen.action == .tryAgain && screen.background == .glass)
+        #expect(screen.title == "Pixel 7 Pro is not nearby" && screen.text == "Bring it into this Wi-Fi, or connect the cable." && screen.action == .tryAgain && screen.background == .glass)
     }
 
     private var noon: Date { utc.date(bySettingHour: 12, minute: 0, second: 0, of: now)! }
@@ -65,8 +65,8 @@ struct ConnectScreenTests {
             (facts.failure, facts.lastSeen) = (.notConnected, Date(timeInterval: ago, since: noon))
             return ConnectScreen(facts, now: noon, calendar: utc, locale: Locale(identifier: "en_GB"))?.text
         }
-        #expect(text(-3600) == "Last seen 11:00.")
-        #expect(text(-86400) == "Last seen yesterday, 12:00.")
+        #expect(text(-3600)?.hasPrefix("Last seen 11:00. Bring it") == true)
+        #expect(text(-86400)?.hasPrefix("Last seen yesterday, 12:00. ") == true)
         #expect(text(-86400 * 5)?.contains("12:00") == false)
     }
 

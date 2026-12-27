@@ -37,7 +37,7 @@ package struct FileManifest: Equatable, Sendable {
         while let (folder, path) = folders.popLast() {
             try Task.checkCancellation()
             guard let entries = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: About.keys) else {
-                skipped.append(.init(path: path, reason: "This Mac could not read the folder."))
+                skipped.append(.init(path: path, reason: words("This Mac could not read the folder. Check that you may open it.")))
                 continue
             }
             var taken: Set<String> = []
@@ -54,8 +54,8 @@ package struct FileManifest: Equatable, Sendable {
                 case .folder?:
                     folders.append((entry, name))
                     isEmpty = false
-                case .other?: skipped.append(.init(path: name, reason: "It is a link or a device, not a file."))
-                case nil: skipped.append(.init(path: name, reason: "This Mac could not read it."))
+                case .other?: skipped.append(.init(path: name, reason: words("It is a link or a device, not a file. Send the file itself.")))
+                case nil: skipped.append(.init(path: name, reason: words("This Mac could not read it. Check that you may open it.")))
                 }
             }
             if isEmpty { emptyFolders.append(path) }

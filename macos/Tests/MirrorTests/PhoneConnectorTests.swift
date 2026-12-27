@@ -245,7 +245,7 @@ struct PhoneConnectorTests {
             await bench.adb.set(answers: ["{\"error\":\"No space left.\"}"])
             await bench.adb.show(Self.cable)
             #expect(await bench.shows("The set-up did not finish"))
-            #expect(bench.connector.screen?.text.contains("No space left.") == true)
+            #expect(bench.connector.screen?.text.contains("too little free space") == true)
             await bench.adb.set(answers: [LinkFakeAdb.answer(bench.phone.identity.certificate)])
             bench.connector.tryAgain()
             #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures } })

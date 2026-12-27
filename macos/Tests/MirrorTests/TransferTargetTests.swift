@@ -31,7 +31,7 @@ struct TransferTargetTests {
         let folder = try TestFolder()
         let events = await events(folder.url, .init(serial: "SER1"))
         #expect(events.contains(.failed(
-            fileName: folder.url.lastPathComponent, message: "Mirror can send a folder only to a paired phone. Pair it, or drop a zip file.")))
+            fileName: folder.url.lastPathComponent, message: "Mirror can send a folder only to a paired phone. Pair the phone, or send a zip file.")))
     }
 
     @Test("A failure of the link is final and says what to do")
@@ -40,7 +40,7 @@ struct TransferTargetTests {
         let file = try folder.write("a.txt", Data("a".utf8))
         let events = await events(file, .init(link: Broken(failure: .notPaired)))
         #expect(events.contains(.failed(
-            fileName: "a.txt", message: "No phone is paired with this Mac. Connect the phone with a cable and pair it again.")))
+            fileName: "a.txt", message: "No phone is paired with this Mac. Connect one with a USB cable.")))
     }
 
     @Test("The list of files that stayed is short")

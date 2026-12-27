@@ -126,7 +126,7 @@ struct ConnectScreen: Equatable, Sendable {
             ConnectScreen(symbol: "hand.tap", title: "Tap Allow on your phone",
                           text: "Unlock it. It asks whether this Mac may use it. Tick \"Always allow from this computer\".")
         case .neverUnlocked:
-            ConnectScreen(symbol: "lock.open", title: "Unlock your phone once", text: "After a restart nothing runs on it before that.")
+            ConnectScreen(symbol: "lock.open", title: "Unlock your phone once", text: "After a restart Mirror cannot run on it before that.")
         case .tooOld:
             ConnectScreen(symbol: "exclamationmark.triangle", title: "This Android is too old",
                           text: "Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System.")
@@ -149,7 +149,7 @@ struct ConnectScreen: Equatable, Sendable {
         }
         if !facts.isReachable, let cable = cable(facts.cable) { return cable }
         if facts.failures >= ConnectFacts.mostFailures {
-            return .broken("\(name) answered, but no picture came. Tried \(facts.failures) times.")
+            return .broken("\(name) answered, but sent no picture. Unlock it and try again. If that does not help, restart it.")
         }
         // The first look is not over, or there is a way to the phone.
         let isTrying = facts.isReachable || facts.isSearching || facts.failure == nil || facts.session == .starting || facts.session == .opened
@@ -190,7 +190,7 @@ struct ConnectScreen: Equatable, Sendable {
             // It is there and answers, but not our program, or an old one.
             return plugIn
         case .helper(let failure):
-            return .broken(failure.localizedDescription)
+            return .broken(Advice(LinkFailure.helper(failure)).text)
         default: break
         }
         switch facts.network {
@@ -198,13 +198,13 @@ struct ConnectScreen: Equatable, Sendable {
             return ConnectScreen(symbol: "wifi.slash", title: "This Mac is offline", text: "Turn Wi-Fi on, or connect the cable.", action: .tryAgain)
         case .other:
             return ConnectScreen(symbol: "wifi.exclamationmark", title: "Different Wi-Fi",
-                                 text: "\(name) was last seen in another network than this Mac is in now.", action: .help(.networks), secondAction: .tryAgain)
+                                 text: "\(name) was last seen in another network than this Mac is in now. Join the same one with both.", action: .help(.networks), secondAction: .tryAgain)
         case .same where facts.wasInThisNetwork:
             return ConnectScreen(symbol: "wifi.exclamationmark", title: "This Wi-Fi blocks the connection",
-                                 text: "\(name) is in the same Wi-Fi, but this network keeps devices apart.", action: .help(.blocked), secondAction: .tryAgain)
+                                 text: "\(name) is in the same Wi-Fi, but this network keeps devices apart. Use the cable or the phone's hotspot.", action: .help(.blocked), secondAction: .tryAgain)
         case .same, .unknown:
             return ConnectScreen(symbol: "antenna.radiowaves.left.and.right.slash", title: "\(name) is not nearby",
-                                 text: facts.lastSeen.map { "Last seen \(clock.text($0))." } ?? "", action: .tryAgain)
+                                 text: (facts.lastSeen.map { "Last seen \(clock.text($0)). " } ?? "") + "Bring it into this Wi-Fi, or connect the cable.", action: .tryAgain)
         }
     }
 

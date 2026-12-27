@@ -75,7 +75,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         let dock = DockProgress()
         transfers = desk.transfers.$whole.sink { whole in MainActor.assumeIsolated { dock.show(whole) } }
         networks = desk.$wifiSetup.dropFirst().sink { [weak self] text in
-            if let text, text.hasPrefix("Wi-Fi:") { Task { @MainActor in self?.explain("Wi-Fi on this network", text) } }
+            if let text, text.hasPrefix("Wi-Fi: ") { Task { @MainActor in self?.explain("Wi-Fi on this network", String(text.dropFirst(7))) } }
         }
         statusItem = StatusItem(self)
         watchLock()
@@ -248,7 +248,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         Task {
             do { try await connector.forget { window?.endSession() } } catch {
                 explain("Mirror forgot the phone, but its program is still on it",
-                        "Connect the cable, pair the phone and forget it again to remove it. \(error.localizedDescription)")
+                        "Connect the cable, pair the phone and forget it again to remove it. \(Advice(error).what)")
             }
         }
     }

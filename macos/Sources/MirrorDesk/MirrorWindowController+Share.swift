@@ -65,6 +65,12 @@ extension MirrorWindowController {
         }
     }
 
+    /// Something that the user asked for did not happen. `text` says what to do.
+    func failed(_ text: String) {
+        guard !closing, connect?.screen == nil else { return }
+        chip.show(text, onChoice: nil)
+    }
+
     func pressPaste() {
         ScrcpyControlEncoder.tapKeycode(ScrcpyControlEncoder.AndroidKeyCode.paste.rawValue).forEach { session.sendControl($0) }
     }

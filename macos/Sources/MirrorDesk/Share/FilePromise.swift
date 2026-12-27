@@ -30,7 +30,7 @@ final class FilePromise: NSObject, NSFilePromiseProviderDelegate, @unchecked Sen
                 try await center.fetch(file, to: url)
                 done.call(nil)
             } catch {
-                done.call(error)
+                done.call(Advice(error).error)
             }
         }
     }

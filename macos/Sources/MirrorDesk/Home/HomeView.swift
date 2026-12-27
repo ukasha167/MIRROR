@@ -307,9 +307,11 @@ private final class HomeToast: NSView {
     func say(_ text: String, over parent: NSView, at y: CGFloat, zoom: CGFloat) {
         label.stringValue = text
         label.font = .systemFont(ofSize: max(11, 13 * zoom), weight: .medium)
+        label.maximumNumberOfLines = 3
+        label.preferredMaxLayoutWidth = parent.bounds.width - 52
         let size = label.fittingSize, width = min(size.width + 28, parent.bounds.width - 24), height = size.height + 14
         frame = CGRect(x: (parent.bounds.width - width) / 2, y: y, width: width, height: height)
-        layer?.cornerRadius = height / 2
+        layer?.cornerRadius = min(height / 2, 18)
         label.frame = CGRect(x: 14, y: 7, width: width - 28, height: size.height)
         isHidden = false
         parent.announce(text)

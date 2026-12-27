@@ -134,8 +134,8 @@ struct FileUpload: Sendable {
         switch answer.outcome {
         case .done: settle(answer.request)
         case .noSpace: throw FileTransferFailure.noSpace(answer.detail)
-        case .badName: giveUp(answer.request, answer.detail)
-        case .badBlock, .failed: tryAgain(answer.request, answer.detail)
+        case .badName: giveUp(answer.request, words("The phone does not take a file with this name. Rename it and send it again."))
+        case .badBlock, .failed: tryAgain(answer.request, words("The phone could not save it. Send it again."))
         }
     }
 
@@ -164,7 +164,7 @@ struct FileUpload: Sendable {
         guard case .file(let index)? = open[request] else { return }
         setBytes(0, of: index)
         manifest.update(index, about)
-        tryAgain(request, "It changed while Mirror sent it.")
+        tryAgain(request, words("It changed while Mirror sent it. Send it again."))
     }
 
     mutating func giveUp(_ request: UInt32, _ reason: String) {

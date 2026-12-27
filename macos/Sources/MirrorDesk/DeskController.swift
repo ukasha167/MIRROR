@@ -139,14 +139,14 @@ public final class DeskController: ObservableObject {
             server = ScrcpyServer.locate()
             if server == nil {
                 status = "The phone server is missing. Run make scrcpy-server"
-                onProblem("A part of Mirror is missing (scrcpy-server). Install Mirror again.")
+                onProblem(Advice.installAgain.text)
             }
             onTools(adbPath, server?.path ?? "")
             // On its own: the keychain may ask the user something first.
             if LinkService.isEnabled() { Task { await setUpLink(adbPath: adbPath) } }
         } catch {
             status = "\(error)"
-            onProblem("\(error)")
+            onProblem(Advice(error).text)
         }
     }
 
@@ -210,7 +210,7 @@ public final class DeskController: ObservableObject {
         wifiSetup = "Setting up Wi-Fi..."
         Task {
             let outcome = await CompanionSetup(adb: adb).run(serial: phone.serial)
-            wifiSetup = "Wi-Fi: \(outcome)"
+            wifiSetup = "Wi-Fi: \(outcome.advice)"
         }
     }
 

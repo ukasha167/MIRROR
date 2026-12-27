@@ -66,6 +66,7 @@ extension DockController {
         Set-up: \(kind(facts.setUp))
         Last failure: \(kind(facts.failure))
         Problem: \(facts.problem ?? "none")
+        Newest error: \(Advice.lastKind ?? "none")
         """
     }
 

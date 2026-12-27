@@ -203,7 +203,7 @@ struct FileTransferTests {
         try folder.write("Trip/c.txt", Data("c".utf8))
         await phone.changeFiles { $0.refusals = ["Trip/a.txt": [.badBlock], "Trip/b.txt": [.failed, .failed, .failed, .failed]] }
         let outcome = try await send(folder.url.appendingPathComponent("Trip"))
-        #expect(outcome.missing == [.init(path: "Trip/b.txt", reason: "test")])
+        #expect(outcome.missing == [.init(path: "Trip/b.txt", reason: "The phone could not save it. Send it again.")])
         #expect(await phone.files.download.keys.sorted() == ["Trip/a.txt", "Trip/c.txt"])
     }
 

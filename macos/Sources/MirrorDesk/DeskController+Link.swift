@@ -9,7 +9,7 @@ extension DeskController {
         guard let server else { return }
         guard let helper = MirrorHelper.locate() else {
             linkNote = "New link: mirror-helper.jar is missing. Run make helper"
-            onProblem("A part of Mirror is missing (mirror-helper.jar). Install Mirror again.")
+            onProblem(Advice.installAgain.text)
             return
         }
         do {
@@ -19,7 +19,7 @@ extension DeskController {
             onLink(service, bridge)
             await startLink(service)
         } catch {
-            onProblem(error.localizedDescription)
+            onProblem(Advice(error).text)
             linkNote = "New link: \(error.localizedDescription)"
         }
     }
@@ -41,7 +41,7 @@ extension DeskController {
             linkChanged(to: state, phone: phone)
         } catch {
             linkNote = "New link: \(error.localizedDescription)"
-            onProblem(error.localizedDescription)
+            onProblem(Advice(error).text)
         }
     }
 

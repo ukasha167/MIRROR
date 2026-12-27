@@ -10,7 +10,7 @@ extension DeskController {
         case .waiting(let device, let summary): "Quick Share: \(device) wants to send \(summary)"
         case .receiving(let device, let summary): "Quick Share: receiving \(summary) from \(device)"
         case .received(let summary): "Quick Share: received \(summary)"
-        case .failed(let device, let message): "Quick Share from \(device) failed: \(message)"
+        case .failed(let device, let message): "Quick Share from \(device) stopped. \(message)"
         }
     }
 
@@ -55,7 +55,7 @@ extension DeskController {
             let saved = (remotePath as NSString).lastPathComponent
             let renamed = saved == name ? "" : " as \(Self.short(saved))"
             return "\(Self.short(name)) is in Download on the phone\(renamed)"
-        case .failed(let name, let message): return "\(Self.short(name)) not sent: \(message)"
+        case .failed(let name, let message): return "\(Self.short(name)) was not sent. \(message)"
         case .stopped(let name): return "Stopped sending \(Self.short(name))"
         }
     }

@@ -135,11 +135,6 @@ public final class FileDropQueue {
         !(error is LinkFailure || error is FileTransferFailure || error is TransferTarget.FolderNeedsLink)
     }
 
-    private static func describe(_ error: any Error) -> String {
-        guard let error = error as? any LocalizedError, let words = error.errorDescription else { return "\(error)" }
-        return [words, error.recoverySuggestion].compactMap(\.self).joined(separator: " ")
-    }
-
     /// Starts files until enough of them move.
     private func fill() {
         while runs.count < max(1, most()) {
@@ -212,7 +207,7 @@ public final class FileDropQueue {
             }
         case .failure(let error):
             retried.remove(id)
-            onEvent?(.failed(fileName: name, message: Self.describe(error)))
+            onEvent?(.failed(fileName: name, message: Advice(error).text))
             onEnd?(item, false)
         }
         fill()

@@ -75,7 +75,9 @@ extension MirrorWindowController {
         case .depth(let depth): return back.history.changed(depth.task, screens: Int(depth.screens))
         case .backTarget(let target): return backLeads(target)
         case .back(let answer) where answer.outcome != .done: onStatus?("The phone did not go back: \(answer.detail)")
-        case .openedOnPhone(let answer) where answer.outcome != .done: onStatus?("The app stays here: \(answer.detail)")
+        case .openedOnPhone(let answer) where answer.outcome != .done:
+            onStatus?("The app stays here: \(answer.detail)")
+            failed("The app did not open on the phone. Unlock the phone and try again.")
         default: break
         }
         guard isMain else { return }
