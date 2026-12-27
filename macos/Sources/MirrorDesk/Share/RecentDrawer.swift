@@ -47,6 +47,12 @@ extension MirrorWindowController {
         drawer.grid.load()
         chrome.reveal.set(.shelf, true)
         moveDrawer(to: 1)
+        drawer.grid.onLeave = { [weak self] in
+            self?.closeDrawer()
+            return true
+        }
+        // A click leaves the keyboard with the phone.
+        if NSApp?.currentEvent?.type == .keyDown { drawer.grid.focus() }
         return true
     }
 

@@ -45,6 +45,9 @@ struct ConnectScreen: Equatable, Sendable {
     var name: String?
     var progress = 0.0
 
+    /// Title and text in one, for VoiceOver.
+    var spoken: String { [title + (name.map { " " + $0 } ?? ""), text].filter { !$0.isEmpty }.joined(separator: ". ") }
+
     static let quiet = Duration.seconds(1)
     static let detailAfter = Duration.seconds(4)
     static let reasonAfter = Duration.seconds(10)

@@ -54,15 +54,18 @@ final class StatusBarView: NSView {
         battery.look.showsNumber = style?.batteryPercent == true
         battery.isHidden = battery.look.charge == nil
         needsLayout = true
+        // VoiceOver reads the value of a text.
         setAccessibilityLabel(description(known))
+        setAccessibilityValue(description(known))
     }
 
     /// Nil when the phone does not know it.
     private static func share(_ value: UInt8, of whole: UInt8) -> Double? { value <= whole ? Double(value) / Double(whole) : nil }
 
     private func description(_ status: PhoneStatus?) -> String {
-        guard let status, status.battery <= 100 else { return "Phone: \(timeShown)" }
-        return "Phone: \(timeShown), battery \(status.battery) percent\(status.charging ? ", charging" : "")"
+        guard let status, status.battery <= 100 else { return words("Phone: \(timeShown)") }
+        let charge = Int(status.battery)
+        return status.charging ? words("Phone: \(timeShown), battery \(charge) percent, charging") : words("Phone: \(timeShown), battery \(charge) percent")
     }
 
     private func show(_ view: NSImageView, _ name: String, _ value: Double?) {

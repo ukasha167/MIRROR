@@ -88,6 +88,8 @@ enum MainMenu {
             CommandItem("Search", "3", if: hasPicture) { [weak dock] in dock?.perform(.search) },
             button("Recent Files", "4", .shelf),
             button("Back", "[", .back),
+            CommandItem("Send Files...", "o", if: hasPicture) { [weak dock] in dock?.chooseFiles() },
+            CommandItem("Open App on Phone", if: { [weak dock] in dock?.window?.canOpenOnPhone ?? false }) { [weak dock] in dock?.window?.openFrontOnPhone() },
             .separator(),
             CommandItem("Connect Again", "r", if: { [weak dock] in !(dock?.hasPicture ?? true) }) { [weak dock] in dock?.tryAgain() },
             CommandItem("Use Wi-Fi on This Network", if: { [weak dock] in dock?.desk.canApproveNetwork ?? false }) { [weak dock] in dock?.desk.approveNetwork() },

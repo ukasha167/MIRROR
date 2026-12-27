@@ -22,6 +22,8 @@ final class GlassSheet: NSPanel {
         level = .popUpMenu
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         animationBehavior = .none
+        title = "Mirror"
+        autorecalculatesKeyViewLoop = true
         let holder = NSViewController()
         holder.view = Self.glass(around: controller.view)
         holder.addChild(controller)

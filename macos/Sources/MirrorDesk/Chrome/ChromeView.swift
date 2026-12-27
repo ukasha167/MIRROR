@@ -62,6 +62,7 @@ final class ChromeView: NSView {
             return CGSize(width: self.edges.side, height: self.edges.bottom)
         }
         colour()
+        Contrast.follow(self, #selector(colour))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -112,9 +113,9 @@ final class ChromeView: NSView {
         sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    private func colour() {
+    @objc private func colour() {
         let isDark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        picture.layer?.borderColor = isDark ? CGColor(gray: 1, alpha: 0.25) : CGColor(gray: 0, alpha: 0.25)
+        picture.layer?.borderColor = CGColor(gray: isDark ? 1 : 0, alpha: Contrast.isIncreased() ? 1 : 0.25)
         picture.layer?.backgroundColor = isClear ? .clear : .black
         layer?.backgroundColor = isFullScreen ? .black : .clear
     }

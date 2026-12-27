@@ -5,28 +5,34 @@ import QuartzCore
 final class HomeCapsuleView: NSView {
     var onSearch: () -> Void = {}
     let glass = GlassPanel()
-    private let words = NSView(), icon = NSImageView(), label = NSTextField(labelWithString: "Search")
+    private let search = NSView(), icon = NSImageView(), label = NSTextField(labelWithString: words("Search"))
     private let dots = NSView()
     private var dotLayers: [CALayer] = []
     private var rest: DispatchWorkItem?
     private(set) var showsDots = false
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { style() } } }
-    var isOnLight = false { didSet { if isOnLight != oldValue { style() } } }
+    var isOnLight = false {
+        didSet {
+            guard isOnLight != oldValue else { return }
+            glass.isOnLight = isOnLight
+            style()
+        }
+    }
     private var ink: CGFloat { isOnLight ? 0.1 : 1 }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         addSubview(glass)
         icon.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
-        for view in [words, dots] {
+        for view in [search, dots] {
             view.wantsLayer = true
             glass.content.addSubview(view)
         }
-        for view in [icon, label] { words.addSubview(view) }
+        for view in [icon, label] { search.addSubview(view) }
         dots.alphaValue = 0
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Search apps")
+        setAccessibilityLabel(words("Search apps"))
         style()
     }
 
@@ -38,14 +44,15 @@ final class HomeCapsuleView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
-    override func mouseDown(with event: NSEvent) { words.alphaValue = 0.5 }
+    override func mouseDown(with event: NSEvent) { search.alphaValue = 0.5 }
 
     override func mouseUp(with event: NSEvent) {
-        words.alphaValue = showsDots ? 0 : 1
+        search.alphaValue = showsDots ? 0 : 1
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onSearch() }
     }
 
-    func size(at zoom: CGFloat) -> CGSize { CGSize(width: (82 * zoom).rounded(), height: (29 * zoom).rounded()) }
+    /// A longer word in another language gets a wider pill.
+    func size(at zoom: CGFloat) -> CGSize { CGSize(width: max((82 * zoom).rounded(), (icon.fittingSize.width + label.fittingSize.width + 27 * zoom).rounded()), height: (29 * zoom).rounded()) }
 
     private func style() {
         label.font = .systemFont(ofSize: max(9, 12 * zoom), weight: .medium)
@@ -80,7 +87,7 @@ final class HomeCapsuleView: NSView {
         showsDots = toDots
         NSAnimationContext.runAnimationGroup {
             $0.duration = window?.isVisible == true ? 0.16 : 0
-            words.animator().alphaValue = toDots ? 0 : 1
+            search.animator().alphaValue = toDots ? 0 : 1
             dots.animator().alphaValue = toDots ? 1 : 0
         }
     }
@@ -89,7 +96,7 @@ final class HomeCapsuleView: NSView {
         super.layout()
         glass.frame = bounds
         glass.corner = bounds.height / 2
-        words.frame = bounds
+        search.frame = bounds
         dots.frame = bounds
         let (picture, text) = (icon.fittingSize, label.fittingSize)
         let start = ((bounds.width - picture.width - text.width - 3 * zoom) / 2).rounded()

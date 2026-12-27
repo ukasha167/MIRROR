@@ -10,6 +10,7 @@ if !FileManager.default.fileExists(atPath: tls + "/libmirror_tls.a") {
 
 let package = Package(
     name: "MirrorMac",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v15)
     ],
@@ -30,10 +31,16 @@ let package = Package(
         .package(url: "https://github.com/leif-ibsen/BigInt", exact: "1.9.0"),
     ],
     targets: [
+        // Every text that the user reads, in English and Urdu.
+        .target(
+            name: "MirrorWords",
+            path: "Sources/MirrorWords",
+            resources: [.process("Resources")]
+        ),
         // The wire protocol between the Mac and the phone. See protocol/README.md.
         .target(
             name: "MirrorLink",
-            dependencies: ["CMirrorTLS"],
+            dependencies: ["CMirrorTLS", "MirrorWords"],
             path: "Sources/MirrorLink"
         ),
         .target(
@@ -43,7 +50,7 @@ let package = Package(
         ),
         .target(
             name: "MirrorRenderer",
-            dependencies: ["MirrorLink"],
+            dependencies: ["MirrorLink", "MirrorWords"],
             path: "Sources/MirrorRenderer"
         ),
         .target(
@@ -59,7 +66,7 @@ let package = Package(
         ),
         .target(
             name: "MirrorDesk",
-            dependencies: ["MirrorLink", "MirrorRenderer", "NearbyShare"],
+            dependencies: ["MirrorLink", "MirrorRenderer", "MirrorWords", "NearbyShare"],
             path: "Sources/MirrorDesk"
         ),
         .executableTarget(
@@ -91,6 +98,7 @@ let package = Package(
                 "MirrorDesk",
                 "MirrorLink",
                 "MirrorDeskCLI",
+                "MirrorWords",
                 "NearbyShare"
             ],
             path: "Tests/MirrorTests"

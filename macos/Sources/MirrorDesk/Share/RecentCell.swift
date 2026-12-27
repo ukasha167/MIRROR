@@ -39,6 +39,8 @@ final class RecentCell: NSCollectionViewItem {
         let view = CellView()
         view.onOpen = { [weak self] in self?.onOpen() }
         view.wantsLayer = true
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.button)
         view.layer?.cornerRadius = 14
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.wantsLayer = true
@@ -66,7 +68,11 @@ final class RecentCell: NSCollectionViewItem {
     }
 
     override var isSelected: Bool {
-        didSet { view.layer?.backgroundColor = isSelected ? NSColor.selectedContentBackgroundColor.withAlphaComponent(0.35).cgColor : nil }
+        didSet {
+            view.layer?.backgroundColor = isSelected ? NSColor.selectedContentBackgroundColor.withAlphaComponent(0.35).cgColor : nil
+            view.layer?.borderWidth = isSelected && Contrast.isIncreased() ? 2 : 0
+            view.layer?.borderColor = NSColor.labelColor.cgColor
+        }
     }
 
     func show(_ entry: ShelfEntry, _ image: NSImage?) {
@@ -80,6 +86,7 @@ final class RecentCell: NSCollectionViewItem {
         ring.isHidden = progress == nil
         (ring.fraction, ring.percent, ring.waits) = (progress ?? 0, entry.job?.percent ?? 0, entry.job?.waits ?? false)
         view.toolTip = entry.name
+        view.setAccessibilityHelp(entry.job == nil ? words("Saves the file in Downloads") : nil)
         view.setAccessibilityLabel(entry.job.map { "\(entry.name), \($0.percent)%" } ?? entry.name)
     }
 
@@ -87,6 +94,10 @@ final class RecentCell: NSCollectionViewItem {
 
     private final class CellView: NSView {
         var onOpen: () -> Void = {}
+        override func accessibilityPerformPress() -> Bool {
+            onOpen()
+            return true
+        }
         override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
         override func mouseDown(with event: NSEvent) {
             if event.clickCount == 2 { onOpen() } else { super.mouseDown(with: event) }

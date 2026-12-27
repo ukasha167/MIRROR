@@ -5,13 +5,13 @@ import QuartzCore
 /// takes it away, both under the hand. `HomeListGrid` holds the icons.
 @MainActor
 final class HomeListView: NSView, NSTextFieldDelegate {
-    private let catalog: HomeCatalog
+    let catalog: HomeCatalog
     let fieldGlass = GlassPanel(dim: 0.3)
     private let glassIcon = NSImageView()
     let field = NSTextField()
     let scroll = ListScrollView()
     let grid: HomeListGrid
-    private let nothing = NSTextField(labelWithString: "No apps found")
+    private let nothing = NSTextField(labelWithString: words("No apps found"))
 
     private var zoom: CGFloat = 1, top: CGFloat = 0, bottom: CGFloat = 0, columns = 4, icon: CGFloat = 58
     private(set) var results: [HomeAppInfo] = []
@@ -20,6 +20,7 @@ final class HomeListView: NSView, NSTextFieldDelegate {
 
     var onClose: () -> Void = {}
     var onLaunch: (HomeAppId, IconPlace) -> Void = { _, _ in }
+    var onUninstall: (HomeAppId) -> Void = { _ in }
     /// The hand pulls the list down: how much of it is left.
     var onPull: (CGFloat) -> Void = { _ in }
     /// The hand let go, with this speed in lists a second.
@@ -42,9 +43,12 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.textColor = .white
         field.appearance = NSAppearance(named: .darkAqua)
-        field.placeholderAttributedString = NSAttributedString(string: "Search", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.6)])
+        field.placeholderAttributedString = NSAttributedString(string: words("Search"), attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.6)])
         field.delegate = self
-        field.setAccessibilityLabel("Search apps")
+        field.setAccessibilityLabel(words("Search apps"))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(words("All apps"))
         scroll.drawsBackground = false
         // As on a phone. With a mouse macOS would show a wide bar all the time.
         scroll.hasVerticalScroller = false
@@ -59,8 +63,9 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         grid.onOpen = { [weak self] in self?.launch($0) }
         grid.onMenu = { [weak self] app, event in
             guard let self else { return }
-            NSMenu.popUpContextMenu(HomeMenu.inList(app, catalog) { [weak self] in self?.launch(app) }, with: event, for: self)
+            NSMenu.popUpContextMenu(menu(for: app), with: event, for: self)
         }
+        grid.commands = { [weak self] in self?.menu(for: $0) ?? NSMenu() }
         grid.onCarry = { [weak self] in if let self { onCarry($0, convert($1, from: nil)) } }
         grid.onCarried = { [weak self] in if let self { onCarried(convert($0, from: nil), $1) } }
         grid.onDropped = { [weak self] in self?.onDropped() }
@@ -139,6 +144,7 @@ final class HomeListView: NSView, NSTextFieldDelegate {
             needsReload = false
             arrange()
         }
+        if results.isEmpty, nothing.isHidden { announce(nothing.stringValue) }
         nothing.isHidden = !results.isEmpty
         grid.select(selected)
     }
@@ -212,6 +218,22 @@ final class HomeListView: NSView, NSTextFieldDelegate {
         guard !results.isEmpty else { return }
         selected = min(max((selected ?? -step) + step, 0), results.count - 1)
         grid.select(selected)
+        // The keyboard stays in the search field, so VoiceOver would say nothing.
+        if let selected { announce(catalog.spokenName(of: results[selected].id)) }
+    }
+
+    override func accessibilityPerformCancel() -> Bool {
+        onClose()
+        return true
+    }
+
+    private func menu(for app: HomeAppId) -> NSMenu {
+        HomeMenu.inList(app, catalog, open: { [weak self] in self?.launch(app) }, uninstall: { [weak self] in self?.onUninstall($0) })
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        guard let app = selected.flatMap({ results.indices.contains($0) ? results[$0].id : nil }), let place = grid.iconFrame(app) else { return }
+        menu(for: app).popUp(positioning: nil, at: CGPoint(x: place.midX, y: place.midY), in: grid)
     }
 
     private func openSelected() {

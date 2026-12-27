@@ -4,15 +4,21 @@ import QuartzCore
 /// An open folder: a sheet of glass that grows out of its icon, with the name above it. Home's clock moves it.
 @MainActor
 final class HomeFolderView: NSView, NSTextFieldDelegate {
-    private let catalog: HomeCatalog, art: HomeIconArt
+    let catalog: HomeCatalog
+    private let art: HomeIconArt
     let panel = GlassPanel(dim: 0.34)
     private let name = NSTextField()
     /// Everything that grows.
     private let sheet = NSView()
-    private var cells: [HomeCell] = []
+    private(set) var cells: [HomeCell] = []
+    /// Chosen with the keyboard.
+    private(set) var selected: Int?
+    var reducesMotion: () -> Bool = { false }
+    var nameField: NSTextField { name }
     private(set) var id: Int?
     private var origin = CGRect.zero
-    private var zoom: CGFloat = 1, columns = 3, icon: CGFloat = 58
+    private(set) var columns = 3
+    private var zoom: CGFloat = 1, icon: CGFloat = 58
     /// 0 in the icon, 1 open.
     private(set) var share = Spring(0, response: 0.38, damping: 0.86)
     private var press: (index: Int, start: CGPoint)?
@@ -41,9 +47,11 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         name.alignment = .center
         name.textColor = .white
         name.appearance = NSAppearance(named: .darkAqua)
-        name.placeholderString = "Folder"
+        name.placeholderString = words("Folder")
         name.delegate = self
-        name.setAccessibilityLabel("Folder name")
+        name.setAccessibilityLabel(words("Folder name"))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
         addSubview(sheet)
         for view in [panel, name] as [NSView] { sheet.addSubview(view) }
     }
@@ -60,7 +68,8 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         (self.id, self.origin) = (id, origin)
         name.stringValue = folder.name
         isHidden = false
-        share.aim(1, response: 0.38, damping: 0.86)
+        selected = nil
+        share.aim(1, response: reducesMotion() ? 0.01 : 0.38, damping: 0.86)
         reload()
         window?.makeFirstResponder(self)
     }
@@ -68,7 +77,7 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
     func close() {
         guard isOpen else { return }
         rename()
-        share.aim(0, response: 0.32, damping: 1)
+        share.aim(0, response: reducesMotion() ? 0.01 : 0.32, damping: 1)
         onClose()
     }
 
@@ -112,7 +121,8 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
             cell.isAway = false
             if cell.layer.superlayer == nil { panel.content.layer?.addSublayer(cell.layer) }
         }
-        arrange(moves: lifted != nil)
+        arrange(moves: lifted != nil && !reducesMotion())
+        select(selected.map { min($0, cells.count - 1) })
     }
 
     func show(_ app: HomeAppId) {
@@ -167,13 +177,17 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
     func controlTextDidEndEditing(_ note: Notification) { rename() }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
-        guard command == #selector(insertNewline(_:)) || command == #selector(cancelOperation(_:)) else { return false }
+        let leaves = [#selector(insertNewline(_:)), #selector(cancelOperation(_:)), #selector(insertTab(_:)), #selector(insertBacktab(_:))]
+        guard leaves.contains(command) else { return false }
         window?.makeFirstResponder(self)
         return true
     }
 
-    override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { close() } else { super.keyDown(with: event) }
+    func focusName() { window?.makeFirstResponder(name) }
+
+    func select(_ index: Int?) {
+        selected = index
+        still { for (each, cell) in cells.enumerated() where cell.isSelected != (each == index) { cell.isSelected = each == index } }
     }
 
     // MARK: - Mouse
@@ -194,9 +208,17 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         cells.first { $0.item == .app(app) }.map { CGPoint(x: panel.frame.minX + $0.layer.frame.midX, y: panel.frame.minY + $0.layer.frame.midY) }
     }
 
-    private func app(_ index: Int) -> HomeAppId? { cells.indices.contains(index) ? cells[index].item.apps.first : nil }
+    /// Of a cell, in this view.
+    func frame(at index: Int) -> CGRect { cells[index].layer.frame.offsetBy(dx: panel.frame.minX, dy: panel.frame.minY) }
 
-    private func launch(_ index: Int) {
+    func menu(at index: Int) -> NSMenu? {
+        guard let id, let app = app(index) else { return nil }
+        return HomeMenu.inFolder(app, id, catalog) { [weak self] in self?.launch(index) }
+    }
+
+    func app(_ index: Int) -> HomeAppId? { cells.indices.contains(index) ? cells[index].item.apps.first : nil }
+
+    func launch(_ index: Int) {
         guard let app = app(index) else { return }
         let cell = cells[index], frame = cell.layer.frame
         let place = cell.iconFrame.offsetBy(dx: panel.frame.minX + frame.minX, dy: panel.frame.minY + frame.minY)
@@ -205,6 +227,7 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        select(nil)
         putDown()
         carries = false
         let point = convert(event.locationInWindow, from: nil)
@@ -270,7 +293,7 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
         lifted = nil
         guard let index = cells.firstIndex(where: { $0.item == .app(app) }) else { return }
         still { cells[index].layer.transform = CATransform3DIdentity }
-        cells[index].slide(to: place(index), moves: true)
+        cells[index].slide(to: place(index), moves: !reducesMotion())
     }
 
     private func still(_ change: () -> Void) {
@@ -281,7 +304,7 @@ final class HomeFolderView: NSView, NSTextFieldDelegate {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard let id, let index = index(at: convert(event.locationInWindow, from: nil)), let app = app(index) else { return }
-        NSMenu.popUpContextMenu(HomeMenu.inFolder(app, id, catalog) { [weak self] in self?.launch(index) }, with: event, for: self)
+        guard let menu = index(at: convert(event.locationInWindow, from: nil)).flatMap(menu) else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
 }

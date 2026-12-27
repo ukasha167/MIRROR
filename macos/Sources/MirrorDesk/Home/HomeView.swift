@@ -60,6 +60,8 @@ final class HomeView: NSView {
     var listShare = Spring(0, response: 0.4)
 
     var pressed: String?
+    /// Chosen with the keyboard, by the item's key (see HomeView+Keys.swift).
+    var selected: String?
     var swipe: Swipe?
     var drag: IconDrag?
 
@@ -91,9 +93,14 @@ final class HomeView: NSView {
         veilBlur.draw = { [weak self] in self?.drawing(withOverlays: true) }
         clock.onStep = { [weak self] in self?.step($0) ?? false }
         capsule.onSearch = { [weak self] in self?.openList(typing: "") }
+        folder.reducesMotion = { [weak self] in self?.reducesMotion() ?? false }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(words("Home"))
         connectList()
         connectFolder()
         setWallpaper(nil)
+        Contrast.follow(self, #selector(contrastChanged))
         // A drag whose end went to somebody else must not leave its icon behind.
         for name in [NSWindow.didResignKeyNotification, NSWindow.didResignMainNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(windowLeft(_:)), name: name, object: nil)
@@ -103,6 +110,12 @@ final class HomeView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override var acceptsFirstResponder: Bool { true }
+
+    @objc private func contrastChanged() {
+        rebuild()
+        list.reload()
+        folder.reload()
+    }
 
     @objc private func windowLeft(_ note: Notification) {
         if note.object as? NSWindow === window { endDrag(drops: false) }
@@ -257,6 +270,14 @@ final class HomeView: NSView {
         folder.place()
     }
 
+    /// With Reduce Motion everything is in its new place at once, and the old look fades into the new one.
+    func crossFade() {
+        guard reducesMotion(), window?.isVisible == true else { return }
+        let fade = CATransition()
+        (fade.type, fade.duration) = (.fade, 0.2)
+        layer?.add(fade, forKey: "crossFade")
+    }
+
     func still(_ change: () -> Void) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -291,7 +312,7 @@ private final class HomeToast: NSView {
         layer?.cornerRadius = height / 2
         label.frame = CGRect(x: 14, y: 7, width: width - 28, height: size.height)
         isHidden = false
-        NSAccessibility.post(element: parent, notification: .announcementRequested, userInfo: [.announcement: text])
+        parent.announce(text)
         work?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.isHidden = true }
         self.work = work

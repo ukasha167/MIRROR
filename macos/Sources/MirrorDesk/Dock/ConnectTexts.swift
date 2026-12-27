@@ -12,6 +12,7 @@ final class ConnectModel: ObservableObject {
 /// The texts, the ticks and the buttons, in the middle of the window.
 struct ConnectTexts: View {
     @ObservedObject var model: ConnectModel
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ZStack {
@@ -34,9 +35,9 @@ struct ConnectTexts: View {
 
     private func connecting(_ screen: ConnectScreen, _ name: String) -> some View {
         VStack(spacing: 6) {
-            Text(screen.title).font(.system(size: 15)).foregroundStyle(ink.opacity(0.62))
-            FillingName(name: name, progress: screen.progress, ink: ink)
-            Text(screen.text).font(.system(size: 13)).foregroundStyle(ink.opacity(0.75)).frame(minHeight: 34, alignment: .top).padding(.top, 6)
+            Text(screen.title).font(.system(size: 15)).foregroundStyle(ink.opacity(contrast == .increased ? 1 : 0.62))
+            FillingName(name: name, progress: screen.progress, ink: ink, isStrong: contrast == .increased)
+            Text(screen.text).font(.system(size: 13)).foregroundStyle(ink.opacity(contrast == .increased ? 1 : 0.75)).frame(minHeight: 34, alignment: .top).padding(.top, 6)
             buttons(screen)
         }
         .multilineTextAlignment(.center)
@@ -74,7 +75,7 @@ struct ConnectTexts: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(tick.label)
-                .accessibilityValue(tick.state == .done ? "Done" : tick.state == .working ? "Working" : "Not started")
+                .accessibilityValue(tick.state == .done ? words("Done") : tick.state == .working ? words("Working") : words("Not started"))
             }
         }
     }
@@ -108,18 +109,19 @@ private struct FillingName: View {
     let name: String
     let progress: Double
     let ink: Color
+    let isStrong: Bool
 
     var body: some View {
         let text = Text(name).font(.system(size: 27, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
-        text.foregroundStyle(ink.opacity(0.34))
+        text.foregroundStyle(ink.opacity(isStrong ? 0.55 : 0.34))
             .overlay {
-                text.foregroundStyle(ink.opacity(0.82))
+                text.foregroundStyle(ink.opacity(isStrong ? 1 : 0.82))
                     .mask(alignment: .bottom) { GeometryReader { space in
                         Rectangle().frame(height: space.size.height * progress).frame(maxHeight: .infinity, alignment: .bottom)
                     } }
                     .animation(.easeOut(duration: 0.4), value: progress)
                     .accessibilityHidden(true)
             }
-            .accessibilityValue("\(Int(progress * 100)) percent")
+            .accessibilityValue(words("\(Int(progress * 100)) percent"))
     }
 }

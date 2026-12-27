@@ -21,7 +21,7 @@ final class SavedChip: NSView {
         label.font = .systemFont(ofSize: 13, weight: .medium)
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.init(400), for: .horizontal)
-        buttons.setViews([button("Open", #selector(open)), button("Share", #selector(share))], in: .leading)
+        buttons.setViews([button(words("Open"), #selector(open)), button(words("Share"), #selector(share))], in: .leading)
         buttons.spacing = 4
         let row = NSStackView(views: [label, buttons])
         row.spacing = 10
@@ -77,8 +77,7 @@ final class SavedChip: NSView {
         isHidden = false
         superview?.layoutSubtreeIfNeeded()
         fade(to: 1)
-        NSAccessibility.post(element: self, notification: .announcementRequested,
-                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        announce(text)
         hiding?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.hide() }
         hiding = work

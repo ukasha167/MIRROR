@@ -1,0 +1,10 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld files" : { "localizations" : {
+      "en" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld file" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld files" } } } } },
+      "ur" : { "variations" : { "plural" : { "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld فائل" } }, "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld فائلیں" } } } } }
+    } }
+  },
+  "version" : "1.0"
+}

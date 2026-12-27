@@ -40,7 +40,11 @@ final class HomeBarView: NSView {
         colour()
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Home")
+        setAccessibilityLabel(words("Home"))
+        setAccessibilityCustomActions([NSAccessibilityCustomAction(name: words("App Switcher")) { [weak self] in
+            MainActor.assumeIsolated { self?.onGesture(.ended(.recents)) }
+            return true
+        }])
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

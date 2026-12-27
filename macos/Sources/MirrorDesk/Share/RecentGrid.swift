@@ -12,7 +12,7 @@ final class RecentGrid: NSObject {
 
     private let center: ShareCenter
     let view: NSView = FadedView()
-    private let grid = NSCollectionView()
+    private let grid = RecentCollection()
     private let note = NSTextField(wrappingLabelWithString: "")
     private(set) var files: [RecentFile] = []
     /// What the grid shows.
@@ -41,7 +41,9 @@ final class RecentGrid: NSObject {
         grid.dataSource = self
         grid.delegate = self
         grid.setDraggingSourceOperationMask(.copy, forLocal: false)
-        grid.setAccessibilityLabel("Recent files on the phone")
+        grid.setAccessibilityLabel(words("Recent files on the phone"))
+        grid.onOpen = { [weak self] in self?.open($0) }
+        grid.onLeave = { [weak self] in self?.onLeave() ?? false }
 
         let scroll = NSScrollView()
         scroll.documentView = grid
@@ -60,6 +62,14 @@ final class RecentGrid: NSObject {
             note.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -60),
         ])
         following = center.transfers.$jobs.sink { [weak self] jobs in MainActor.assumeIsolated { self?.follow(jobs) } }
+    }
+
+    /// Escape in the grid. False: whoever holds the grid closes by itself.
+    var onLeave: () -> Bool = { false }
+    func focus() { grid.window?.makeFirstResponder(grid) }
+
+    private func open(_ paths: Set<IndexPath>) {
+        for path in paths.sorted() where entries.indices.contains(path.item) && entries[path.item].job == nil { entries[path.item].file.map(save) }
     }
 
     var message: String { note.stringValue }

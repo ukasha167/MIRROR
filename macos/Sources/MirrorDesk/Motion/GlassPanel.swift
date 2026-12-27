@@ -10,6 +10,8 @@ final class GlassPanel: NSView {
     var corner: CGFloat = 0 { didSet { if corner != oldValue { shape() } } }
     /// How much of a phone's full size the window shows.
     var zoom: CGFloat = 1 { didSet { if zoom != oldValue { needsLayout = true } } }
+    /// What stands on it is dark.
+    var isOnLight = false { didSet { if isOnLight != oldValue { shape() } } }
     /// The view that the wallpaper fills.
     weak var scene: NSView?
 
@@ -19,7 +21,7 @@ final class GlassPanel: NSView {
     private let own = CALayer(), shade = CALayer()
     private var shown: GlassLens.Piece?
     /// Tests replace it.
-    static var reducesTransparency: () -> Bool = { MotionSettings.reducesTransparency }
+    static var reducesTransparency: () -> Bool = { MotionSettings.reducesTransparency || Contrast.isIncreased() }
 
     /// `dim`: how dark Home is behind it.
     init(dim: CGFloat = 0) {
@@ -68,6 +70,10 @@ final class GlassPanel: NSView {
         let top = scene.isFlipped ? part.minY : whole.height - part.maxY
         let piece = GlassLens.Piece(frame: CGRect(x: part.minX, y: top, width: part.width, height: part.height), scene: whole.size,
                                     corner: corner, scale: window?.backingScaleFactor ?? 2, zoom: zoom, dim: dim)
+        // Increase Contrast: a line around it, and a dark or light ground that hides the wallpaper.
+        let isStrong = Contrast.isIncreased()
+        shade.backgroundColor = isStrong ? CGColor(gray: isOnLight ? 1 : 0, alpha: 0.72) : CGColor(gray: 1, alpha: 0.24)
+        (shade.borderWidth, shade.borderColor) = (isStrong ? 1.5 : 0, CGColor(gray: isOnLight ? 0 : 1, alpha: 0.9))
         guard piece != shown else { return }
         shown = piece
         let picture = Self.reducesTransparency() ? nil : behind.flatMap { GlassLens.shared?.picture(of: piece, before: $0) }

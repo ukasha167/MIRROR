@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 
 /// A question over Home, as an iPhone asks it: a card of glass with two buttons. It takes every click until it is answered.
-/// Return does nothing, so nobody loses an app by a key.
+/// Return alone does nothing, so nobody loses an app by a key: Tab or an arrow chooses a button first.
 final class HomeAlertView: NSView {
     let panel = GlassPanel(dim: 0.42)
     private let title: NSTextField, message: NSTextField
@@ -15,7 +15,7 @@ final class HomeAlertView: NSView {
     init(title: String, message: String, action: String, onConfirm: @escaping () -> Void, onEnd: @escaping () -> Void) {
         self.title = NSTextField(wrappingLabelWithString: title)
         self.message = NSTextField(wrappingLabelWithString: message)
-        cancel = HomeAlertButton("Cancel", CGColor(gray: 1, alpha: 0.2))
+        cancel = HomeAlertButton(words("Cancel"), CGColor(gray: 1, alpha: 0.2))
         confirm = HomeAlertButton(action, CGColor(srgbRed: 1, green: 0.23, blue: 0.19, alpha: 1))
         self.onEnd = onEnd
         super.init(frame: .zero)
@@ -37,6 +37,7 @@ final class HomeAlertView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel(title)
+        setAccessibilityModal(true)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -48,7 +49,31 @@ final class HomeAlertView: NSView {
         onEnd()
     }
 
-    override func keyDown(with event: NSEvent) { if event.keyCode == 53 { end() } }
+    override func keyDown(with event: NSEvent) {
+        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
+        switch event.keyCode {
+        case 53: end()
+        case 48: choose(chosen === cancel ? confirm : cancel)
+        case 123: choose(cancel)
+        case 124: choose(confirm)
+        case 36, 76, 49: if !event.isARepeat { chosen?.onPress() }
+        default: break
+        }
+    }
+
+    /// With the keyboard. Nil: none yet.
+    private(set) var chosen: HomeAlertButton?
+
+    private func choose(_ button: HomeAlertButton) {
+        chosen = button
+        for each in [cancel, confirm] { each.isChosen = each === button }
+        announce(button.title)
+    }
+
+    override func accessibilityPerformCancel() -> Bool {
+        end()
+        return true
+    }
     override func mouseDown(with event: NSEvent) {}
     override func rightMouseDown(with event: NSEvent) {}
     override func scrollWheel(with event: NSEvent) {}
@@ -90,6 +115,13 @@ final class HomeAlertButton: NSView {
     var onPress: () -> Void = {}
     var zoom: CGFloat = 1 { didSet { needsLayout = true } }
     private let label: NSTextField
+    var title: String { label.stringValue }
+    var isChosen = false {
+        didSet {
+            layer?.borderWidth = isChosen ? 3 : 0
+            layer?.borderColor = .white
+        }
+    }
 
     init(_ title: String, _ colour: CGColor) {
         label = NSTextField(labelWithString: title)

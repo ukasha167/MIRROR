@@ -223,6 +223,18 @@ public final class DockController: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The same as a drop on the window, for somebody who does not drag.
+    func chooseFiles() {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        (panel.canChooseFiles, panel.canChooseDirectories, panel.allowsMultipleSelection) = (true, true, true)
+        panel.message = words("The files go to the Download folder of the phone.")
+        panel.prompt = words("Send")
+        panel.beginSheetModal(for: window.window) { [weak window, weak panel] answer in
+            if answer == .OK, let files = panel?.urls, !files.isEmpty { window?.onDropFiles?(files) }
+        }
+    }
+
     func showReceivedFiles() {
         if let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first { NSWorkspace.shared.open(folder) }
     }

@@ -14,6 +14,8 @@ final class HomeListGrid: NSView {
 
     var onOpen: (HomeAppId) -> Void = { _ in }
     var onMenu: (HomeAppId, NSEvent) -> Void = { _, _ in }
+    /// Its commands are VoiceOver's actions.
+    var commands: (HomeAppId) -> NSMenu = { _ in NSMenu() }
     /// Places are in the window.
     var onCarry: (HomeAppId, CGPoint) -> Void = { _, _ in }
     var onCarried: (CGPoint, Double) -> Void = { _, _ in }
@@ -23,6 +25,9 @@ final class HomeListGrid: NSView {
         (self.catalog, self.art) = (catalog, art)
         super.init(frame: .zero)
         wantsLayer = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(words("Apps"))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -86,6 +91,18 @@ final class HomeListGrid: NSView {
     }
 
     private func app(_ index: Int) -> HomeAppId? { cells.indices.contains(index) ? cells[index].item.apps.first : nil }
+
+    // MARK: - VoiceOver
+
+    override func accessibilityChildren() -> [Any]? {
+        cells.indices.compactMap { index in
+            guard let app = app(index) else { return nil }
+            return PressElement(catalog.spokenName(of: app), frame: cells[index].layer.frame, in: self, isSelected: index == selected,
+                                actions: HomeMenu.actions(of: commands(app))) { [weak self] in self?.onOpen(app) }
+        }
+    }
+
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? { child(at: point) }
 
     // MARK: - Mouse
 

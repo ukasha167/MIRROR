@@ -36,10 +36,10 @@ final class TransferButton: ChromeButton {
             onMove(true)
         }
         (ring.fraction, ring.percent, ring.waits) = (whole.fraction, whole.percent, whole.waits)
-        let words = "\(whole.name): \(whole.percent)%"
-        if toolTip != words {
-            toolTip = words
-            cell?.setAccessibilityLabel("\(label), \(words)")
+        let text = "\(whole.name): \(whole.percent)%"
+        if toolTip != text {
+            toolTip = text
+            cell?.setAccessibilityLabel("\(label), \(text)")
         }
     }
 }

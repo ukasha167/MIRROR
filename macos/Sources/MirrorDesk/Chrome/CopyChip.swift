@@ -16,7 +16,7 @@ final class CopyChip: NSView {
             }
         }
 
-        var words: String {
+        var title: String {
             switch self {
             case .text: "Text copied"
             case .link: "Link copied"
@@ -65,11 +65,12 @@ final class CopyChip: NSView {
 
     /// `onEnd`: it is about to go.
     func show(_ kind: Kind, moves: Bool, onEnd: @escaping () -> Void) {
-        label.stringValue = kind.words
+        label.stringValue = kind.title
         icon.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil)
         isShown = true
         alphaValue = 1
         superview?.layoutSubtreeIfNeeded()
+        announce(kind.title)
         if let layer {
             let fade = CABasicAnimation(keyPath: "opacity")
             (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.15)

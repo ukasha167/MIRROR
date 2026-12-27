@@ -25,6 +25,7 @@ extension HomeView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        if selected != nil { select(nil) }
         endDrag(drops: false)
         let point = point(event)
         if let item = item(at: point) {
@@ -71,6 +72,7 @@ extension HomeView {
         switch item {
         case .app(let app): onLaunch(app, IconPlace(rect: place))
         case .folder(let folder):
+            crossFade()
             self.folder.open(folder.id, from: place)
             clock.run()
         }
@@ -78,7 +80,7 @@ extension HomeView {
 
     override func rightMouseDown(with event: NSEvent) {
         guard let item = item(at: point(event)) else { return }
-        NSMenu.popUpContextMenu(HomeMenu.onHome(item, catalog) { [weak self] in self?.open(item) }, with: event, for: self)
+        NSMenu.popUpContextMenu(menu(for: item), with: event, for: self)
     }
 
     // MARK: - Two fingers and wheel
@@ -158,25 +160,11 @@ extension HomeView {
 
     func turn(to target: Int) {
         let target = min(max(target, 0), pageCount - 1)
+        if target != Int(page.value.rounded()) { crossFade() }
         page.aim(CGFloat(target), response: reducesMotion() ? 0.01 : 0.36)
         drawingChanged()
         capsule.show(page: target, of: pageCount, rests: true)
         clock.run()
-    }
-
-    // MARK: - Keys
-
-    override func keyDown(with event: NSEvent) {
-        guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return super.keyDown(with: event) }
-        switch event.keyCode {
-        case 123, 116: turn(to: currentPage - 1)
-        case 124, 121: turn(to: currentPage + 1)
-        case 126: openList()
-        case 53: closeOverlays()
-        default:
-            guard let text = event.characters, let first = text.unicodeScalars.first, CharacterSet.alphanumerics.contains(first) else { return }
-            openList(typing: text)
-        }
     }
 
     // MARK: - App list and folder
@@ -185,6 +173,7 @@ extension HomeView {
 
     func connectList() {
         list.onClose = { [weak self] in self?.closeList() }
+        list.onUninstall = { [weak self] in self?.offerUninstall($0) }
         list.onLaunch = { [weak self] app, place in self?.onLaunch(app, place) }
         list.onPull = { [weak self] share in
             guard let self else { return }
@@ -208,6 +197,7 @@ extension HomeView {
     func connectFolder() {
         folder.onClose = { [weak self] in
             guard let self else { return }
+            crossFade()
             window?.makeFirstResponder(self)
             clock.run()
         }
@@ -222,6 +212,7 @@ extension HomeView {
         swipe = nil
         folder.close()
         list.prepare()
+        crossFade()
         listShare.aim(1, response: reducesMotion() ? 0.01 : 0.4)
         list.enter(typing: text)
         clock.run()
@@ -229,6 +220,7 @@ extension HomeView {
     }
 
     func closeList() {
+        crossFade()
         listShare.aim(0, response: reducesMotion() ? 0.01 : 0.36)
         window?.makeFirstResponder(self)
         clock.run()

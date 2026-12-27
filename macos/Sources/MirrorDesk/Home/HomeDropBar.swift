@@ -1,11 +1,12 @@
 import AppKit
+import MirrorRenderer
 import QuartzCore
 
 /// What a carried icon can be dropped on.
 enum HomeDrop: Equatable {
     case remove, uninstall
 
-    var title: String { self == .remove ? "Remove" : "Uninstall" }
+    var title: String { self == .remove ? words("Remove") : words("Uninstall") }
     var symbol: String { self == .remove ? "minus.circle" : "trash" }
 }
 
@@ -20,6 +21,7 @@ final class HomeDropBar: NSView {
     var isOnLight = false { didSet { pills.forEach { $0.view.isOnLight = isOnLight } } }
     var glass: [GlassPanel] { all.map(\.glass) }
     private let all: [HomeDropPill]
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion } { didSet { all.forEach { $0.reducesMotion = reducesMotion } } }
 
     init() {
         let both = [HomeDrop.remove, .uninstall]
@@ -97,7 +99,8 @@ private final class HomeDropPill: NSView {
     private let drop: HomeDrop
     private let fill = CALayer(), icon = NSImageView(), label: NSTextField
     private var zoom: CGFloat = 1
-    var isOnLight = false { didSet { paint() } }
+    var reducesMotion: () -> Bool = { MotionSettings.reducesMotion }
+    var isOnLight = false { didSet { glass.isOnLight = isOnLight; paint() } }
     var isAimed = false {
         didSet {
             guard isAimed != oldValue else { return }
@@ -152,7 +155,7 @@ private final class HomeDropPill: NSView {
         spring.keyPath = "transform"
         (spring.fromValue, spring.toValue) = (scaled(old), scaled(new))
         glass.layer?.transform = scaled(new)
-        glass.layer?.add(spring, forKey: "grow")
+        if !reducesMotion() { glass.layer?.add(spring, forKey: "grow") }
     }
 
     override func layout() {

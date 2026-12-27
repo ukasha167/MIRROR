@@ -66,7 +66,11 @@ final class HomeCell {
         title.fontSize = size
         title.contentsScale = style.scale
         title.foregroundColor = CGColor(gray: style.isOnLight ? 0.05 : 1, alpha: 0.95)
-        title.shadowOpacity = style.isOnLight ? 0 : 0.5
+        let isStrong = Contrast.isIncreased()
+        title.shadowOpacity = isStrong ? 0 : style.isOnLight ? 0 : 0.5
+        // A ground of its own under the name.
+        title.backgroundColor = isStrong ? CGColor(gray: style.isOnLight ? 1 : 0, alpha: 0.75) : nil
+        title.cornerRadius = isStrong ? 4 * style.zoom : 0
         title.frame = CGRect(x: 1, y: y - names, width: max(0, style.size.width - 2), height: (15 * style.zoom).rounded(.up))
     }
 
@@ -106,7 +110,7 @@ final class HomeCell {
             tiles[index].frame = frame
             tiles[index].contents = art.icon(app, side: frame.width, scale: style.scale)
         }
-        title.string = folder.name.isEmpty ? "Folder" : folder.name
+        title.string = folder.name.isEmpty ? words("Folder") : folder.name
     }
 
     /// In the icon's coordinates.
@@ -175,7 +179,11 @@ final class HomeCell {
     /// Chosen with the keyboard, or the first match of a search.
     var isSelected = false {
         didSet {
-            layer.backgroundColor = isSelected ? CGColor(gray: 1, alpha: 0.2) : nil
+            let isOnLight = style?.isOnLight == true
+            layer.backgroundColor = isSelected ? CGColor(gray: isOnLight ? 0 : 1, alpha: 0.2) : nil
+            // The grey alone is hard to see on some wallpapers.
+            layer.borderWidth = isSelected ? (Contrast.isIncreased() ? 3 : 1.5) : 0
+            layer.borderColor = CGColor(gray: isOnLight ? 0 : 1, alpha: Contrast.isIncreased() ? 1 : 0.7)
             layer.cornerRadius = 16 * (style?.zoom ?? 1)
         }
     }

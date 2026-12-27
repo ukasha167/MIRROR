@@ -61,6 +61,8 @@ final class ConnectView: NSView {
         let hasCovered = old.map { $0.background != .picture } ?? false
         isHidden = false
         model.screen = screen
+        // The keyboard stays where it is, so VoiceOver would not notice.
+        if old?.spoken != screen.spoken { announce(screen.spoken) }
         if isNew { fade(self, to: 1, during: !animated ? 0 : covers ? Self.covering : Self.leaving) { [weak self] in self?.covered() } }
         let hasWallpaper = screen.background == .wallpaper
         // Coming from no screen at all, the background is there at once.

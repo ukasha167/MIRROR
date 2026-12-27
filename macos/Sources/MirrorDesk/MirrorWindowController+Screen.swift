@@ -116,6 +116,7 @@ extension MirrorWindowController {
         overlay?.homeIsLightBelow = macHome?.isLightBelow == true
         overlay?.homeCoversStatus = macHome?.coversStatus == true
         overlay?.show(screen)
+        describePicture()
         surface.takesBackSwipes = isMain && screen.takesBackSwipes
         guard wasInUse != (screen.away != nil) else { return }
         // Letters are not for the screen behind the message.
@@ -125,6 +126,20 @@ extension MirrorWindowController {
             focusPicture()
         }
     }
+
+    /// VoiceOver cannot read what an app shows: the picture is a video. It says at least which app it is.
+    private func describePicture() {
+        let app = screen.front.flatMap { $0.task == 0 || $0.label.isEmpty ? nil : $0.label }
+        let label = app.map { words("\($0) on \(window.title)") } ?? words("Screen of \(window.title)")
+        guard surface.accessibilityLabel() != label else { return }
+        surface.setAccessibilityElement(true)
+        surface.setAccessibilityRole(.group)
+        surface.setAccessibilityLabel(label)
+        surface.setAccessibilityHelp(words("A video of the phone's screen. Its texts can be read with TalkBack on the phone."))
+    }
+
+    /// Android hides the app's screen here.
+    var canOpenOnPhone: Bool { status == .live && screen.isHidden && screen.away == nil && !isOnMacHome }
 
     /// The user goes on here without the app that the phone shows.
     func forgetAway() {
@@ -151,7 +166,7 @@ extension MirrorWindowController {
         if isMain { session.ask(.wallpaper(GetWallpaper(known: wallpaperNumber()))) }
     }
 
-    private func openFrontOnPhone() {
+    func openFrontOnPhone() {
         guard let task = screen.front?.task, task != 0 else { return }
         session.ask(.openOnPhone(OpenOnPhone(task: task)))
         // What was under it may be nothing.

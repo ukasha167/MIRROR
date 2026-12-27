@@ -112,6 +112,7 @@ extension HomeView {
             }
             place()
         }
+        showSelection()
         drawingChanged()
     }
 

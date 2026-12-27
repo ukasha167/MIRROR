@@ -38,6 +38,7 @@ extension HomeView {
         let old = cell.layer.presentation()?.transform ?? cell.layer.transform
         let new = CATransform3DMakeScale(scale, scale, 1)
         still { cell.layer.transform = new }
+        if reducesMotion() { return }
         let spring = CASpringAnimation(perceptualDuration: 0.28, bounce: 0.15)
         spring.keyPath = "transform"
         (spring.fromValue, spring.toValue) = (old, new)
@@ -66,8 +67,9 @@ extension HomeView {
         endAlert()
         let info = catalog.info(for: app), name = info?.label ?? app.packageName
         let alert = HomeAlertView(
-            title: "Uninstall “\(name)”?", message: "This also deletes the app’s data from your phone\(info?.isWork == true ? "’s work profile" : "").",
-            action: "Uninstall", onConfirm: { [weak self] in self?.uninstall(app, name) }, onEnd: { [weak self] in self?.endAlert() })
+            title: words("Uninstall \"\(name)\"?"), message: info?.isWork == true
+                ? words("This also deletes the app's data from the work profile on your phone.") : words("This also deletes the app's data from your phone."),
+            action: words("Uninstall"), onConfirm: { [weak self] in self?.uninstall(app, name) }, onEnd: { [weak self] in self?.endAlert() })
         self.alert = alert
         alert.panel.scene = self
         alert.panel.show(backdrop?.image, blurred: backdrop?.image)
@@ -91,13 +93,13 @@ extension HomeView {
     }
 
     private func uninstall(_ app: HomeAppId, _ name: String) {
-        say("Uninstalling \(name)…")
+        say(words("Uninstalling \(name)..."))
         catalog.uninstall(app) { [weak self] result in
             guard let self else { return }
-            guard result.outcome == .done else { return say("The phone did not uninstall \(name)") }
+            guard result.outcome == .done else { return say(words("\(name) was not uninstalled. Try it on the phone.")) }
             // The phone's new list of apps follows.
             catalog.edit { $0.remove(app) }
-            say("\(name) is uninstalled")
+            say(words("\(name) is uninstalled"))
         }
     }
 }

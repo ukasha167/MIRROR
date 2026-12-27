@@ -4,7 +4,7 @@ import AppKit
 final class DrawerView: NSView {
     static let width: CGFloat = 248
 
-    private let title = NSTextField(labelWithString: "Recent Files")
+    private let title = NSTextField(labelWithString: words("Recent Files"))
     private var content: NSView?
 
     init() {
@@ -14,7 +14,7 @@ final class DrawerView: NSView {
         addSubview(title)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Recent files")
+        setAccessibilityLabel(words("Recent files"))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
