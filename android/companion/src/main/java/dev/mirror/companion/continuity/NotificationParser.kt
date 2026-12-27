@@ -101,6 +101,9 @@ object NotificationParser {
         return NotificationKind.ALERT
     }
 
+    /** The buttons of a player. Its session tells the Mac what plays, and these texts are often late. */
+    fun isPlayer(template: String?): Boolean = template?.contains("Media") == true
+
     /** [systemPhrase] is Android's own text for it in the phone's language. */
     fun isRedacted(title: String?, text: String?, systemPhrase: String? = null): Boolean {
         val combined = listOfNotNull(title, text).joinToString(" ").trim().lowercase()

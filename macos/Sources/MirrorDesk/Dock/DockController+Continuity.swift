@@ -26,6 +26,8 @@ extension DockController {
             self?.openFromNotification(key: update.key, package: update.app)
         }
 
+        songItem = SongItem(continuity: continuity)
+
         let taken = continuity.calls
         continuity.$incomingCall.combineLatest(taken.$active.map { $0?.call }.removeDuplicates())
             // They publish before they change, and the panel reads the call's state.
@@ -66,6 +68,7 @@ extension DockController {
     func stopContinuity() {
         callBanner?.hide()
         liveUpdateBar?.stop()
+        songItem?.stop()
         continuityWatchers.removeAll()
     }
 

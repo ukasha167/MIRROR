@@ -100,4 +100,12 @@ class NotificationParserTest {
         assertFalse(NotificationParser.shouldSkip("com.whatsapp", false, false, NotificationKind.ALERT, "Alice", "Hello"))
         assertFalse(NotificationParser.shouldSkip("com.ubercab", false, true, NotificationKind.LIVE_UPDATE, "Uber", "4 min away"))
     }
+
+    @Test
+    fun aPlayerIsNoLiveUpdate() {
+        assertTrue(NotificationParser.isPlayer("android.app.Notification\$MediaStyle"))
+        assertTrue(NotificationParser.isPlayer("android.app.Notification\$DecoratedMediaCustomViewStyle"))
+        assertFalse(NotificationParser.isPlayer("android.app.Notification\$MessagingStyle"))
+        assertFalse(NotificationParser.isPlayer(null))
+    }
 }

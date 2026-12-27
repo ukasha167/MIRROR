@@ -31,6 +31,8 @@ import java.io.ByteArrayOutputStream
 class MirrorNotificationService : NotificationListenerService(), ContinuityLink.Listener {
     private val iconCache = LruCache<String, ByteArray>(48)
     private var mediaWatcher: MediaWatcher? = null
+    /** What the Mac was told about. */
+    private val told = HashSet<String>()
     private val calls = CallButtons(this) { try { activeNotifications } catch (_: SecurityException) { null }.orEmpty() }
 
     override fun onListenerConnected() {
@@ -64,11 +66,23 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
 
     override fun onNotificationPosted(sbn: StatusBarNotification?, rankingMap: RankingMap?) {
         sbn ?: return
-        parse(sbn, rankingMap)?.let { ContinuityLink.sendNotification(it) }
+        tell(sbn, rankingMap)
+    }
+
+    /** A notification may change into one that is not for the Mac. Then the Mac must not keep the old one. */
+    private fun tell(sbn: StatusBarNotification, ranks: RankingMap?) {
+        val notice = parse(sbn, ranks)
+        if (notice != null) {
+            told.add(sbn.key)
+            ContinuityLink.sendNotification(notice)
+        } else if (told.remove(sbn.key)) {
+            ContinuityLink.sendRemoved(sbn.key)
+        }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         sbn ?: return
+        told.remove(sbn.key)
         ContinuityLink.sendRemoved(sbn.key)
     }
 
@@ -77,9 +91,8 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
     override fun syncAll() {
         val current = try { activeNotifications } catch (_: SecurityException) { null } ?: emptyArray()
         val ranks = try { currentRanking } catch (_: SecurityException) { null }
-        for (sbn in current) {
-            parse(sbn, ranks)?.let { ContinuityLink.sendNotification(it) }
-        }
+        told.clear()
+        for (sbn in current) tell(sbn, ranks)
         mediaWatcher?.publish()
     }
 
@@ -194,6 +207,7 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
         )
         val template = extras.getString(Notification.EXTRA_TEMPLATE)
+        if (NotificationParser.isPlayer(template)) return null
         val isPromoted = isPromotedLiveUpdate(n)
         val progress = NotificationParser.normalizeProgress(
             extras.getInt(Notification.EXTRA_PROGRESS, -1),

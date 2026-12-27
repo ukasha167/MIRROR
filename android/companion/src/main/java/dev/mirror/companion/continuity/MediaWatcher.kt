@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
@@ -20,18 +21,20 @@ internal class MediaWatcher(
     private val onUpdate: (ParsedMedia) -> Unit,
 ) {
     private var mediaManager: MediaSessionManager? = null
-    private var activeController: MediaController? = null
+    /** All of them: a new session often has no song yet, and Android tells later changes to a listener of it only. */
+    private val watched = LinkedHashMap<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
+    private var shown: MediaSession.Token? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        bindController(pickController(controllers.orEmpty()))
+        watch(controllers.orEmpty())
     }
 
-    private val mediaCallback = object : MediaController.Callback() {
+    private inner class Ear(private val token: MediaSession.Token) : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onSessionDestroyed() {
-            activeController = null
-            onUpdate(ParsedMedia.INACTIVE)
+            forget(token)
+            publish()
         }
     }
 
@@ -40,7 +43,7 @@ internal class MediaWatcher(
         mediaManager = manager
         try {
             manager.addOnActiveSessionsChangedListener(sessionsListener, listenerComponent)
-            bindController(pickController(manager.getActiveSessions(listenerComponent)))
+            watch(manager.getActiveSessions(listenerComponent))
         } catch (e: SecurityException) {
             Log.w(TAG, "Notification access not active for media sessions", e)
         }
@@ -50,12 +53,11 @@ internal class MediaWatcher(
         try {
             mediaManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         } catch (_: Exception) {}
-        activeController?.unregisterCallback(mediaCallback)
-        activeController = null
+        watched.keys.toList().forEach(::forget)
     }
 
     fun execute(action: MediaAction) {
-        val controller = activeController ?: return
+        val controller = current() ?: return
         val controls = controller.transportControls
         when (action) {
             MediaAction.PLAY -> controls.play()
@@ -74,17 +76,13 @@ internal class MediaWatcher(
     }
 
     fun publish() {
-        val controller = activeController
+        val controller = current()
         val meta = controller?.metadata
         if (controller == null || meta == null) {
             onUpdate(ParsedMedia.INACTIVE)
             return
         }
-        val title = NotificationParser.cap(
-            meta.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-                ?: meta.getString(MediaMetadata.METADATA_KEY_TITLE),
-            160
-        )
+        val title = title(meta)
         if (title.isEmpty()) {
             onUpdate(ParsedMedia.INACTIVE)
             return
@@ -123,20 +121,41 @@ internal class MediaWatcher(
         )
     }
 
-    private fun pickController(controllers: List<MediaController>): MediaController? =
-        controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: controllers.firstOrNull { it.metadata != null }
+    private fun title(meta: MediaMetadata?): String = NotificationParser.cap(
+        meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: meta?.getString(MediaMetadata.METADATA_KEY_TITLE),
+        160
+    )
 
-    private fun bindController(next: MediaController?) {
-        if (activeController?.sessionToken == next?.sessionToken) {
-            publish()
-            return
+    private fun watch(controllers: List<MediaController>) {
+        val now = controllers.map { it.sessionToken }.toSet()
+        watched.keys.filter { it !in now }.forEach(::forget)
+        for (controller in controllers) {
+            val token = controller.sessionToken
+            if (token in watched) continue
+            val ear = Ear(token)
+            watched[token] = controller to ear
+            controller.registerCallback(ear)
         }
-        activeController?.unregisterCallback(mediaCallback)
-        activeController = next
-        next?.registerCallback(mediaCallback)
         publish()
     }
+
+    private fun forget(token: MediaSession.Token) {
+        val (controller, ear) = watched.remove(token) ?: return
+        controller.unregisterCallback(ear)
+        if (shown == token) shown = null
+    }
+
+    private fun current(): MediaController? {
+        val controllers = watched.values.map { it.first }
+        val index = pick(controllers.map {
+            Candidate(it.playbackState?.state == PlaybackState.STATE_PLAYING, title(it.metadata).isNotEmpty(), it.sessionToken == shown)
+        })
+        val found = controllers.getOrNull(index)
+        shown = found?.sessionToken
+        return found
+    }
+
+    data class Candidate(val isPlaying: Boolean, val hasSong: Boolean, val isShown: Boolean)
 
     private fun compressArt(source: Bitmap?): ByteArray {
         source ?: return ByteArray(0)
@@ -150,5 +169,12 @@ internal class MediaWatcher(
 
     companion object {
         private const val TAG = "MirrorMediaWatcher"
+
+        /** The one that plays, then the one that the Mac shows already, then any with a song. -1: none. */
+        fun pick(all: List<Candidate>): Int {
+            val songs = all.withIndex().filter { it.value.hasSong }
+            val best = songs.filter { it.value.isPlaying }.ifEmpty { songs }
+            return (best.firstOrNull { it.value.isShown } ?: best.firstOrNull())?.index ?: -1
+        }
     }
 }

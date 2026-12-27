@@ -24,7 +24,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     var settings: NSWindow?
     private(set) lazy var model = DockModel(self)
     private var statusItem: StatusItem?
-    var callBanner: CallBannerPanel?, liveUpdateBar: LiveUpdateBar?
+    var callBanner: CallBannerPanel?, liveUpdateBar: LiveUpdateBar?, songItem: SongItem?
     let spotlight = SpotlightIndexer()
     var widgetStore = WidgetSnapshotStore.standard
     var clipboardChoice: AnyCancellable?
