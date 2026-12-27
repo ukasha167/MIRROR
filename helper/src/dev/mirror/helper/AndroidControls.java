@@ -24,6 +24,8 @@ final class AndroidControls implements PhoneControls {
     private volatile int torchState = UNKNOWN;
     private int volumeMin;
     private int volumeSpan = DEFAULT_VOLUME_SPAN;
+    /** Android counts brightness as its own slider does. Older versions know only the setting from 0 to 255. */
+    private boolean hasSlider;
 
     AndroidControls(SystemCommand command) {
         this.command = command;
@@ -37,8 +39,7 @@ final class AndroidControls implements PhoneControls {
         int dnd = readPart("Do Not Disturb", () -> QuickSettingsText.flag(
             command.run("/system/bin/cmd", "settings", "get", "global", "zen_mode")));
         int flashlight = readFlashlight();
-        int brightness = readPart("brightness", () -> QuickSettingsText.brightnessPercent(
-            command.run("/system/bin/cmd", "settings", "get", "system", "screen_brightness")));
+        int brightness = readPart("brightness", this::readBrightness);
         int volume = readPart("volume", this::readVolume);
         return new QuickSettingsState(wifi, bluetooth, dnd, flashlight, brightness, volume);
     }
@@ -60,11 +61,18 @@ final class AndroidControls implements PhoneControls {
                     setFlashlight(value == ON);
                     break;
                 case BRIGHTNESS:
-                    command.run("/system/bin/cmd", "settings", "put", "system", "screen_brightness",
-                        Integer.toString(QuickSettingsText.brightnessRaw(value)));
+                    if (hasSlider) {
+                        command.run("/system/bin/cmd", "display", "set-brightness", Integer.toString(value), "--unit", "percentage");
+                    } else {
+                        command.run("/system/bin/cmd", "settings", "put", "system", "screen_brightness",
+                            Integer.toString(QuickSettingsText.brightnessRaw(value)));
+                    }
                     break;
                 case VOLUME:
                     int step = QuickSettingsText.volumeStep(value, volumeMin, volumeSpan);
+                    // Android 17 answers "media_session volume --set" and changes nothing. Older versions lack this one.
+                    String answer = command.run("/system/bin/cmd", "audio", "set-volume", Integer.toString(STREAM_MUSIC), Integer.toString(step));
+                    if (answer.contains("setStreamVolume")) break;
                     command.run("/system/bin/cmd", "media_session", "volume", "--stream", Integer.toString(STREAM_MUSIC),
                         "--set", Integer.toString(step));
                     break;
@@ -85,6 +93,14 @@ final class AndroidControls implements PhoneControls {
             Trace.log("No quick setting " + name, e);
             return UNKNOWN;
         }
+    }
+
+    private int readBrightness() throws IOException {
+        int percent = QuickSettingsText.sliderPercent(
+            command.run("/system/bin/cmd", "display", "get-brightness", "--id", "0", "--unit", "percentage"));
+        hasSlider = percent != UNKNOWN;
+        if (hasSlider) return percent;
+        return QuickSettingsText.brightnessPercent(command.run("/system/bin/cmd", "settings", "get", "system", "screen_brightness"));
     }
 
     private int readVolume() throws IOException {

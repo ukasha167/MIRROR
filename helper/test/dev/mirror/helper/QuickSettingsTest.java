@@ -17,7 +17,15 @@ public final class QuickSettingsTest {
     public static void parsingCoversEveryControl() {
         Check.equal(PhoneControls.ON, QuickSettingsText.wifiEnabled("Wi-Fi is enabled\nWifi is connected to \"Net\""));
         Check.equal(PhoneControls.OFF, QuickSettingsText.wifiEnabled("Wi-Fi is disabled"));
+        Check.equal(PhoneControls.ON, QuickSettingsText.wifiEnabled("Wifi is enabled\nWifi scanning is always available"));
+        Check.equal(PhoneControls.OFF, QuickSettingsText.wifiEnabled("Wifi is disabled\nWifi scanning is only available"));
         Check.equal(PhoneControls.UNKNOWN, QuickSettingsText.wifiEnabled("unexpected"));
+        Check.equal(PhoneControls.UNKNOWN, QuickSettingsText.wifiEnabled("Wifi is connected to \"Wifi is enabled\""));
+
+        Check.equal(50, QuickSettingsText.sliderPercent("50.0\n"));
+        Check.equal(81, QuickSettingsText.sliderPercent("80.98721"));
+        Check.equal(PhoneControls.UNKNOWN, QuickSettingsText.sliderPercent("NaN"));
+        Check.equal(PhoneControls.UNKNOWN, QuickSettingsText.sliderPercent("Error: no unit"));
 
         Check.equal(PhoneControls.OFF, QuickSettingsText.flag("0\n"));
         Check.equal(PhoneControls.ON, QuickSettingsText.flag("1\n"));
@@ -68,6 +76,24 @@ public final class QuickSettingsTest {
         Check.equal(1, sent.size());
         Check.equal(80, sent.get(0).brightness);
         Check.equal(1, sent.get(0).wifi);
+    }
+
+    public static void aChangeDuringAnotherGoesBeforeTheReading() {
+        FakeControls fake = new FakeControls();
+        ArrayDeque<Runnable> jobs = new ArrayDeque<>();
+        List<QuickSettingsState> sent = new ArrayList<>();
+        SessionControls[] controls = new SessionControls[1];
+        controls[0] = new SessionControls(fake, jobs::add, list -> {
+            for (var message : list) if (message instanceof QuickSettingsState) sent.add((QuickSettingsState) message);
+        });
+        fake.onWrite = () -> {
+            if (fake.writes.size() < 3) controls[0].set(new SetQuickSetting(QuickControl.VOLUME, fake.writes.size() * 30));
+        };
+        controls[0].set(new SetQuickSetting(QuickControl.VOLUME, 10));
+        while (!jobs.isEmpty()) jobs.remove().run();
+        Check.equal(List.of("VOLUME=10", "VOLUME=30", "VOLUME=60"), fake.writes);
+        Check.equal(1, sent.size());
+        Check.equal(60, sent.get(0).volume);
     }
 
     public static void controlConnectionServesQuickSettingsAndRejectsBadValues() throws Exception {
@@ -122,6 +148,7 @@ public final class QuickSettingsTest {
         int brightness = 50;
         int volume = 60;
         final List<String> writes = new ArrayList<>();
+        Runnable onWrite = () -> {};
 
         @Override
         public QuickSettingsState read() {
@@ -139,6 +166,7 @@ public final class QuickSettingsTest {
                 case BRIGHTNESS: brightness = value; break;
                 case VOLUME: volume = value; break;
             }
+            onWrite.run();
         }
     }
 }

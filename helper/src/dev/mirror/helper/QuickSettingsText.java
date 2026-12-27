@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 /** Parses and validates Android quick settings outputs. Holds no Android class, so tests run anywhere. */
 final class QuickSettingsText {
     private static final Pattern VOLUME = Pattern.compile("volume is (\\d+) in range \\[(\\d+)\\.\\.(\\d+)\\]");
+    /** At the start of a line: the name of the network may stand further on. */
+    private static final Pattern WIFI = Pattern.compile("(?im)^wi-?fi is (enabled|disabled)\\b");
 
     private QuickSettingsText() {}
 
@@ -32,11 +34,11 @@ final class QuickSettingsText {
         }
     }
 
-    /** From "cmd wifi status": "Wi-Fi is enabled" or "Wi-Fi is disabled". */
+    /** From "cmd wifi status": "Wifi is enabled", which some versions write as "Wi-Fi is enabled". */
     static int wifiEnabled(String output) {
         if (output == null) return PhoneControls.UNKNOWN;
-        if (output.contains("Wi-Fi is enabled")) return PhoneControls.ON;
-        if (output.contains("Wi-Fi is disabled")) return PhoneControls.OFF;
+        Matcher matcher = WIFI.matcher(output);
+        if (matcher.find()) return matcher.group(1).equalsIgnoreCase("enabled") ? PhoneControls.ON : PhoneControls.OFF;
         return PhoneControls.UNKNOWN;
     }
 
@@ -62,6 +64,17 @@ final class QuickSettingsText {
             int raw = Integer.parseInt(text);
             if (raw < 0 || raw > 255) return PhoneControls.UNKNOWN;
             return Math.round(raw * 100f / 255f);
+        } catch (NumberFormatException e) {
+            return PhoneControls.UNKNOWN;
+        }
+    }
+
+    /** From "cmd display get-brightness --unit percentage": the place of Android's own slider, as "50.0". */
+    static int sliderPercent(String output) {
+        if (output == null) return PhoneControls.UNKNOWN;
+        try {
+            float percent = Float.parseFloat(output.trim());
+            return percent >= 0 && percent <= 100 ? Math.round(percent) : PhoneControls.UNKNOWN;
         } catch (NumberFormatException e) {
             return PhoneControls.UNKNOWN;
         }

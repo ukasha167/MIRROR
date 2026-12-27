@@ -12,7 +12,8 @@ import java.util.function.Consumer;
 
 /**
  * Handles quick settings reads and writes for one session on a worker thread, coalescing rapid
- * slider drags so only the latest requested value per control runs.
+ * slider drags so only the latest requested value per control runs. It reads after the last change, because a
+ * reading takes longer than a change and would hold up the slider.
  */
 final class SessionControls {
     private final PhoneControls controls;
@@ -66,8 +67,11 @@ final class SessionControls {
                 batch = new EnumMap<>(QuickControl.class);
                 batch.putAll(pending);
                 pending.clear();
-                shouldRead = wantsRead;
-                wantsRead = false;
+                shouldRead = false;
+                if (batch.isEmpty()) {
+                    shouldRead = true;
+                    wantsRead = false;
+                }
             }
             for (Map.Entry<QuickControl, Integer> entry : batch.entrySet()) {
                 try {
