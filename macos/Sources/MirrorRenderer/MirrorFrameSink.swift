@@ -129,10 +129,11 @@ public final class MirrorFrameSink: @unchecked Sendable {
 
     /// The window takes another size: blurs the last picture, which no longer fits. Pictures in the old
     /// size stay behind the blur.
-    func hold() {
+    /// `isLost`: the connection broke, which goes faster.
+    func hold(isLost: Bool = false) {
         lock.withLock {
             guard !closed, visible, let newest else { return }
-            if blur == .none { change { curtain.close(over: newest) } }
+            if blur == .none { change { curtain.close(over: newest, during: isLost ? BlurCurtain.lossTime : BlurCurtain.closingTime) } }
             blur = .held
         }
     }
@@ -148,8 +149,8 @@ public final class MirrorFrameSink: @unchecked Sendable {
 
     /// Ends the blur with the newest picture, whatever its size is. Not on the way Home: the newest picture may
     /// still be the old app, and `stopAwaitingHome` is the end of that.
-    func releaseNow() {
-        lock.withLock { if blur != .none, blur != .untilHome { endBlur() } }
+    func releaseNow(isBack: Bool = false) {
+        lock.withLock { if blur != .none, blur != .untilHome { endBlur(during: isBack ? BlurCurtain.returnTime : BlurCurtain.openingTime) } }
     }
 
     /// The picture comes out from behind the connect screen: blurred at first, then sharp.
@@ -194,16 +195,16 @@ public final class MirrorFrameSink: @unchecked Sendable {
 
     var isBlurred: Bool { lock.withLock { blur != .none } }
 
-    private func endBlur() {
+    private func endBlur(during time: Double = BlurCurtain.openingTime) {
         blur = .none
         guard let newest, !closed else { return }
-        change { open(on: newest) }
+        change { open(on: newest, during: time) }
     }
 
-    private func open(on picture: CVPixelBuffer, after delay: Double = 0) {
+    private func open(on picture: CVPixelBuffer, after delay: Double = 0, during time: Double = BlurCurtain.openingTime) {
         (blur, rest) = (.none, nil)
-        curtain.open(on: picture, after: delay)
-        opensUntil = now() + delay + BlurCurtain.openingTime
+        curtain.open(on: picture, after: delay, during: time)
+        opensUntil = now() + delay + time
         blurred = PictureSample(picture)
     }
 

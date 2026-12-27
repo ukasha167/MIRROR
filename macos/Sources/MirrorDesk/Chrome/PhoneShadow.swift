@@ -61,5 +61,19 @@ final class PhoneShadow: NSWindow {
         CATransaction.commit()
     }
 
+    /// The phone came up, or went back. Darker, softer and further below.
+    func lift(_ isUp: Bool) {
+        let new: [(String, Any)] = [
+            ("shadowOpacity", isUp ? 0.44 : 0.32), ("shadowRadius", isUp ? 20 : 16), ("shadowOffset", CGSize(width: 0, height: isUp ? -10 : -6)),
+        ]
+        for (key, value) in new {
+            let change = CABasicAnimation(keyPath: key)
+            (change.fromValue, change.toValue, change.duration) = ((shadow.presentation() ?? shadow).value(forKey: key), value, 0.25)
+            change.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            shadow.setValue(value, forKey: key)
+            shadow.add(change, forKey: key)
+        }
+    }
+
     private var lastCorner: CGFloat = -1, lastWidth: CGFloat = -1
 }

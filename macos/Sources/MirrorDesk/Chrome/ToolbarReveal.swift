@@ -16,6 +16,8 @@ final class ToolbarReveal {
         case transfer
         /// The recent files are open: the drawer is part of the sheet, or the pop-up hangs from one of its buttons.
         case shelf
+        /// A copy reached the other side.
+        case copy
         /// "Always Show Toolbar" in the menu.
         case always
     }

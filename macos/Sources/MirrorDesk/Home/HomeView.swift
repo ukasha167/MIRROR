@@ -167,18 +167,19 @@ final class HomeView: NSView {
     }
 
     /// Home gets blurred while the window changes its size.
-    func veilUp() {
+    /// `isLost`: the connection broke.
+    func veilUp(isLost: Bool = false) {
         guard !reducesMotion() else { return }
-        veil.aim(1, response: 0.3)
+        veil.aim(1, response: isLost ? 0.24 : 0.3)
         clock.run()
     }
 
     /// It gets sharp again, as when a phone connects. `fromBlur`: it was not in view before.
-    func veilDown(fromBlur: Bool = false) {
+    func veilDown(fromBlur: Bool = false, isBack: Bool = false) {
         if fromBlur, !reducesMotion() { veil.set(1) }
         guard veil.value > 0 || veil.target > 0 else { return }
         drawingChanged()
-        veil.aim(0, response: 0.62)
+        veil.aim(0, response: isBack ? 0.18 : 0.62)
         still { place() }
         clock.run()
     }

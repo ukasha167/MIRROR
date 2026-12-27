@@ -21,7 +21,7 @@ final class MenuPanel: NSViewController {
         dock.model.update()
         let top = NSHostingView(rootView: PanelTop(model: dock.model))
         let bottom = NSHostingView(rootView: PanelBottom(
-            open: { [weak self] in self?.leave { $0.showWindow() } }, settings: { [weak self] in self?.leave { $0.showSettings() } }))
+            open: { [weak self] in self?.leave { $0.showWindow(from: .menuBar) } }, settings: { [weak self] in self?.leave { $0.showSettings() } }))
         for part in [top, bottom] as [NSView] { part.setContentCompressionResistancePriority(.required, for: .vertical) }
         top.safeAreaRegions = []
         bottom.safeAreaRegions = []

@@ -1,4 +1,5 @@
 import AppKit
+import MirrorRenderer
 
 /// Everything in a phone window: the picture with its round corners, and the toolbar above it.
 final class ChromeView: NSView {
@@ -11,10 +12,12 @@ final class ChromeView: NSView {
     /// How far the drawer is out, in points. Its content hangs from the sheet's right end and comes out from behind the phone.
     var drawerShown: CGFloat = 0 { didSet { if drawerShown != oldValue { place() } } }
     let drawer = DrawerView()
+    /// Files are over the window.
+    private(set) lazy var lift = PictureLift(picture) { MotionSettings.reducesMotion }
     private let hover = HoverZone()
     let resizer = ResizeRing()
     /// Files dropped where the picture of an app does not take them. When nil, nothing here takes files.
-    var onDropFiles: (([URL]) -> Void)? { didSet { if onDropFiles != nil { registerForDraggedTypes([.fileURL]) } } }
+    var onDropFiles: (([URL], CGPoint) -> Void)? { didSet { if onDropFiles != nil { registerForDraggedTypes([.fileURL]) } } }
 
     /// The corner radius of the phone's screen, in points of this window.
     var phoneCorner = ChromeLayout.corner { didSet { if phoneCorner != oldValue { place() } } }
@@ -53,6 +56,11 @@ final class ChromeView: NSView {
             self?.toolbar.show($0)
             self?.place()
         }
+        // The window has no more room than its edges.
+        lift.room = { [weak self] in
+            guard let self, !self.isFullScreen else { return .zero }
+            return CGSize(width: self.edges.side, height: self.edges.bottom)
+        }
         colour()
     }
 
@@ -84,12 +92,19 @@ final class ChromeView: NSView {
         colour()
     }
 
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { files(sender).isEmpty ? [] : .copy }
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard onDropFiles != nil, !files(sender).isEmpty else { return [] }
+        lift.set(.frame, true)
+        return .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { lift.set(.frame, false) }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         let files = files(sender)
+        lift.set(.frame, false)
         guard let onDropFiles, !files.isEmpty else { return false }
-        onDropFiles(files)
+        onDropFiles(files, sender.draggingLocation)
         return true
     }
 

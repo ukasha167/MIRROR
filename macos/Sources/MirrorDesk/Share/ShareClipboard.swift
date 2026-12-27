@@ -21,6 +21,8 @@ final class ShareClipboard {
     private var timer: Timer?
     /// The pasteboard keeps its items, not who fills them.
     private var promises: [PastePromise] = []
+    /// A copy is on both sides now.
+    var onCopied: (CopyChip.Kind) -> Void = { _ in }
     /// Tests replace it.
     var mayRead: () -> Bool
 
@@ -71,16 +73,18 @@ final class ShareClipboard {
         guard !PasteboardMarkers.shouldSkip(types: pasteboard.types?.map(\.rawValue) ?? []) else { return false }
         let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [])
             .prefix(100).compactMap(ShareOffer.init(file:))
-        if !files.isEmpty { return send(files) }
+        if !files.isEmpty { return send(files, files.count == 1 ? .file : .files(files.count)) }
         let text = pasteboard.string(forType: .string) ?? pasteboard.string(forType: .URL) ?? ""
-        if text.isEmpty { return picture(count).map { send([$0]) } ?? false }
+        if text.isEmpty { return picture(count).map { send([$0], .picture) } ?? false }
         guard text.utf8.count <= Self.longest, state.macChanged(to: text) != nil else { return false }
         center.send([SetClipboard(text: Data(text.utf8), html: Data(html().utf8), files: 0)])
+        onCopied(Self.isLink(text) ? .link : .text)
         return true
     }
 
-    private func send(_ offers: [ShareOffer]) -> Bool {
+    private func send(_ offers: [ShareOffer], _ kind: CopyChip.Kind) -> Bool {
         center.send(center.offer(offers) + [SetClipboard(text: Data(), html: Data(), files: UInt8(offers.count))])
+        onCopied(kind)
         return true
     }
 
@@ -120,17 +124,21 @@ final class ShareClipboard {
         if !items.files.isEmpty {
             promises = items.files.map { PastePromise($0, center) }
             write(promises.map(\.item))
+            onCopied(items.files.count > 1 ? .files(items.files.count) : FilePromise.type(of: items.files[0]).conforms(to: .image) ? .picture : .file)
         } else if state.phoneChanged(to: items.text) {
             let item = NSPasteboardItem()
             item.setString(items.text, forType: .string)
             if !items.html.isEmpty { item.setString(items.html, forType: .html) }
             // Only a link and nothing else. An app that takes links gets it as one.
-            if !items.text.contains(where: \.isWhitespace), let url = URL(string: items.text), ["http", "https"].contains(url.scheme) {
-                item.setString(items.text, forType: .URL)
-            }
+            if Self.isLink(items.text) { item.setString(items.text, forType: .URL) }
             promises = []
             write([item])
+            onCopied(Self.isLink(items.text) ? .link : .text)
         }
+    }
+
+    private static func isLink(_ text: String) -> Bool {
+        !text.contains(where: \.isWhitespace) && URL(string: text).map { ["http", "https"].contains($0.scheme) } == true
     }
 
     private func write(_ items: [NSPasteboardItem]) {

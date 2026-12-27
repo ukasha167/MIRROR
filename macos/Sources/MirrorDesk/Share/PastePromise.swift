@@ -52,10 +52,11 @@ final class PastePromise: NSObject, NSPasteboardItemDataProvider {
         isFetching = true
         defer { isFetching = false }
         let wait = center.fetchNow(file, to: folder.appendingPathComponent(file.name))
-        let panel = PastePanel(file.name)
+        let panel = PastePanel(file.name, from: center.phoneName()) { wait.cancel() }
         let start = Date()
         while !wait.isDone {
             RunLoop.current.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02))
+            panel.handleClicks(until: .distantPast)
             if Date().timeIntervalSince(start) > Self.quiet { panel.show(wait.fraction) }
         }
         panel.close()
@@ -68,6 +69,7 @@ final class PastePromise: NSObject, NSPasteboardItemDataProvider {
 final class FetchWait: @unchecked Sendable {
     private let lock = NSLock()
     private var state = (isDone: false, place: URL?.none, fraction: 0.0)
+    private var task: Task<Void, Never>?
 
     var isDone: Bool { lock.withLock { state.isDone } }
     var place: URL? { lock.withLock { state.place } }
@@ -75,50 +77,12 @@ final class FetchWait: @unchecked Sendable {
     func show(_ progress: FileTransfer.Progress) {
         lock.withLock { state.fraction = progress.total > 0 ? Double(progress.sent) / Double(progress.total) : 0 }
     }
-    func end(_ place: URL?) { lock.withLock { (state.isDone, state.place) = (true, place) } }
-}
-
-/// "Pasting photo.jpg" beside the pointer.
-@MainActor
-private final class PastePanel {
-    private let name: String
-    private var panel: NSPanel?
-    private let bar = NSProgressIndicator()
-
-    init(_ name: String) { self.name = name }
-
-    func show(_ fraction: Double) {
-        if panel == nil { open() }
-        bar.doubleValue = fraction
-    }
-
-    func close() { panel?.close() }
-
-    private func open() {
-        let size = CGSize(width: 240, height: 58)
-        let mouse = NSEvent.mouseLocation
-        let panel = NSPanel(contentRect: CGRect(x: mouse.x + 16, y: mouse.y - size.height - 16, width: size.width, height: size.height),
-                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.level = .floating
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.ignoresMouseEvents = true
-        let back = NSVisualEffectView(frame: CGRect(origin: .zero, size: size))
-        (back.material, back.state, back.wantsLayer) = (.hudWindow, .active, true)
-        back.layer?.cornerRadius = 14
-        back.layer?.masksToBounds = true
-        let label = NSTextField(labelWithString: "Pasting \(name)")
-        label.lineBreakMode = .byTruncatingMiddle
-        label.frame = CGRect(x: 14, y: 30, width: size.width - 28, height: 18)
-        bar.isIndeterminate = false
-        bar.maxValue = 1
-        bar.frame = CGRect(x: 14, y: 10, width: size.width - 28, height: 14)
-        back.addSubview(label)
-        back.addSubview(bar)
-        panel.contentView = back
-        panel.orderFrontRegardless()
-        self.panel = panel
+    /// A cancelled wait stays without a file, also when the last bytes come at the same moment.
+    func end(_ place: URL?) { lock.withLock { if !state.isDone { (state.isDone, state.place) = (true, place) } } }
+    func follow(_ task: Task<Void, Never>) { lock.withLock { self.task = task } }
+    /// The user wants it no more.
+    func cancel() {
+        end(nil)
+        lock.withLock { task }?.cancel()
     }
 }

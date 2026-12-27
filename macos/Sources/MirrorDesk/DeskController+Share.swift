@@ -15,6 +15,7 @@ extension DeskController {
         transfers.$whole.sink { whole in MainActor.assumeIsolated { notice.show(whole) } }.store(in: &outlets)
         share.onReady = { [weak self] in self?.clipboardChanged() }
         share.onClipboard = { [weak self] in self?.linkClipboard.received($0) }
+        linkClipboard.onCopied = { [weak self] kind in self?.windows.values.forEach { $0.copied(kind) } }
     }
 
     /// The link came, or the user turned the clipboard on or off.

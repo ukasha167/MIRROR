@@ -17,6 +17,8 @@ final class WindowDrags: NSObject {
     private let showsApp: () -> Bool
     /// Files for the phone's Download folder.
     private let download: ([URL]) -> Void
+    /// An app has the files.
+    var onTaken: () -> Void = {}
 
     private var drag: DragIn?
     private var dragged: [URL] = []
@@ -70,7 +72,7 @@ final class WindowDrags: NSObject {
             case .takeBack:
                 surface.dragFinger(.move, at: nil)
                 surface.dragFinger(.up, at: nil)
-            case .accepted: break
+            case .accepted: onTaken()
             case .download: download(dragged)
             }
         }

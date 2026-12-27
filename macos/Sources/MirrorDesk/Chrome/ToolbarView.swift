@@ -45,6 +45,7 @@ final class ToolbarView: NSView {
     /// The buttons and the names, on the glass.
     private let content = NSView()
     private let names = NSStackView()
+    let copy = CopyChip()
     private let name = ToolbarView.label(.systemFont(ofSize: 13, weight: .semibold), .labelColor)
     private let note = ToolbarView.label(.systemFont(ofSize: 11), .secondaryLabelColor)
 
@@ -110,7 +111,7 @@ final class ToolbarView: NSView {
         names.spacing = 0
         let actions = NSStackView(views: phoneButtons)
         actions.spacing = 2
-        for view in [windowButtons, names, actions] as [NSView] {
+        for view in [windowButtons, names, copy, actions] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
             rows.append(view.centerYAnchor.constraint(equalTo: content.topAnchor, constant: ChromeLayout.bar / 2))
@@ -123,6 +124,8 @@ final class ToolbarView: NSView {
             windowButtons.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             names.leadingAnchor.constraint(equalTo: windowButtons.trailingAnchor, constant: 12),
             names.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -8),
+            copy.leadingAnchor.constraint(greaterThanOrEqualTo: windowButtons.trailingAnchor, constant: 8),
+            copy.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -8),
         ])
     }
 
@@ -160,6 +163,15 @@ final class ToolbarView: NSView {
             glass.cornerRadius = corner
         } else {
             glass.layer?.cornerRadius = corner
+        }
+    }
+
+    /// The chip stands beside the buttons, in the place of the notice.
+    func showCopy(_ kind: CopyChip.Kind, onEnd: @escaping () -> Void) {
+        note.alphaValue = 0
+        copy.show(kind, moves: !reducesMotion()) { [weak self] in
+            self?.note.alphaValue = 1
+            onEnd()
         }
     }
 

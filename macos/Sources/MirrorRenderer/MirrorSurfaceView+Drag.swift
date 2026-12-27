@@ -35,6 +35,7 @@ extension MirrorSurfaceView {
     public override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard dropIsTaken, let drops else { return false }
         dropIsTaken = false
+        onDropped(droppedFiles(sender), sender.draggingLocation)
         drops.dropped(at: phonePoint(sender))
         return true
     }

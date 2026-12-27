@@ -35,7 +35,13 @@ public final class MirrorSurfaceView: NSView {
     // See MirrorSurfaceView+Drag.swift.
     /// Takes files that are dropped on the view. When nil, the view refuses them.
     public weak var drops: (any SurfaceDrops)?
-    var dropIsTaken = false
+    var dropIsTaken = false {
+        didSet { if dropIsTaken != oldValue { onDragOver(dropIsTaken) } }
+    }
+    /// Files that this view takes are over it, or not any more.
+    public var onDragOver: (Bool) -> Void = { _ in }
+    /// Where they were let go, in the window.
+    public var onDropped: ([URL], CGPoint) -> Void = { _, _ in }
     var lastDrop = CGPoint.zero
     /// Gets each movement with a button down. True: it is not for the phone.
     public var onDragOut: (NSEvent) -> Bool = { _ in false }
@@ -110,8 +116,9 @@ public final class MirrorSurfaceView: NSView {
 
     /// The view changes its size, and the apps on the display their layout. Until the picture for it
     /// comes, the last one fills the view behind a blur. Reduce Motion leaves the blur out.
-    public func holdPicture() {
-        if !reducesMotion() { frames.hold() }
+    /// `isLost`: the connection broke.
+    public func holdPicture(isLost: Bool = false) {
+        if !reducesMotion() { frames.hold(isLost: isLost) }
     }
 
     /// The phone was asked for a display of `size`, in pixels.
@@ -131,7 +138,8 @@ public final class MirrorSurfaceView: NSView {
     package func stopAwaitingHome() { frames.stopAwaitingHome() }
 
     /// No picture in a new size came.
-    public func releasePicture() { frames.releaseNow() }
+    /// `isBack`: the connection is.
+    public func releasePicture(isBack: Bool = false) { frames.releaseNow(isBack: isBack) }
 
     // MARK: - Covered and minimised windows
 

@@ -12,11 +12,33 @@ extension MirrorWindowController {
             showsApp: { [weak self] in self?.takesDrops ?? false }, download: { [weak self] in self?.onDropFiles?($0) })
         self.drags = drags
         // Home, the toolbar and the edges: no app is there.
-        chrome.onDropFiles = { [weak self] in self?.onDropFiles?($0) }
+        chrome.onDropFiles = { [weak self] in
+            self?.showDrop($0, at: $1)
+            self?.onDropFiles?($0)
+        }
+        surface.onDropped = { [weak self] in self?.showDrop($0, at: $1) }
+        surface.onDragOver = { [weak self] in self?.chrome.lift.set(.picture, $0) }
+        drags.onTaken = { [weak self] in self?.dropRing?.taken() }
+        chrome.lift.onChange = { [weak self] in self?.shadow?.lift($0) }
         pin(chip: chip)
         guard let button = chrome.toolbar.button(.shelf) as? TransferButton else { return }
         button.onMove = { [weak self] in self?.chrome.reveal.set(.transfer, $0) }
         button.follow(center.transfers)
+    }
+
+    /// A copy is on both sides. Nobody has to see that in a covered window.
+    func copied(_ kind: CopyChip.Kind) {
+        guard isMain, !closing, connect?.screen == nil, window.isVisible, !isCovered(), !chrome.isFullScreen else { return }
+        chrome.reveal.set(.copy, true)
+        chrome.toolbar.showCopy(kind) { [weak self] in self?.chrome.reveal.set(.copy, false) }
+    }
+
+    /// The icon of what was dropped shrinks into that point and becomes a ring. `point` is in the window.
+    private func showDrop(_ files: [URL], at point: CGPoint) {
+        guard let share, connect?.screen == nil else { return }
+        let ring = DropRing(files, share.transfers, moves: !surface.reducesMotion())
+        ring.show(in: chrome.picture, at: chrome.picture.convert(point, from: nil))
+        dropRing = ring
     }
 
     private var takesDrops: Bool {

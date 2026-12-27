@@ -22,7 +22,7 @@ extension MirrorWindowController {
     }
 
     /// Puts the window on screen at once, at its last place or in the middle.
-    func showMain(at place: WindowPlace?) {
+    func showMain(at place: WindowPlace?, from origin: Origin = .dock) {
         if let place {
             scale.zoom = place.zoom
             window.setFrame(place.frame, display: false)
@@ -32,15 +32,29 @@ extension MirrorWindowController {
         }
         placeCorner()
         chrome.layoutSubtreeIfNeeded()
-        grow()
+        grow(from: origin)
         window.makeKeyAndOrderFront(nil)
         if let shadow { window.addChildWindow(shadow, ordered: .below) }
         placeShadow()
         NSApp?.activate()
     }
 
-    /// The window comes up from the Dock's side of the screen.
-    private func grow() {
+    /// What the user clicked to open the window.
+    enum Origin {
+        case dock, menuBar
+
+        /// The point of the window that stays in place while it grows, 0 to 1 from its lower left corner. The Dock takes a
+        /// part of the screen away on its own side.
+        func anchor(of screen: CGRect, usable: CGRect) -> CGPoint {
+            if self == .menuBar { return CGPoint(x: 0.5, y: 1) }
+            if usable.minX > screen.minX { return CGPoint(x: 0, y: 0.5) }
+            if usable.maxX < screen.maxX { return CGPoint(x: 1, y: 0.5) }
+            return CGPoint(x: 0.5, y: 0)
+        }
+    }
+
+    /// The window comes from the Dock or the menu bar.
+    private func grow(from origin: Origin) {
         guard let layer = chrome.layer else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         (fade.fromValue, fade.toValue, fade.duration) = (0, 1, 0.15)
@@ -49,8 +63,10 @@ extension MirrorWindowController {
         let spring = CASpringAnimation(perceptualDuration: 0.45, bounce: 0.15)
         spring.keyPath = "transform"
         // AppKit's layers grow from their lower left corner.
-        let start = 0.88
-        spring.fromValue = CATransform3DScale(CATransform3DMakeTranslation(chrome.bounds.width * (1 - start) / 2, 0, 0), start, start, 1)
+        let start = 0.88, screen = window.screen ?? NSScreen.main, size = chrome.bounds.size
+        let anchor = origin.anchor(of: screen?.frame ?? .zero, usable: screen?.visibleFrame ?? .zero)
+        spring.fromValue = CATransform3DScale(
+            CATransform3DMakeTranslation(size.width * (1 - start) * anchor.x, size.height * (1 - start) * anchor.y, 0), start, start, 1)
         spring.toValue = CATransform3DIdentity
         spring.duration = spring.settlingDuration
         layer.add(spring, forKey: "grow")
@@ -125,14 +141,14 @@ extension MirrorWindowController {
         case .live, .weak:
             // Before the first picture there is only the last one of an older session, behind the connect screen.
             if hasPicture {
-                surface.releasePicture()
-                macHome?.veilDown()
+                surface.releasePicture(isBack: true)
+                macHome?.veilDown(isBack: true)
             }
             onSession(hasPicture ? .live : .opened)
         case .reconnecting:
             let work = DispatchWorkItem { [weak self] in
-                self?.surface.holdPicture()
-                self?.macHome?.veilUp()
+                self?.surface.holdPicture(isLost: true)
+                self?.macHome?.veilUp(isLost: true)
             }
             blurWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.blurAfter, execute: work)

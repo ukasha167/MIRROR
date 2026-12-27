@@ -54,6 +54,14 @@ public final class TransferCenter: ObservableObject {
     @Published public private(set) var whole: Whole?
     private var ended = (files: 0, bytes: Int64(0))
 
+    /// A file is there, or will not come. Also one that was so quick that it never was in `jobs`.
+    struct End {
+        /// Of a file that went to the phone: where it is on the Mac.
+        let place: URL?
+        let isThere: Bool
+    }
+    let ends = PassthroughSubject<End, Never>()
+
     public init() {}
 
     /// Adds jobs, or replaces what is known about them.
@@ -68,8 +76,10 @@ public final class TransferCenter: ObservableObject {
     }
 
     /// `isThere`: the whole file arrived.
-    func end(_ id: UUID, isThere: Bool = false) {
-        guard let job = jobs.first(where: { $0.id == id }) else { return }
+    func end(_ id: UUID, isThere: Bool = false, place: URL? = nil) {
+        let known = jobs.first { $0.id == id }
+        defer { ends.send(End(place: place ?? known?.place, isThere: isThere)) }
+        guard let job = known else { return }
         if isThere {
             ended.files += 1
             ended.bytes += max(job.total, 0)

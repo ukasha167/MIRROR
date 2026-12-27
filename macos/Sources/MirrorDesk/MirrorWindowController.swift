@@ -59,6 +59,7 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     var onPhoneStatus: () -> Void = {}
     var shelfOfRecents: RecentShelf?, drawer: RecentDrawer?
     let chip = SavedChip()
+    weak var dropRing: DropRing?
     var back = BackState() // See MirrorWindowController+Back.swift.
     private(set) var watch: PictureWatch?
     private var beat: PictureBeat<CVPixelBuffer>?

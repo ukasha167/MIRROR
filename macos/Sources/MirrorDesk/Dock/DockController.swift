@@ -52,6 +52,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
             self?.connector.linkChanged(to: state, phone)
             self?.window?.restartIfLost()
         }
+        desk.share.phoneName = { [weak connector] in connector?.facts.phone }
         connector.onPaired = { [weak self] in self?.window?.restartIfLost() }
         connector.onScreen = { [weak self] in self?.window?.show($0) }
         connector.onFacts = { [weak self] in self?.model.update() }
@@ -95,14 +96,14 @@ public final class DockController: NSObject, NSApplicationDelegate {
 
     // MARK: - The window
 
-    func showWindow() {
+    func showWindow(from origin: MirrorWindowController.Origin = .dock) {
         if let window {
             if window.window.isMiniaturized { window.window.deminiaturize(nil) }
             window.window.makeKeyAndOrderFront(nil)
             NSApp?.activate()
             return
         }
-        makeWindow().showMain(at: savedPlace)
+        makeWindow().showMain(at: savedPlace, from: origin)
         connector.isWatched = true
         window?.restartIfLost()
     }

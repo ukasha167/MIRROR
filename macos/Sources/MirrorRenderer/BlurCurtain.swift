@@ -10,6 +10,8 @@ import QuartzCore
 final class BlurCurtain {
     static let closingTime = 0.25
     static let openingTime = 0.6
+    /// A connection that broke, and came back.
+    static let lossTime = 0.2, returnTime = 0.15
     /// Of the opening: the old picture is gone after this.
     private static let changeTime = 0.3
 
@@ -35,9 +37,9 @@ final class BlurCurtain {
     }
 
     /// Blurs `picture` step by step, from how blurred it is now.
-    func close(over picture: CVPixelBuffer) {
+    func close(over picture: CVPixelBuffer, during time: Double = closingTime) {
         show(picture)
-        let step = Self.closingTime / Double(copies.count)
+        let step = time / Double(copies.count)
         for (index, copy) in copies.enumerated() {
             fade(copy, from: strength(copy), to: 1, after: Double(index) * step, during: step)
         }
@@ -79,14 +81,14 @@ final class BlurCurtain {
     }
 
     /// Changes to `picture` and takes the blur away. `delay`: the time that something else still covers it.
-    func open(on picture: CVPixelBuffer, after delay: Double = 0) {
+    func open(on picture: CVPixelBuffer, after delay: Double = 0, during opening: Double = openingTime) {
         let covers = keepsOld
         let start = copies.last.map(strength) ?? 0
         if !covers { old.contents = copies.last?.contents }
         show(picture)
-        fade(old, from: covers ? 1 : start, to: 0, after: delay, during: Self.changeTime)
+        fade(old, from: covers ? 1 : start, to: 0, after: delay, during: min(Self.changeTime, opening))
         // The blur shrinks at an even speed, and each copy has half the blur of the one above it.
-        var begin = delay, left = Self.openingTime
+        var begin = delay, left = opening
         for (index, copy) in copies.enumerated().reversed() {
             let time = index == 0 ? left : left / 2
             fade(copy, from: covers ? 1 : strength(copy), to: 0, after: begin, during: time)

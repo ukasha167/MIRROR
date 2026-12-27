@@ -24,6 +24,8 @@ public final class ShareCenter {
     /// Called with each new connection.
     var onReady: () -> Void = {}
     var onClipboard: (Items) -> Void = { _ in }
+    /// As the user calls it.
+    var phoneName: () -> String? = { nil }
 
     private var offers: [UUID: ShareOffer] = [:]
     private var order: [UUID] = []
@@ -100,7 +102,7 @@ public final class ShareCenter {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mirror-offer-\(id.uuidString)")
             defer {
                 sending.remove(id)
-                transfers.end(id, isThere: isThere)
+                transfers.end(id, isThere: isThere, place: job.place)
                 try? FileManager.default.removeItem(at: folder)
             }
             do {
@@ -158,14 +160,14 @@ public final class ShareCenter {
         }
         let job = job(for: file)
         let show = report(job)
-        Task.detached {
+        wait.follow(Task.detached {
             let isHere: Void? = try? await PhoneFetch(over: link).fetch(file, to: place, progress: { state in
                 wait.show(state)
                 show(state)
             })
             wait.end(isHere == nil ? nil : place)
             await self.ended(job.id, isHere != nil)
-        }
+        })
         return wait
     }
 
