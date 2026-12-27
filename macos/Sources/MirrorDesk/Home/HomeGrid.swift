@@ -8,7 +8,8 @@ struct HomeShape: Equatable, Hashable, Sendable {
 }
 
 /// Where the icons of the pages are. Each has a place of its own, counted over all pages, and places may be free. In
-/// a window with other columns, or too few rows, the icons follow each other without gaps, in the same order.
+/// a window of another shape the icons of a page stay together, in the middle, and rows near the dock stay near the
+/// dock. A page that does not fit that way is filled without gaps, in the same order.
 extension HomeOrder {
     /// The place of each item of `grid`, in the same order. An item that has none yet gets the first free one.
     func places(in wanted: HomeShape) -> [Int] {
@@ -27,10 +28,39 @@ extension HomeOrder {
 
     private func fixedPlaces(in wanted: HomeShape) -> [Int?] {
         let none = [Int?](repeating: nil, count: grid.count)
-        guard let shape, shape.columns == wanted.columns else { return none }
+        guard let shape else { return none }
         let places = grid.map { slots[$0.key] }
-        guard places.allSatisfy({ $0.map { $0 % shape.size < wanted.size } ?? true }) else { return none }
-        return places.map { $0.map { $0 / shape.size * wanted.size + $0 % shape.size } }
+        if shape == wanted { return places }
+        var found = none
+        let pages = Dictionary(grouping: places.indices.filter { places[$0] != nil }) { (places[$0] ?? 0) / shape.size }
+        for (page, items) in pages {
+            let slots = items.map { (places[$0] ?? 0) % shape.size }
+            for (item, slot) in zip(items, Self.moved(slots, from: shape, to: wanted)) { found[item] = slot.map { page * wanted.size + $0 } }
+        }
+        return found
+    }
+
+    /// The slots of one page in a page of another shape. Nil: there is no room.
+    static func moved(_ slots: [Int], from old: HomeShape, to new: HomeShape) -> [Int?] {
+        let rows = Set(slots.map { $0 / old.columns }).sorted(), columns = slots.map { $0 % old.columns }
+        guard let first = rows.first, let left = columns.min(), let right = columns.max() else { return [] }
+        let shift = (new.columns - old.columns) / 2
+        if rows.count <= new.rows, left + shift >= 0, right + shift < new.columns {
+            // The upper half keeps its distance from the top, the lower half from the dock.
+            var next: [Int: Int] = [:], last = -1
+            for (index, row) in rows.enumerated() {
+                let wanted = 2 * row + 1 < old.rows ? row : row + new.rows - old.rows
+                last = min(max(wanted, last + 1), new.rows - (rows.count - index))
+                next[row] = last
+            }
+            return slots.map { slot in next[slot / old.columns].map { $0 * new.columns + slot % old.columns + shift } }
+        }
+        let needed = (slots.count + new.columns - 1) / new.columns
+        let start = 2 * first + 1 < old.rows ? 0 : max(0, new.rows - needed)
+        let order = slots.indices.sorted { slots[$0] < slots[$1] }
+        var found = [Int?](repeating: nil, count: slots.count)
+        for (place, index) in order.enumerated() where start * new.columns + place < new.size { found[index] = start * new.columns + place }
+        return found
     }
 
     /// The same Home, with every icon tied to the place where it is seen now.

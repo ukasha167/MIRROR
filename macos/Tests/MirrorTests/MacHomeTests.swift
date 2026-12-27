@@ -134,9 +134,11 @@ struct MacHomeTests {
         #expect(seen(order.putting(items[5], at: 3, in: page)) == ["a": 0, "b": 1, "c": 2, "f": 3, "d": 4, "e": 5])
         let far = order.putting(items[5], at: 13, in: page)
         #expect(seen(far) == ["a": 0, "b": 1, "c": 2, "d": 3, "e": 4, "f": 13] && far.pageCount(in: page) == 2)
-        // More rows keep the places on each page. Other columns, or too few rows, only the order.
-        #expect(seen(far, HomeShape(columns: 4, rows: 3))["f"] == 17)
-        #expect(seen(far, HomeShape(columns: 5, rows: 2))["f"] == 5 && seen(far, HomeShape(columns: 4, rows: 1))["f"] == 5)
+        // More rows: the lower half of a page stays at the dock. More columns: the icons stay together, in the middle.
+        #expect(seen(far, HomeShape(columns: 4, rows: 3)) == ["a": 0, "b": 1, "c": 2, "d": 3, "e": 8, "f": 21])
+        #expect(seen(far, HomeShape(columns: 6, rows: 2)) == ["a": 1, "b": 2, "c": 3, "d": 4, "e": 7, "f": 20])
+        // Too few rows: only the order.
+        #expect(seen(far, HomeShape(columns: 4, rows: 1)) == ["a": 0, "b": 1, "c": 2, "d": 3, "f": 5, "e": 4])
         // A full page gives its last icon to the next one.
         var full = HomeOrder(grid: (0..<8).map { .app(Self.app("x\($0)")) }).fixed(in: page)
         full = full.putting(items[0], at: 7, in: page)
@@ -147,6 +149,24 @@ struct MacHomeTests {
         let folder = far.combine(draggedKey: items[0].key, ontoKey: items[5].key)
         #expect(folder.place(of: "folder:1", in: page) == 13)
         #expect(folder.removeFolder(folderId: 1).place(of: items[5].key, in: page) == 13)
+    }
+
+    @Test("Icons above the dock stay there when a phone becomes a desktop, and come back to their places")
+    func placesAtTheDock() {
+        let phone = HomeShape(columns: 4, rows: 7), desktop = HomeShape(columns: 8, rows: 4)
+        // A folder over the last column, and a full row under it.
+        let slots = [23, 24, 25, 26, 27]
+        #expect(HomeOrder.moved(slots, from: phone, to: desktop) == [21, 26, 27, 28, 29])
+        #expect(HomeOrder.moved([21, 26, 27, 28, 29], from: desktop, to: phone) == slots)
+        #expect(HomeOrder.moved([0, 27], from: phone, to: desktop) == [2, 29])
+        // Rows that would meet go next to each other.
+        #expect(HomeOrder.moved([0, 4, 8, 24], from: phone, to: desktop) == [2, 10, 18, 26])
+        // A full phone page has more rows than the desktop: it is filled from the top.
+        #expect(HomeOrder.moved(Array(0..<28), from: phone, to: desktop) == Array(0..<28))
+        // A wide row at the dock takes two rows on the phone, at the dock too.
+        #expect(HomeOrder.moved(Array(24..<30), from: desktop, to: phone) == [20, 21, 22, 23, 24, 25])
+        // What finds no room goes on to the next free place.
+        #expect(HomeOrder.moved([0, 1, 2], from: HomeShape(columns: 3, rows: 1), to: HomeShape(columns: 1, rows: 2)) == [0, 1, nil])
     }
 
     @Test("The file with the places: bad numbers do no harm, and one without places still works")
