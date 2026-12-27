@@ -18,13 +18,12 @@ extension ScreenGallery {
     /// Under the phone's window, because a menu bar item would be the user's to see.
     func showPanel(_ window: MirrorWindowController, _ files: [RecentFile]) async throws {
         let panel = MenuPanel(dock)
-        let popover = NSPopover()
-        popover.contentViewController = panel
-        popover.show(relativeTo: window.chrome.bounds, of: window.chrome, preferredEdge: .maxX)
+        let sheet = GlassSheet(panel)
+        sheet.show(under: window.chrome.toolbar)
         panel.grid.show(files)
         try await Task.sleep(for: .milliseconds(700))
-        if let shown = panel.view.window { try save(shown, as: "menu-panel") }
-        popover.close()
+        try save(sheet, as: "menu-panel")
+        sheet.close()
         for percent in [0, 7, 42, 100] {
             let picture = StatusItem.ring(percent: percent, waits: false, side: 20)
             guard let data = picture.tiffRepresentation, let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) else { continue }

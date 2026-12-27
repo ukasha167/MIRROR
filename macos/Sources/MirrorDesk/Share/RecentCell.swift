@@ -39,10 +39,10 @@ final class RecentCell: NSCollectionViewItem {
         let view = CellView()
         view.onOpen = { [weak self] in self?.onOpen() }
         view.wantsLayer = true
-        view.layer?.cornerRadius = 10
+        view.layer?.cornerRadius = 14
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.wantsLayer = true
-        picture.layer?.cornerRadius = 6
+        picture.layer?.cornerRadius = 10
         picture.layer?.cornerCurve = .continuous
         picture.layer?.masksToBounds = true
         // The collection view drags, not the image view.

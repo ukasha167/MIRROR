@@ -23,10 +23,9 @@ final class MenuPanel: NSViewController {
         let bottom = NSHostingView(rootView: PanelBottom(
             open: { [weak self] in self?.leave { $0.showWindow() } }, settings: { [weak self] in self?.leave { $0.showSettings() } }))
         for part in [top, bottom] as [NSView] { part.setContentCompressionResistancePriority(.required, for: .vertical) }
-        // The popover's arrow is no reason to move the text.
         top.safeAreaRegions = []
         bottom.safeAreaRegions = []
-        let content = NSStackView(views: [top, Self.line(), files.view, Self.line(), bottom])
+        let content = NSStackView(views: [top, files.view, bottom])
         content.orientation = .vertical
         content.spacing = 0
         NSLayoutConstraint.activate([content.widthAnchor.constraint(equalToConstant: Self.width), files.view.heightAnchor.constraint(equalToConstant: 276)]
@@ -52,12 +51,6 @@ final class MenuPanel: NSViewController {
         close()
         action(dock)
     }
-
-    private static func line() -> NSView {
-        let line = NSBox()
-        line.boxType = .separator
-        return line
-    }
 }
 
 private struct PanelTop: View {
@@ -82,7 +75,9 @@ private struct PanelTop: View {
                 }
             }
         }
-        .padding(14)
+        .padding(.horizontal, 22)
+        .padding(.top, 20)
+        .padding(.bottom, 8)
     }
 
     private func charge(_ battery: Int) -> some View {
@@ -108,10 +103,35 @@ private struct PanelBottom: View {
 
     var body: some View {
         HStack {
-            Button("Show Phone", action: open).keyboardShortcut(.defaultAction)
-            Spacer()
-            Button("Settings", systemImage: "gearshape", action: settings).labelStyle(.iconOnly).buttonStyle(.borderless).help("Settings")
+            Button(action: open) { Text("Show Phone").frame(maxWidth: .infinity) }.keyboardShortcut(.defaultAction).modifier(PanelButton(isMain: true))
+            Button("Settings", systemImage: "gearshape", action: settings).labelStyle(.iconOnly).modifier(PanelButton(isMain: false)).buttonBorderShape(.circle).help("Settings")
         }
-        .padding(12)
+        .controlSize(.extraLarge)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+    }
+}
+
+private struct PanelButton: ViewModifier {
+    let isMain: Bool
+
+    func body(content: Content) -> some View {
+        if isMain {
+            content.buttonStyle(CapsuleButton())
+        } else if #available(macOS 26.0, *) {
+            content.buttonStyle(.glass)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
+}
+
+/// A wide button of macOS has small corners in a panel, whatever shape it is given.
+private struct CapsuleButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.body.weight(.medium)).foregroundStyle(.white).frame(height: 34)
+            .background(Color.accentColor.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
+            .contentShape(Capsule())
     }
 }

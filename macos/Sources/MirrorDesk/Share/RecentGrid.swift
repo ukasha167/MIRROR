@@ -11,7 +11,7 @@ final class RecentGrid: NSObject {
     static let most = 48
 
     private let center: ShareCenter
-    let view = NSView()
+    let view: NSView = FadedView()
     private let grid = NSCollectionView()
     private let note = NSTextField(wrappingLabelWithString: "")
     private(set) var files: [RecentFile] = []
@@ -189,5 +189,29 @@ extension RecentGrid: NSCollectionViewDataSource, NSCollectionViewDelegate {
         let promise = FilePromise(PhoneFile(file), center)
         promises.append(promise)
         return promise.provider
+    }
+}
+
+/// What scrolls out of it fades at the upper and lower end, because no line stands there.
+private final class FadedView: NSView {
+    private static let end: CGFloat = 14
+    private let fade = CAGradientLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        let (clear, full) = (CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1))
+        fade.colors = [clear, full, full, clear]
+        fade.actions = ["bounds": NSNull(), "position": NSNull(), "locations": NSNull()]
+        layer?.mask = fade
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        fade.frame = bounds
+        let end = Double(min(Self.end / max(bounds.height, 1), 0.5))
+        fade.locations = [0, end, 1 - end, 1].map { NSNumber(value: $0) }
     }
 }

@@ -3,13 +3,13 @@ import Combine
 
 /// Mirror's icon in the menu bar. While files move it is a ring with the percent in it. A click opens the panel.
 @MainActor
-final class StatusItem: NSObject, NSPopoverDelegate {
+final class StatusItem: NSObject {
     /// Also the name of the property below: key-value observing needs both to be the same.
     nonisolated static let key = "showsStatusItem"
 
     private let dock: DockController
     private var item: NSStatusItem?
-    private var popover: NSPopover?
+    private var sheet: GlassSheet?
     private var watchers: [AnyCancellable] = []
     private var drawn: (percent: Int, waits: Bool)?
     private static let plain = NSImage(systemSymbolName: "smartphone", accessibilityDescription: nil)
@@ -26,7 +26,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     private func show(_ isShown: Bool) {
         guard isShown != (item != nil) else { return }
         guard isShown else {
-            popover?.performClose(nil)
+            sheet?.close()
             if let item { NSStatusBar.system.removeStatusItem(item) }
             return item = nil
         }
@@ -88,21 +88,18 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     // MARK: - The panel
 
     @objc private func toggle() {
-        if let popover { return popover.performClose(nil) }
+        if let sheet { return sheet.close() }
         guard let button = item?.button else { return }
-        let popover = NSPopover()
-        popover.behavior = .transient
-        popover.delegate = self
-        popover.contentViewController = MenuPanel(dock) { [weak popover] in popover?.performClose(nil) }
-        self.popover = popover
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
-    }
-
-    /// The panel and its pictures go with it.
-    func popoverDidClose(_ notification: Notification) {
-        popover?.contentViewController = nil
-        popover = nil
+        let sheet = GlassSheet(MenuPanel(dock) { [weak self] in self?.sheet?.close() })
+        sheet.onClose = { [weak self] in
+            // The panel and its pictures go with it.
+            self?.sheet = nil
+            self?.item?.button?.highlight(false)
+        }
+        self.sheet = sheet
+        sheet.show(under: button)
+        // AppKit takes the highlight away when the click ends.
+        DispatchQueue.main.async { [weak self] in if self?.sheet != nil { self?.item?.button?.highlight(true) } }
     }
 }
 
