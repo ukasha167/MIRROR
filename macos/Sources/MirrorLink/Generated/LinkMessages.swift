@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 17
+    public static let minor: UInt8 = 18
 }
 
 /// The largest payload in bytes.
@@ -126,6 +126,25 @@ public enum QuickControl: UInt8, CaseIterable, Sendable {
     case volume = 6
 }
 
+public enum NotificationKind: UInt8, CaseIterable, Sendable {
+    case alert = 1
+    case call = 2
+    case liveUpdate = 3
+}
+
+public enum MediaAction: UInt8, CaseIterable, Sendable {
+    case play = 1
+    case pause = 2
+    case toggle = 3
+    case next = 4
+    case previous = 5
+}
+
+public enum CallAction: UInt8, CaseIterable, Sendable {
+    case decline = 1
+    case silence = 2
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -216,6 +235,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case getQuickSettings = 145
     case quickSettingsState = 146
     case setQuickSetting = 147
+    case watchContinuity = 148
+    case phoneNotification = 149
+    case notificationRemoved = 150
+    case notificationReply = 151
+    case notificationAction = 152
+    case dismissNotification = 153
+    case openNotification = 154
+    case nowPlaying = 155
+    case mediaCommand = 156
+    case callCommand = 157
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -307,6 +336,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .getQuickSettings: 17
         case .quickSettingsState: 17
         case .setQuickSetting: 17
+        case .watchContinuity: 18
+        case .phoneNotification: 18
+        case .notificationRemoved: 18
+        case .notificationReply: 18
+        case .notificationAction: 18
+        case .dismissNotification: 18
+        case .openNotification: 18
+        case .nowPlaying: 18
+        case .mediaCommand: 18
+        case .callCommand: 18
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -419,6 +458,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .getQuickSettings: .mac
         case .quickSettingsState: .phone
         case .setQuickSetting: .mac
+        case .watchContinuity: .mac
+        case .phoneNotification: .phone
+        case .notificationRemoved: .phone
+        case .notificationReply: .mac
+        case .notificationAction: .mac
+        case .dismissNotification: .mac
+        case .openNotification: .mac
+        case .nowPlaying: .phone
+        case .mediaCommand: .mac
+        case .callCommand: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -531,6 +580,16 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .getQuickSettings: .control
         case .quickSettingsState: .control
         case .setQuickSetting: .control
+        case .watchContinuity: .control
+        case .phoneNotification: .control
+        case .notificationRemoved: .control
+        case .notificationReply: .control
+        case .notificationAction: .control
+        case .dismissNotification: .control
+        case .openNotification: .control
+        case .nowPlaying: .control
+        case .mediaCommand: .control
+        case .callCommand: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -642,6 +701,16 @@ public enum LinkMessage: Sendable, Equatable {
     case getQuickSettings(GetQuickSettings)
     case quickSettingsState(QuickSettingsState)
     case setQuickSetting(SetQuickSetting)
+    case watchContinuity(WatchContinuity)
+    case phoneNotification(PhoneNotification)
+    case notificationRemoved(NotificationRemoved)
+    case notificationReply(NotificationReply)
+    case notificationAction(NotificationAction)
+    case dismissNotification(DismissNotification)
+    case openNotification(OpenNotification)
+    case nowPlaying(NowPlaying)
+    case mediaCommand(MediaCommand)
+    case callCommand(CallCommand)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -751,6 +820,16 @@ public enum LinkMessage: Sendable, Equatable {
         case .getQuickSettings: self = .getQuickSettings(GetQuickSettings(from: &reader))
         case .quickSettingsState: self = .quickSettingsState(try QuickSettingsState(from: &reader))
         case .setQuickSetting: self = .setQuickSetting(try SetQuickSetting(from: &reader))
+        case .watchContinuity: self = .watchContinuity(try WatchContinuity(from: &reader))
+        case .phoneNotification: self = .phoneNotification(try PhoneNotification(from: &reader))
+        case .notificationRemoved: self = .notificationRemoved(try NotificationRemoved(from: &reader))
+        case .notificationReply: self = .notificationReply(try NotificationReply(from: &reader))
+        case .notificationAction: self = .notificationAction(try NotificationAction(from: &reader))
+        case .dismissNotification: self = .dismissNotification(try DismissNotification(from: &reader))
+        case .openNotification: self = .openNotification(try OpenNotification(from: &reader))
+        case .nowPlaying: self = .nowPlaying(try NowPlaying(from: &reader))
+        case .mediaCommand: self = .mediaCommand(try MediaCommand(from: &reader))
+        case .callCommand: self = .callCommand(try CallCommand(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -862,6 +941,16 @@ public enum LinkMessage: Sendable, Equatable {
         case .getQuickSettings(let payload): payload
         case .quickSettingsState(let payload): payload
         case .setQuickSetting(let payload): payload
+        case .watchContinuity(let payload): payload
+        case .phoneNotification(let payload): payload
+        case .notificationRemoved(let payload): payload
+        case .notificationReply(let payload): payload
+        case .notificationAction(let payload): payload
+        case .dismissNotification(let payload): payload
+        case .openNotification(let payload): payload
+        case .nowPlaying(let payload): payload
+        case .mediaCommand(let payload): payload
+        case .callCommand(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -3103,6 +3192,292 @@ public struct SetQuickSetting: LinkPayload {
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.enumeration(control, "control")
         try writer.u8(value, "value")
+    }
+}
+
+public struct WatchContinuity: LinkPayload {
+    public static let type = LinkMessageType.watchContinuity
+    public var on: Bool
+
+    public init(on: Bool) {
+        self.on = on
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        on = try reader.bool("on")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(on, "on")
+    }
+}
+
+public struct PhoneNotification: LinkPayload {
+    public static let type = LinkMessageType.phoneNotification
+    public var key: String
+    public var app: String
+    public var appLabel: String
+    public var title: String
+    public var text: String
+    public var timestampMs: UInt64
+    public var kind: NotificationKind
+    public var clearable: Bool
+    public var replyLabel: String
+    public var actions: String
+    public var liveStatus: String
+    public var progress: UInt8
+    public var chronometerEndMs: UInt64
+    public var accentColor: UInt32
+    public var icon: Data
+    public var redacted: Bool
+    public var quiet: Bool
+
+    public init(key: String, app: String, appLabel: String, title: String, text: String, timestampMs: UInt64, kind: NotificationKind, clearable: Bool, replyLabel: String, actions: String, liveStatus: String, progress: UInt8, chronometerEndMs: UInt64, accentColor: UInt32, icon: Data, redacted: Bool, quiet: Bool) {
+        self.key = key
+        self.app = app
+        self.appLabel = appLabel
+        self.title = title
+        self.text = text
+        self.timestampMs = timestampMs
+        self.kind = kind
+        self.clearable = clearable
+        self.replyLabel = replyLabel
+        self.actions = actions
+        self.liveStatus = liveStatus
+        self.progress = progress
+        self.chronometerEndMs = chronometerEndMs
+        self.accentColor = accentColor
+        self.icon = icon
+        self.redacted = redacted
+        self.quiet = quiet
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+        app = try reader.string("app")
+        appLabel = try reader.string("appLabel")
+        title = try reader.string("title")
+        text = try reader.string("text")
+        timestampMs = try reader.u64("timestampMs")
+        kind = try reader.enumeration("kind")
+        clearable = try reader.bool("clearable")
+        replyLabel = try reader.string("replyLabel")
+        actions = try reader.string("actions")
+        liveStatus = try reader.string("liveStatus")
+        progress = try reader.u8("progress")
+        chronometerEndMs = try reader.u64("chronometerEndMs")
+        accentColor = try reader.u32("accentColor")
+        icon = try reader.bytes("icon")
+        redacted = try reader.bool("redacted")
+        quiet = try reader.bool("quiet")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+        try writer.string(app, "app")
+        try writer.string(appLabel, "appLabel")
+        try writer.string(title, "title")
+        try writer.string(text, "text")
+        try writer.u64(timestampMs, "timestampMs")
+        try writer.enumeration(kind, "kind")
+        try writer.bool(clearable, "clearable")
+        try writer.string(replyLabel, "replyLabel")
+        try writer.string(actions, "actions")
+        try writer.string(liveStatus, "liveStatus")
+        try writer.u8(progress, "progress")
+        try writer.u64(chronometerEndMs, "chronometerEndMs")
+        try writer.u32(accentColor, "accentColor")
+        try writer.bytes(icon, "icon")
+        try writer.bool(redacted, "redacted")
+        try writer.bool(quiet, "quiet")
+    }
+}
+
+public struct NotificationRemoved: LinkPayload {
+    public static let type = LinkMessageType.notificationRemoved
+    public var key: String
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+    }
+}
+
+public struct NotificationReply: LinkPayload {
+    public static let type = LinkMessageType.notificationReply
+    public var key: String
+    public var text: String
+
+    public init(key: String, text: String) {
+        self.key = key
+        self.text = text
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+        text = try reader.string("text")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+        try writer.string(text, "text")
+    }
+}
+
+public struct NotificationAction: LinkPayload {
+    public static let type = LinkMessageType.notificationAction
+    public var key: String
+    public var index: UInt8
+
+    public init(key: String, index: UInt8) {
+        self.key = key
+        self.index = index
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+        index = try reader.u8("index")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+        try writer.u8(index, "index")
+    }
+}
+
+public struct DismissNotification: LinkPayload {
+    public static let type = LinkMessageType.dismissNotification
+    public var key: String
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+    }
+}
+
+public struct OpenNotification: LinkPayload {
+    public static let type = LinkMessageType.openNotification
+    public var key: String
+    public var display: UInt32
+
+    public init(key: String, display: UInt32) {
+        self.key = key
+        self.display = display
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+        display = try reader.u32("display")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+        try writer.u32(display, "display")
+    }
+}
+
+public struct NowPlaying: LinkPayload {
+    public static let type = LinkMessageType.nowPlaying
+    public var active: Bool
+    public var playing: Bool
+    public var app: String
+    public var appLabel: String
+    public var title: String
+    public var artist: String
+    public var album: String
+    public var durationMs: UInt64
+    public var positionMs: UInt64
+    public var artwork: Data
+
+    public init(active: Bool, playing: Bool, app: String, appLabel: String, title: String, artist: String, album: String, durationMs: UInt64, positionMs: UInt64, artwork: Data) {
+        self.active = active
+        self.playing = playing
+        self.app = app
+        self.appLabel = appLabel
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.durationMs = durationMs
+        self.positionMs = positionMs
+        self.artwork = artwork
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        active = try reader.bool("active")
+        playing = try reader.bool("playing")
+        app = try reader.string("app")
+        appLabel = try reader.string("appLabel")
+        title = try reader.string("title")
+        artist = try reader.string("artist")
+        album = try reader.string("album")
+        durationMs = try reader.u64("durationMs")
+        positionMs = try reader.u64("positionMs")
+        artwork = try reader.bytes("artwork")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bool(active, "active")
+        try writer.bool(playing, "playing")
+        try writer.string(app, "app")
+        try writer.string(appLabel, "appLabel")
+        try writer.string(title, "title")
+        try writer.string(artist, "artist")
+        try writer.string(album, "album")
+        try writer.u64(durationMs, "durationMs")
+        try writer.u64(positionMs, "positionMs")
+        try writer.bytes(artwork, "artwork")
+    }
+}
+
+public struct MediaCommand: LinkPayload {
+    public static let type = LinkMessageType.mediaCommand
+    public var action: MediaAction
+
+    public init(action: MediaAction) {
+        self.action = action
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        action = try reader.enumeration("action")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(action, "action")
+    }
+}
+
+public struct CallCommand: LinkPayload {
+    public static let type = LinkMessageType.callCommand
+    public var key: String
+    public var action: CallAction
+
+    public init(key: String, action: CallAction) {
+        self.key = key
+        self.action = action
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+        action = try reader.enumeration("action")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+        try writer.enumeration(action, "action")
     }
 }
 

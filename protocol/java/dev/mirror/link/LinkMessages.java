@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 17;
+    public static final int MINOR = 18;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -315,6 +315,67 @@ public final class LinkMessages {
         }
     }
 
+    public enum NotificationKind {
+        ALERT(1),
+        CALL(2),
+        LIVE_UPDATE(3);
+
+        public final int value;
+
+        NotificationKind(int value) {
+            this.value = value;
+        }
+
+        static NotificationKind read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (NotificationKind known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("NotificationKind", field, value);
+        }
+    }
+
+    public enum MediaAction {
+        PLAY(1),
+        PAUSE(2),
+        TOGGLE(3),
+        NEXT(4),
+        PREVIOUS(5);
+
+        public final int value;
+
+        MediaAction(int value) {
+            this.value = value;
+        }
+
+        static MediaAction read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (MediaAction known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("MediaAction", field, value);
+        }
+    }
+
+    public enum CallAction {
+        DECLINE(1),
+        SILENCE(2);
+
+        public final int value;
+
+        CallAction(int value) {
+            this.value = value;
+        }
+
+        static CallAction read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (CallAction known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("CallAction", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -405,6 +466,16 @@ public final class LinkMessages {
         GET_QUICK_SETTINGS(145, 17, Side.MAC, Channel.CONTROL),
         QUICK_SETTINGS_STATE(146, 17, Side.PHONE, Channel.CONTROL),
         SET_QUICK_SETTING(147, 17, Side.MAC, Channel.CONTROL),
+        WATCH_CONTINUITY(148, 18, Side.MAC, Channel.CONTROL),
+        PHONE_NOTIFICATION(149, 18, Side.PHONE, Channel.CONTROL),
+        NOTIFICATION_REMOVED(150, 18, Side.PHONE, Channel.CONTROL),
+        NOTIFICATION_REPLY(151, 18, Side.MAC, Channel.CONTROL),
+        NOTIFICATION_ACTION(152, 18, Side.MAC, Channel.CONTROL),
+        DISMISS_NOTIFICATION(153, 18, Side.MAC, Channel.CONTROL),
+        OPEN_NOTIFICATION(154, 18, Side.MAC, Channel.CONTROL),
+        NOW_PLAYING(155, 18, Side.PHONE, Channel.CONTROL),
+        MEDIA_COMMAND(156, 18, Side.MAC, Channel.CONTROL),
+        CALL_COMMAND(157, 18, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -529,6 +600,16 @@ public final class LinkMessages {
                 case 145: return GET_QUICK_SETTINGS;
                 case 146: return QUICK_SETTINGS_STATE;
                 case 147: return SET_QUICK_SETTING;
+                case 148: return WATCH_CONTINUITY;
+                case 149: return PHONE_NOTIFICATION;
+                case 150: return NOTIFICATION_REMOVED;
+                case 151: return NOTIFICATION_REPLY;
+                case 152: return NOTIFICATION_ACTION;
+                case 153: return DISMISS_NOTIFICATION;
+                case 154: return OPEN_NOTIFICATION;
+                case 155: return NOW_PLAYING;
+                case 156: return MEDIA_COMMAND;
+                case 157: return CALL_COMMAND;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -642,6 +723,16 @@ public final class LinkMessages {
             case GET_QUICK_SETTINGS: return new GetQuickSettings();
             case QUICK_SETTINGS_STATE: return new QuickSettingsState(reader);
             case SET_QUICK_SETTING: return new SetQuickSetting(reader);
+            case WATCH_CONTINUITY: return new WatchContinuity(reader);
+            case PHONE_NOTIFICATION: return new PhoneNotification(reader);
+            case NOTIFICATION_REMOVED: return new NotificationRemoved(reader);
+            case NOTIFICATION_REPLY: return new NotificationReply(reader);
+            case NOTIFICATION_ACTION: return new NotificationAction(reader);
+            case DISMISS_NOTIFICATION: return new DismissNotification(reader);
+            case OPEN_NOTIFICATION: return new OpenNotification(reader);
+            case NOW_PLAYING: return new NowPlaying(reader);
+            case MEDIA_COMMAND: return new MediaCommand(reader);
+            case CALL_COMMAND: return new CallCommand(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4210,6 +4301,451 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.SET_QUICK_SETTING, control, value);
+        }
+    }
+
+    public static final class WatchContinuity implements LinkMessage {
+        public final boolean on;
+
+        public WatchContinuity(boolean on) {
+            this.on = on;
+        }
+
+        WatchContinuity(PayloadReader reader) throws LinkException {
+            on = reader.bool("on");
+        }
+
+        @Override public Type type() {
+            return Type.WATCH_CONTINUITY;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(on, "on");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof WatchContinuity)) return false;
+            WatchContinuity other = (WatchContinuity) object;
+            return on == other.on;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.WATCH_CONTINUITY, on);
+        }
+    }
+
+    public static final class PhoneNotification implements LinkMessage {
+        public final String key;
+        public final String app;
+        public final String appLabel;
+        public final String title;
+        public final String text;
+        public final long timestampMs;
+        public final NotificationKind kind;
+        public final boolean clearable;
+        public final String replyLabel;
+        public final String actions;
+        public final String liveStatus;
+        public final int progress;
+        public final long chronometerEndMs;
+        public final long accentColor;
+        public final byte[] icon;
+        public final boolean redacted;
+        public final boolean quiet;
+
+        public PhoneNotification(String key, String app, String appLabel, String title, String text, long timestampMs, NotificationKind kind, boolean clearable, String replyLabel, String actions, String liveStatus, int progress, long chronometerEndMs, long accentColor, byte[] icon, boolean redacted, boolean quiet) {
+            this.key = key;
+            this.app = app;
+            this.appLabel = appLabel;
+            this.title = title;
+            this.text = text;
+            this.timestampMs = timestampMs;
+            this.kind = kind;
+            this.clearable = clearable;
+            this.replyLabel = replyLabel;
+            this.actions = actions;
+            this.liveStatus = liveStatus;
+            this.progress = progress;
+            this.chronometerEndMs = chronometerEndMs;
+            this.accentColor = accentColor;
+            this.icon = icon;
+            this.redacted = redacted;
+            this.quiet = quiet;
+        }
+
+        PhoneNotification(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+            app = reader.string("app");
+            appLabel = reader.string("appLabel");
+            title = reader.string("title");
+            text = reader.string("text");
+            timestampMs = reader.u64("timestampMs");
+            kind = NotificationKind.read(reader, "kind");
+            clearable = reader.bool("clearable");
+            replyLabel = reader.string("replyLabel");
+            actions = reader.string("actions");
+            liveStatus = reader.string("liveStatus");
+            progress = reader.u8("progress");
+            chronometerEndMs = reader.u64("chronometerEndMs");
+            accentColor = reader.u32("accentColor");
+            icon = reader.bytes("icon");
+            redacted = reader.bool("redacted");
+            quiet = reader.bool("quiet");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_NOTIFICATION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+            writer.string(app, "app");
+            writer.string(appLabel, "appLabel");
+            writer.string(title, "title");
+            writer.string(text, "text");
+            writer.u64(timestampMs, "timestampMs");
+            writer.u8(kind.value, "kind");
+            writer.bool(clearable, "clearable");
+            writer.string(replyLabel, "replyLabel");
+            writer.string(actions, "actions");
+            writer.string(liveStatus, "liveStatus");
+            writer.u8(progress, "progress");
+            writer.u64(chronometerEndMs, "chronometerEndMs");
+            writer.u32(accentColor, "accentColor");
+            writer.bytes(icon, "icon");
+            writer.bool(redacted, "redacted");
+            writer.bool(quiet, "quiet");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneNotification)) return false;
+            PhoneNotification other = (PhoneNotification) object;
+            return Objects.equals(key, other.key)
+                && Objects.equals(app, other.app)
+                && Objects.equals(appLabel, other.appLabel)
+                && Objects.equals(title, other.title)
+                && Objects.equals(text, other.text)
+                && timestampMs == other.timestampMs
+                && Objects.equals(kind, other.kind)
+                && clearable == other.clearable
+                && Objects.equals(replyLabel, other.replyLabel)
+                && Objects.equals(actions, other.actions)
+                && Objects.equals(liveStatus, other.liveStatus)
+                && progress == other.progress
+                && chronometerEndMs == other.chronometerEndMs
+                && accentColor == other.accentColor
+                && Arrays.equals(icon, other.icon)
+                && redacted == other.redacted
+                && quiet == other.quiet;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_NOTIFICATION, key, app, appLabel, title, text, timestampMs, kind, clearable, replyLabel, actions, liveStatus, progress, chronometerEndMs, accentColor, Arrays.hashCode(icon), redacted, quiet);
+        }
+    }
+
+    public static final class NotificationRemoved implements LinkMessage {
+        public final String key;
+
+        public NotificationRemoved(String key) {
+            this.key = key;
+        }
+
+        NotificationRemoved(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+        }
+
+        @Override public Type type() {
+            return Type.NOTIFICATION_REMOVED;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof NotificationRemoved)) return false;
+            NotificationRemoved other = (NotificationRemoved) object;
+            return Objects.equals(key, other.key);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.NOTIFICATION_REMOVED, key);
+        }
+    }
+
+    public static final class NotificationReply implements LinkMessage {
+        public final String key;
+        public final String text;
+
+        public NotificationReply(String key, String text) {
+            this.key = key;
+            this.text = text;
+        }
+
+        NotificationReply(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+            text = reader.string("text");
+        }
+
+        @Override public Type type() {
+            return Type.NOTIFICATION_REPLY;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+            writer.string(text, "text");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof NotificationReply)) return false;
+            NotificationReply other = (NotificationReply) object;
+            return Objects.equals(key, other.key)
+                && Objects.equals(text, other.text);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.NOTIFICATION_REPLY, key, text);
+        }
+    }
+
+    public static final class NotificationAction implements LinkMessage {
+        public final String key;
+        public final int index;
+
+        public NotificationAction(String key, int index) {
+            this.key = key;
+            this.index = index;
+        }
+
+        NotificationAction(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+            index = reader.u8("index");
+        }
+
+        @Override public Type type() {
+            return Type.NOTIFICATION_ACTION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+            writer.u8(index, "index");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof NotificationAction)) return false;
+            NotificationAction other = (NotificationAction) object;
+            return Objects.equals(key, other.key)
+                && index == other.index;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.NOTIFICATION_ACTION, key, index);
+        }
+    }
+
+    public static final class DismissNotification implements LinkMessage {
+        public final String key;
+
+        public DismissNotification(String key) {
+            this.key = key;
+        }
+
+        DismissNotification(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+        }
+
+        @Override public Type type() {
+            return Type.DISMISS_NOTIFICATION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof DismissNotification)) return false;
+            DismissNotification other = (DismissNotification) object;
+            return Objects.equals(key, other.key);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.DISMISS_NOTIFICATION, key);
+        }
+    }
+
+    public static final class OpenNotification implements LinkMessage {
+        public final String key;
+        public final long display;
+
+        public OpenNotification(String key, long display) {
+            this.key = key;
+            this.display = display;
+        }
+
+        OpenNotification(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+            display = reader.u32("display");
+        }
+
+        @Override public Type type() {
+            return Type.OPEN_NOTIFICATION;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+            writer.u32(display, "display");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof OpenNotification)) return false;
+            OpenNotification other = (OpenNotification) object;
+            return Objects.equals(key, other.key)
+                && display == other.display;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.OPEN_NOTIFICATION, key, display);
+        }
+    }
+
+    public static final class NowPlaying implements LinkMessage {
+        public final boolean active;
+        public final boolean playing;
+        public final String app;
+        public final String appLabel;
+        public final String title;
+        public final String artist;
+        public final String album;
+        public final long durationMs;
+        public final long positionMs;
+        public final byte[] artwork;
+
+        public NowPlaying(boolean active, boolean playing, String app, String appLabel, String title, String artist, String album, long durationMs, long positionMs, byte[] artwork) {
+            this.active = active;
+            this.playing = playing;
+            this.app = app;
+            this.appLabel = appLabel;
+            this.title = title;
+            this.artist = artist;
+            this.album = album;
+            this.durationMs = durationMs;
+            this.positionMs = positionMs;
+            this.artwork = artwork;
+        }
+
+        NowPlaying(PayloadReader reader) throws LinkException {
+            active = reader.bool("active");
+            playing = reader.bool("playing");
+            app = reader.string("app");
+            appLabel = reader.string("appLabel");
+            title = reader.string("title");
+            artist = reader.string("artist");
+            album = reader.string("album");
+            durationMs = reader.u64("durationMs");
+            positionMs = reader.u64("positionMs");
+            artwork = reader.bytes("artwork");
+        }
+
+        @Override public Type type() {
+            return Type.NOW_PLAYING;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bool(active, "active");
+            writer.bool(playing, "playing");
+            writer.string(app, "app");
+            writer.string(appLabel, "appLabel");
+            writer.string(title, "title");
+            writer.string(artist, "artist");
+            writer.string(album, "album");
+            writer.u64(durationMs, "durationMs");
+            writer.u64(positionMs, "positionMs");
+            writer.bytes(artwork, "artwork");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof NowPlaying)) return false;
+            NowPlaying other = (NowPlaying) object;
+            return active == other.active
+                && playing == other.playing
+                && Objects.equals(app, other.app)
+                && Objects.equals(appLabel, other.appLabel)
+                && Objects.equals(title, other.title)
+                && Objects.equals(artist, other.artist)
+                && Objects.equals(album, other.album)
+                && durationMs == other.durationMs
+                && positionMs == other.positionMs
+                && Arrays.equals(artwork, other.artwork);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.NOW_PLAYING, active, playing, app, appLabel, title, artist, album, durationMs, positionMs, Arrays.hashCode(artwork));
+        }
+    }
+
+    public static final class MediaCommand implements LinkMessage {
+        public final MediaAction action;
+
+        public MediaCommand(MediaAction action) {
+            this.action = action;
+        }
+
+        MediaCommand(PayloadReader reader) throws LinkException {
+            action = MediaAction.read(reader, "action");
+        }
+
+        @Override public Type type() {
+            return Type.MEDIA_COMMAND;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(action.value, "action");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof MediaCommand)) return false;
+            MediaCommand other = (MediaCommand) object;
+            return Objects.equals(action, other.action);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.MEDIA_COMMAND, action);
+        }
+    }
+
+    public static final class CallCommand implements LinkMessage {
+        public final String key;
+        public final CallAction action;
+
+        public CallCommand(String key, CallAction action) {
+            this.key = key;
+            this.action = action;
+        }
+
+        CallCommand(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+            action = CallAction.read(reader, "action");
+        }
+
+        @Override public Type type() {
+            return Type.CALL_COMMAND;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+            writer.u8(action.value, "action");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof CallCommand)) return false;
+            CallCommand other = (CallCommand) object;
+            return Objects.equals(key, other.key)
+                && Objects.equals(action, other.action);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CALL_COMMAND, key, action);
         }
     }
 

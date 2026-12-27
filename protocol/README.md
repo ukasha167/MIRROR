@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.17
+# Mirror link protocol, version 1.18
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -297,6 +297,21 @@ New in 1.17. Lets the Mac read and toggle the phone's quick settings while the p
 - For toggles (`wifi`, `bluetooth`, `doNotDisturb`, `flashlight`): `0` is off, `1` is on, and `255` means unknown or unavailable.
 - For sliders (`brightness`, `volume`): `0` to `100` in per cent, and `255` means unknown or unavailable.
 - `SetQuickSetting` with a value outside those ranges (`> 1` for a toggle, `> 100` for a slider) is a protocol error (`malformedMessage`).
+
+## Notifications, media, calls and Live Updates
+
+New in 1.18. These messages belong to no session, so they work without an open phone window. A helper of version 1.17 skips `WatchContinuity` and the command messages, so the Mac checks `Welcome.minor` first.
+
+- **`WatchContinuity`** turns streaming on or off. When `on` is true, the helper binds Mirror's Android app and sends current notifications, active Live Updates, incoming calls and, last, media playback. That `NowPlaying` ends the list, also when nothing plays: a key that did not come before it is gone from the phone.
+- **`PhoneNotification`** describes an alert, incoming call (`kind = call`) or Live Update (`kind = liveUpdate`). `actions` lists up to 3 non-reply button labels separated by `\n`. `progress` is 0 to 100 or 255 when absent. `icon` is a PNG of at most 32 KiB. `redacted` is true when Android hid sensitive content (such as an unapproved OTP notification). `quiet` is true when the phone itself made no sound for it.
+- **`NotificationRemoved`** removes a previously posted notification, call banner or Live Update by `key`.
+- **`NotificationReply`** sends inline RemoteInput text for `key`.
+- **`NotificationAction`** invokes non-reply action `index` (0 to 2) for `key`.
+- **`DismissNotification`** dismisses `key` on the phone (two-way dismiss).
+- **`OpenNotification`** opens `key`'s intent on `display` (or on the phone when `display` is 0).
+- **`NowPlaying`** reports the active media session (`active = false` clears it). `artwork` is JPEG or PNG of at most 64 KiB.
+- **`MediaCommand`** sends `play`, `pause`, `toggle`, `next` or `previous` to the phone's active media controller.
+- **`CallCommand`** sends `decline` or `silence` for an incoming call `key`. The helper stops the ringer itself, as the volume key does, and leaves the ringer volume alone.
 
 ## Files
 
