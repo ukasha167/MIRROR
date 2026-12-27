@@ -244,7 +244,7 @@ public final class ShareCenter {
             lists.removeValue(forKey: list.request)?.resume(returning: list.outcome == .done ? files : nil)
         case .thumbnail(let picture):
             pictures.removeValue(forKey: picture.request)?.resume(returning: picture.jpeg.isEmpty ? nil : picture.jpeg)
-        case .phoneNotification, .notificationRemoved, .nowPlaying:
+        case .phoneNotification, .notificationRemoved, .nowPlaying, .callState, .callerVoice:
             onContinuity(message)
         default: break
         }

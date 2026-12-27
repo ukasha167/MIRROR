@@ -4,14 +4,15 @@ import MirrorRenderer
 import SwiftUI
 
 /// Floating macOS 27 Liquid Glass incoming call banner positioned at the top-right corner.
-/// Taking the call on the Mac is out of scope; offers tactile Silence and Decline buttons.
+/// Offers Answer, Silence and Decline, and then stays for the call that the user took here.
 @MainActor
 final class CallBannerPanel: NSPanel {
     private static let corner: CGFloat = 28
-    private static let width: CGFloat = 348
+    private static let width: CGFloat = 372
     private static let margin: CGFloat = 14
 
     var onAction: ((String, CallAction) -> Void)?
+    var onAnswer: ((IncomingCallItem) -> Void)?
     private var currentKey: String?
 
     init() {
@@ -33,12 +34,19 @@ final class CallBannerPanel: NSPanel {
     override var canBecomeKey: Bool { false }
 
     func show(_ call: IncomingCallItem) {
-        currentKey = call.key
-        let view = CallBannerView(
+        present(call.key, CallBannerView(
             call: call,
+            onAnswer: { [weak self] in self?.onAnswer?(call) },
             onSilence: { [weak self] in self?.onAction?(call.key, .silence) },
             onDecline: { [weak self] in self?.onAction?(call.key, .decline) }
-        )
+        ))
+    }
+
+    func show(_ call: IncomingCallItem, in calls: MacCalls) { present(call.key, ActiveCallView(call: call, calls: calls)) }
+
+    private func present(_ key: String, _ view: some View) {
+        let isNew = currentKey == nil
+        currentKey = key
         let host = NSHostingView(rootView: view)
         host.safeAreaRegions = []
         let wrapped = Self.wrapGlass(host)
@@ -52,6 +60,8 @@ final class CallBannerPanel: NSPanel {
             width: size.width,
             height: size.height
         )
+        // From the ringing call to the taken one the panel stays where it is.
+        guard isNew else { return setFrame(target, display: true) }
         let start = MotionSettings.reducesMotion ? target : target.offsetBy(dx: 18, dy: 0)
         setFrame(start, display: true)
         alphaValue = 0
@@ -71,7 +81,7 @@ final class CallBannerPanel: NSPanel {
             ctx.duration = 0.16
             animator().alphaValue = 0
         } completionHandler: { [weak self] in
-            MainActor.assumeIsolated { self?.orderOut(nil) }
+            MainActor.assumeIsolated { if self?.currentKey == nil { self?.orderOut(nil) } }
         }
     }
 
@@ -107,6 +117,7 @@ final class CallBannerPanel: NSPanel {
 
 struct CallBannerView: View {
     let call: IncomingCallItem
+    let onAnswer: () -> Void
     let onSilence: () -> Void
     let onDecline: () -> Void
     @State private var pulse = false
@@ -128,27 +139,9 @@ struct CallBannerView: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 6)
             HStack(spacing: 8) {
-                Button(action: onSilence) {
-                    Image(systemName: "bell.slash.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 38, height: 38)
-                        .background(Color.primary.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help(words("Silence"))
-                .accessibilityLabel(words("Silence"))
-
-                Button(action: onDecline) {
-                    Image(systemName: "phone.down.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Color.red, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help(words("Decline"))
-                .accessibilityLabel(words("Decline"))
+                CallButton(symbol: "bell.slash.fill", name: words("Silence"), action: onSilence)
+                CallButton(symbol: "phone.down.fill", name: words("Decline"), fill: .red, action: onDecline)
+                CallButton(symbol: "phone.fill", name: words("Answer"), fill: .green, action: onAnswer)
             }
         }
         .padding(.horizontal, 16)
@@ -174,22 +167,7 @@ struct CallBannerView: View {
                 .fill(Color.green.opacity(pulse ? 0.28 : 0.14))
                 .frame(width: 46, height: 46)
                 .scaleEffect(pulse ? 1.08 : 1.0)
-            if !call.icon.isEmpty, let image = NSImage(data: call.icon) {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: 38, height: 38)
-                    .clipShape(Circle())
-            } else {
-                Circle()
-                    .fill(Color.green)
-                    .frame(width: 38, height: 38)
-                    .overlay(
-                        Image(systemName: "phone.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                    )
-            }
+            CallAvatar(icon: call.icon)
         }
     }
 }

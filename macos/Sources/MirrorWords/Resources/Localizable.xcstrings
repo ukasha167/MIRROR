@@ -571,6 +571,16 @@
         }
       }
     },
+    "Allow the microphone for Mirror in System Settings, Privacy.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "سسٹم سیٹنگز کے پرائیویسی حصے میں مرر کو مائیکروفون کی اجازت دیں۔"
+          }
+        }
+      }
+    },
     "Always Show Toolbar": {
       "localizations": {
         "ur": {
@@ -617,6 +627,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "آپ کے فون کی جگہ کسی اور آلے نے جواب دیا۔"
+          }
+        }
+      }
+    },
+    "Answer": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جواب دیں"
           }
         }
       }
@@ -767,6 +787,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "کیفے، ہوٹل اور دفاتر اکثر اپنے Wi-Fi میں دو آلات کو ایک دوسرے تک نہیں پہنچنے دیتے۔ Mirror اسے بدل نہیں سکتا۔\n\nکیبل لگائیں، یا فون کا ہاٹ سپاٹ آن کر کے اس Mac کو اس سے جوڑیں۔"
+          }
+        }
+      }
+    },
+    "Call ended": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کال ختم ہو گئی"
           }
         }
       }
@@ -1471,6 +1501,16 @@
         }
       }
     },
+    "Hang Up": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کال ختم کریں"
+          }
+        }
+      }
+    },
     "Help": {
       "localizations": {
         "ur": {
@@ -1977,6 +2017,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "دائیں لے جائیں"
+          }
+        }
+      }
+    },
+    "Mute": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مائیک بند کریں"
           }
         }
       }
@@ -2801,6 +2851,16 @@
         }
       }
     },
+    "Ring for incoming calls": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "آنے والی کال پر گھنٹی بجائیں"
+          }
+        }
+      }
+    },
     "Same as this Mac": {
       "localizations": {
         "ur": {
@@ -3277,6 +3337,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ایپ فون پر نہیں کھلی۔ فون ان لاک کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The call is on your phone. Talk there.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کال آپ کے فون پر ہے۔ وہاں بات کریں۔"
           }
         }
       }
@@ -4027,6 +4097,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "اپنا فون ایک بار ان لاک کریں"
+          }
+        }
+      }
+    },
+    "Unmute": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "مائیک کھولیں"
           }
         }
       }

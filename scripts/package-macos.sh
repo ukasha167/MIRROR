@@ -90,6 +90,8 @@ cat > $APP/Contents/Info.plist <<PLIST
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Mirror sends your voice to the phone while you talk in a call that you answered on this Mac.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Mirror finds and shows your phone on the local network.</string>
 </dict>

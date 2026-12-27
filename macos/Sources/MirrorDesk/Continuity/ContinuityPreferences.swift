@@ -8,12 +8,13 @@ public final class ContinuityPreferences: ObservableObject {
     public static let notificationsKey = "Continuity.notifications"
     public static let otpHelperKey = "Continuity.otpHelper"
     public static let callBannerKey = "Continuity.callBanner"
+    static let callRingKey = "Continuity.callRing"
     public static let liveUpdatesKey = "Continuity.liveUpdates"
     public static let nowPlayingKey = "Continuity.nowPlaying"
     public static let appRecordsKey = "Continuity.appRecords"
 
     public static let allKeys = [
-        notificationsKey, otpHelperKey, callBannerKey, liveUpdatesKey, nowPlayingKey, appRecordsKey,
+        notificationsKey, otpHelperKey, callBannerKey, callRingKey, liveUpdatesKey, nowPlayingKey, appRecordsKey,
     ]
 
     private let defaults: UserDefaults
@@ -26,6 +27,9 @@ public final class ContinuityPreferences: ObservableObject {
     }
     @Published public var callBannerEnabled: Bool {
         didSet { defaults.set(callBannerEnabled, forKey: Self.callBannerKey) }
+    }
+    @Published var callRingEnabled: Bool {
+        didSet { defaults.set(callRingEnabled, forKey: Self.callRingKey) }
     }
     @Published public var liveUpdatesEnabled: Bool {
         didSet { defaults.set(liveUpdatesEnabled, forKey: Self.liveUpdatesKey) }
@@ -40,6 +44,7 @@ public final class ContinuityPreferences: ObservableObject {
         notificationsEnabled = defaults.object(forKey: Self.notificationsKey) as? Bool ?? true
         otpHelperEnabled = defaults.object(forKey: Self.otpHelperKey) as? Bool ?? true
         callBannerEnabled = defaults.object(forKey: Self.callBannerKey) as? Bool ?? true
+        callRingEnabled = defaults.object(forKey: Self.callRingKey) as? Bool ?? true
         liveUpdatesEnabled = defaults.object(forKey: Self.liveUpdatesKey) as? Bool ?? true
         nowPlayingEnabled = defaults.object(forKey: Self.nowPlayingKey) as? Bool ?? true
         records = Self.loadRecords(from: defaults)
@@ -95,6 +100,7 @@ public final class ContinuityPreferences: ObservableObject {
         notificationsEnabled = true
         otpHelperEnabled = true
         callBannerEnabled = true
+        callRingEnabled = true
         liveUpdatesEnabled = true
         nowPlayingEnabled = true
         records = [:]

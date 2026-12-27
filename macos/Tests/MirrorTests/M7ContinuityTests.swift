@@ -73,7 +73,7 @@ struct M7ContinuityTests {
         var sent: [LinkMessage] = []
         var opened: (String, String)?
 
-        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: media)
+        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: media, ring: SilentRing())
         center.send = { payloads in
             for payload in payloads {
                 if let msg = try? FrameReader.decodeOne(payload) { sent.append(msg) }
@@ -118,7 +118,7 @@ struct M7ContinuityTests {
     func perAppPreferences() throws {
         let prefs = try makePreferences()
         let delivery = FakeDelivery()
-        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: FakeNowPlaying())
+        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
 
         center.received(.phoneNotification(sampleNotification(key: "a1", app: "com.mail", appLabel: "Mail")))
         center.received(.phoneNotification(sampleNotification(key: "w1", app: "com.whatsapp", appLabel: "WhatsApp")))
@@ -148,6 +148,7 @@ struct M7ContinuityTests {
             preferences: prefs,
             notifications: delivery,
             nowPlayingSink: FakeNowPlaying(),
+            ring: SilentRing(),
             copyToPasteboard: { copiedCode = $0 }
         )
         center.onOpenOnPhone = { openPhoneKey = $0 }
@@ -184,7 +185,7 @@ struct M7ContinuityTests {
         let delivery = FakeDelivery()
         let media = FakeNowPlaying()
         var sent: [LinkMessage] = []
-        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: media)
+        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: media, ring: SilentRing())
         center.send = { payloads in
             for payload in payloads {
                 if let msg = try? FrameReader.decodeOne(payload) { sent.append(msg) }
@@ -242,7 +243,7 @@ struct M7ContinuityTests {
     func listAfterAConnection() throws {
         let delivery = FakeDelivery()
         let prefs = try makePreferences()
-        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: FakeNowPlaying())
+        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
         let stays = sampleNotification(key: "stays", age: 600)
         center.connected()
         center.received(.phoneNotification(stays))
@@ -265,7 +266,7 @@ struct M7ContinuityTests {
     @Test("What is silent on the phone is silent on the Mac")
     func quietNotifications() throws {
         let delivery = FakeDelivery()
-        let center = ContinuityCenter(preferences: try makePreferences(), notifications: delivery, nowPlayingSink: FakeNowPlaying())
+        let center = ContinuityCenter(preferences: try makePreferences(), notifications: delivery, nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
         center.received(.phoneNotification(sampleNotification(key: "a")))
         center.received(.phoneNotification(sampleNotification(key: "b", quiet: true)))
         #expect(delivery.quiet == [false, true])
@@ -273,7 +274,7 @@ struct M7ContinuityTests {
 
     @Test("An answered call takes the banner away, and a silenced one does not bring it back")
     func callBannerEnds() throws {
-        let center = ContinuityCenter(preferences: try makePreferences(), notifications: FakeDelivery(), nowPlayingSink: FakeNowPlaying())
+        let center = ContinuityCenter(preferences: try makePreferences(), notifications: FakeDelivery(), nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
         center.received(.phoneNotification(sampleNotification(key: "c", kind: .call)))
         #expect(center.incomingCall != nil)
         center.received(.phoneNotification(sampleNotification(key: "c", kind: .liveUpdate)))
@@ -291,7 +292,7 @@ struct M7ContinuityTests {
 
     @Test("The first Live Update gets its place in the menu bar, and loses it")
     func liveUpdateBarFollows() async throws {
-        let center = ContinuityCenter(preferences: try makePreferences(), notifications: FakeDelivery(), nowPlayingSink: FakeNowPlaying())
+        let center = ContinuityCenter(preferences: try makePreferences(), notifications: FakeDelivery(), nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
         let bar = LiveUpdateBar(continuity: center) { _ in }
         defer { bar.stop() }
         center.received(.phoneNotification(sampleNotification(key: "ride", kind: .liveUpdate, liveStatus: "4 min")))

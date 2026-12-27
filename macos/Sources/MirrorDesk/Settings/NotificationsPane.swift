@@ -31,6 +31,8 @@ struct NotificationsPane: View {
             Section {
                 Toggle(words("One-time code copy helper"), isOn: $preferences.otpHelperEnabled)
                 Toggle(words("Incoming call banner"), isOn: $preferences.callBannerEnabled)
+                Toggle(words("Ring for incoming calls"), isOn: $preferences.callRingEnabled)
+                    .disabled(!preferences.callBannerEnabled)
                 Toggle(words("Live Updates in the menu bar"), isOn: $preferences.liveUpdatesEnabled)
                 Toggle(words("Now Playing and media keys"), isOn: $preferences.nowPlayingEnabled)
             } footer: {

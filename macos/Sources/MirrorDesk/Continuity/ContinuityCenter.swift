@@ -16,12 +16,16 @@ public final class ContinuityCenter: ObservableObject {
 
     @Published public private(set) var alerts: [PhoneNoticeItem] = []
     @Published public private(set) var nowPlaying: NowPlayingItem?
-    @Published public private(set) var incomingCall: IncomingCallItem?
+    @Published public private(set) var incomingCall: IncomingCallItem? {
+        didSet { if incomingCall?.key != oldValue?.key { ringForCall() } }
+    }
+    let calls: MacCalls
+    private let ring: any CallRinging
     @Published public private(set) var liveUpdates: [LiveUpdateItem] = []
     @Published public private(set) var activeOTP: OTPEvent?
 
     /// Sends link 1.18 messages over `ShareCenter`'s sessionless control channel.
-    public var send: ([any LinkPayload]) -> Void = { _ in }
+    public var send: ([any LinkPayload]) -> Void = { _ in } { didSet { calls.send = send } }
     /// Opens Mirror's window and navigates to the notification's app/content.
     public var onOpenNotification: ((String, String) -> Void)?
     /// Opens a notification directly on the phone's own screen (Spike S6 fallback for redacted OTPs).
@@ -38,10 +42,14 @@ public final class ContinuityCenter: ObservableObject {
     private var otpExpiryTask: Task<Void, Never>?
     private var prefWatchers: [AnyCancellable] = []
 
-    public init(
+    public convenience init() { self.init(preferences: ContinuityPreferences()) }
+
+    init(
         preferences: ContinuityPreferences = ContinuityPreferences(),
         notifications: any NotificationDelivery = SystemNotificationDelivery(),
         nowPlayingSink: any NowPlayingSink = SystemNowPlayingSink(),
+        calls: MacCalls = MacCalls(),
+        ring: any CallRinging = CallRing(),
         otpExtractor: OTPExtractor = OTPExtractor(),
         copyToPasteboard: @escaping (String) -> Void = { code in
             NSPasteboard.general.clearContents()
@@ -52,6 +60,7 @@ public final class ContinuityCenter: ObservableObject {
         self.preferences = preferences
         self.notifications = notifications
         self.nowPlayingSink = nowPlayingSink
+        (self.calls, self.ring) = (calls, ring)
         self.otpExtractor = otpExtractor
         self.copyToPasteboard = copyToPasteboard
         self.now = now
@@ -80,11 +89,13 @@ public final class ContinuityCenter: ObservableObject {
     public func connected() {
         listed = []
         send([WatchContinuity(on: true)])
+        calls.connected()
     }
 
     public func disconnected() {
         listed = nil
         answeredCall = nil
+        calls.disconnected()
         nowPlaying = nil
         nowPlayingSink.update(nil)
         incomingCall = nil
@@ -113,6 +124,8 @@ public final class ContinuityCenter: ObservableObject {
         case .nowPlaying(let media):
             handleNowPlaying(media)
             endList()
+        case .callState(let state): calls.received(state.phase)
+        case .callerVoice(let voice): calls.heard(voice.pcm)
         default:
             break
         }
@@ -139,7 +152,7 @@ public final class ContinuityCenter: ObservableObject {
 
         switch item.kind {
         case .call:
-            guard preferences.callBannerEnabled, answeredCall != item.key else { return }
+            guard preferences.callBannerEnabled, answeredCall != item.key, calls.active == nil else { return }
             incomingCall = IncomingCallItem(notice: item)
             onStateChange?()
 
@@ -168,6 +181,7 @@ public final class ContinuityCenter: ObservableObject {
         notifications.remove(key: key)
         if incomingCall?.key == key { incomingCall = nil }
         if answeredCall == key { answeredCall = nil }
+        calls.removed(key)
         liveUpdates.removeAll { $0.key == key }
         onStateChange?()
     }
@@ -257,6 +271,17 @@ public final class ContinuityCenter: ObservableObject {
             incomingCall = nil
             onStateChange?()
         }
+    }
+
+    func answer(_ call: IncomingCallItem) {
+        answeredCall = call.key
+        incomingCall = nil
+        calls.answer(call)
+        onStateChange?()
+    }
+
+    private func ringForCall() {
+        if incomingCall != nil, preferences.callRingEnabled { ring.start() } else { ring.stop() }
     }
 
     public func copyOTP(_ event: OTPEvent) {

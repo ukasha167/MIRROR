@@ -19,6 +19,7 @@ extension DockController {
         calls.onAction = { [weak continuity] key, action in
             continuity?.sendCall(key: key, action: action)
         }
+        calls.onAnswer = { [weak continuity] in continuity?.answer($0) }
         callBanner = calls
 
         let otp = OTPBannerPanel()
@@ -30,8 +31,11 @@ extension DockController {
             self?.openFromNotification(key: update.key, package: update.app)
         }
 
-        continuity.$incomingCall.sink { [weak self] call in
-            if let call {
+        let taken = continuity.calls
+        continuity.$incomingCall.combineLatest(taken.$active.map { $0?.call }.removeDuplicates()).sink { [weak self] call, active in
+            if let active {
+                self?.callBanner?.show(active, in: taken)
+            } else if let call {
                 self?.callBanner?.show(call)
             } else {
                 self?.callBanner?.hide()
@@ -41,7 +45,7 @@ extension DockController {
         continuity.$activeOTP.sink { [weak self] event in
             guard let self else { return }
             if let event, !event.isExpired(), continuity.preferences.otpHelperEnabled {
-                self.otpBanner?.show(event, belowCallBanner: continuity.incomingCall != nil)
+                self.otpBanner?.show(event, belowCallBanner: continuity.incomingCall != nil || continuity.calls.active != nil)
             } else {
                 self.otpBanner?.hide()
             }
