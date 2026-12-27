@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 18;
+    public static final int MINOR = 19;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -376,6 +376,27 @@ public final class LinkMessages {
         }
     }
 
+    public enum CallPhase {
+        CONNECTING(1),
+        TALKING(2),
+        ENDED(3),
+        FAILED(4);
+
+        public final int value;
+
+        CallPhase(int value) {
+            this.value = value;
+        }
+
+        static CallPhase read(PayloadReader reader, String field) throws LinkException {
+            int value = reader.u8(field);
+            for (CallPhase known : values()) {
+                if (known.value == value) return known;
+            }
+            throw reader.unknownValue("CallPhase", field, value);
+        }
+    }
+
     public enum Type {
         HELLO(1, 0, Side.MAC, null),
         WELCOME(2, 0, Side.PHONE, null),
@@ -476,6 +497,11 @@ public final class LinkMessages {
         NOW_PLAYING(155, 18, Side.PHONE, Channel.CONTROL),
         MEDIA_COMMAND(156, 18, Side.MAC, Channel.CONTROL),
         CALL_COMMAND(157, 18, Side.MAC, Channel.CONTROL),
+        ANSWER_CALL(158, 19, Side.MAC, Channel.CONTROL),
+        HANG_UP_CALL(159, 19, Side.MAC, Channel.CONTROL),
+        CALL_STATE(160, 19, Side.PHONE, Channel.CONTROL),
+        CALLER_VOICE(161, 19, Side.PHONE, Channel.CONTROL),
+        MAC_VOICE(162, 19, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -610,6 +636,11 @@ public final class LinkMessages {
                 case 155: return NOW_PLAYING;
                 case 156: return MEDIA_COMMAND;
                 case 157: return CALL_COMMAND;
+                case 158: return ANSWER_CALL;
+                case 159: return HANG_UP_CALL;
+                case 160: return CALL_STATE;
+                case 161: return CALLER_VOICE;
+                case 162: return MAC_VOICE;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -733,6 +764,11 @@ public final class LinkMessages {
             case NOW_PLAYING: return new NowPlaying(reader);
             case MEDIA_COMMAND: return new MediaCommand(reader);
             case CALL_COMMAND: return new CallCommand(reader);
+            case ANSWER_CALL: return new AnswerCall(reader);
+            case HANG_UP_CALL: return new HangUpCall(reader);
+            case CALL_STATE: return new CallState(reader);
+            case CALLER_VOICE: return new CallerVoice(reader);
+            case MAC_VOICE: return new MacVoice(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4746,6 +4782,156 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.CALL_COMMAND, key, action);
+        }
+    }
+
+    public static final class AnswerCall implements LinkMessage {
+        public final String key;
+
+        public AnswerCall(String key) {
+            this.key = key;
+        }
+
+        AnswerCall(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+        }
+
+        @Override public Type type() {
+            return Type.ANSWER_CALL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AnswerCall)) return false;
+            AnswerCall other = (AnswerCall) object;
+            return Objects.equals(key, other.key);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.ANSWER_CALL, key);
+        }
+    }
+
+    public static final class HangUpCall implements LinkMessage {
+        public final String key;
+
+        public HangUpCall(String key) {
+            this.key = key;
+        }
+
+        HangUpCall(PayloadReader reader) throws LinkException {
+            key = reader.string("key");
+        }
+
+        @Override public Type type() {
+            return Type.HANG_UP_CALL;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(key, "key");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof HangUpCall)) return false;
+            HangUpCall other = (HangUpCall) object;
+            return Objects.equals(key, other.key);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.HANG_UP_CALL, key);
+        }
+    }
+
+    public static final class CallState implements LinkMessage {
+        public final CallPhase phase;
+
+        public CallState(CallPhase phase) {
+            this.phase = phase;
+        }
+
+        CallState(PayloadReader reader) throws LinkException {
+            phase = CallPhase.read(reader, "phase");
+        }
+
+        @Override public Type type() {
+            return Type.CALL_STATE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(phase.value, "phase");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof CallState)) return false;
+            CallState other = (CallState) object;
+            return Objects.equals(phase, other.phase);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CALL_STATE, phase);
+        }
+    }
+
+    public static final class CallerVoice implements LinkMessage {
+        public final byte[] pcm;
+
+        public CallerVoice(byte[] pcm) {
+            this.pcm = pcm;
+        }
+
+        CallerVoice(PayloadReader reader) throws LinkException {
+            pcm = reader.bytes("pcm");
+        }
+
+        @Override public Type type() {
+            return Type.CALLER_VOICE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(pcm, "pcm");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof CallerVoice)) return false;
+            CallerVoice other = (CallerVoice) object;
+            return Arrays.equals(pcm, other.pcm);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.CALLER_VOICE, Arrays.hashCode(pcm));
+        }
+    }
+
+    public static final class MacVoice implements LinkMessage {
+        public final byte[] pcm;
+
+        public MacVoice(byte[] pcm) {
+            this.pcm = pcm;
+        }
+
+        MacVoice(PayloadReader reader) throws LinkException {
+            pcm = reader.bytes("pcm");
+        }
+
+        @Override public Type type() {
+            return Type.MAC_VOICE;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.bytes(pcm, "pcm");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof MacVoice)) return false;
+            MacVoice other = (MacVoice) object;
+            return Arrays.equals(pcm, other.pcm);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.MAC_VOICE, Arrays.hashCode(pcm));
         }
     }
 

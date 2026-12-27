@@ -1,6 +1,6 @@
 {
   "comment": "Messages between Mirror on the Mac and the helper on the phone. protocol/README.md explains them. Run protocol/generate.py after a change.",
-  "version": { "major": 1, "minor": 18 },
+  "version": { "major": 1, "minor": 19 },
   "limits": { "beforeWelcome": 4096, "control": 1048576, "video": 8388608, "audio": 65536, "files": 4198400 },
   "enums": {
     "Channel": { "control": 1, "video": 2, "audio": 3, "files": 4 },
@@ -22,7 +22,8 @@
     "QuickControl": { "wifi": 1, "bluetooth": 2, "doNotDisturb": 3, "flashlight": 4, "brightness": 5, "volume": 6 },
     "NotificationKind": { "alert": 1, "call": 2, "liveUpdate": 3 },
     "MediaAction": { "play": 1, "pause": 2, "toggle": 3, "next": 4, "previous": 5 },
-    "CallAction": { "decline": 1, "silence": 2 }
+    "CallAction": { "decline": 1, "silence": 2 },
+    "CallPhase": { "connecting": 1, "talking": 2, "ended": 3, "failed": 4 }
   },
   "messages": [
     { "name": "Hello", "type": 1, "channel": "any", "from": "mac", "fields": [
@@ -217,6 +218,16 @@
       ["action", "MediaAction"] ] },
     { "name": "CallCommand", "type": 157, "since": 18, "channel": "control", "from": "mac", "fields": [
       ["key", "string"], ["action", "CallAction"] ] },
+    { "name": "AnswerCall", "type": 158, "since": 19, "channel": "control", "from": "mac", "fields": [
+      ["key", "string"] ] },
+    { "name": "HangUpCall", "type": 159, "since": 19, "channel": "control", "from": "mac", "fields": [
+      ["key", "string"] ] },
+    { "name": "CallState", "type": 160, "since": 19, "channel": "control", "from": "phone", "fields": [
+      ["phase", "CallPhase"] ] },
+    { "name": "CallerVoice", "type": 161, "since": 19, "channel": "control", "from": "phone", "fields": [
+      ["pcm", "bytes"] ] },
+    { "name": "MacVoice", "type": 162, "since": 19, "channel": "control", "from": "mac", "fields": [
+      ["pcm", "bytes"] ] },
     { "name": "OpenTransfer", "type": 128, "since": 14, "channel": "files", "from": "mac", "fields": [ ["transfer", "id"] ] },
     { "name": "TransferOpened", "type": 129, "since": 14, "channel": "files", "from": "phone", "fields": [
       ["resumed", "bool"], ["savedName", "string"] ] },

@@ -311,7 +311,17 @@ New in 1.18. These messages belong to no session, so they work without an open p
 - **`OpenNotification`** opens `key`'s intent on `display` (or on the phone when `display` is 0).
 - **`NowPlaying`** reports the active media session (`active = false` clears it). `artwork` is JPEG or PNG of at most 64 KiB.
 - **`MediaCommand`** sends `play`, `pause`, `toggle`, `next` or `previous` to the phone's active media controller.
-- **`CallCommand`** sends `decline` or `silence` for an incoming call `key`. The helper stops the ringer itself, as the volume key does, and leaves the ringer volume alone.
+- **`CallCommand`** sends `decline` or `silence` for an incoming call `key`. The helper stops the ringer itself, as the volume key does, and leaves the ringer volume alone. An app that rings by itself, such as WhatsApp, has its own player muted.
+
+### A call on the Mac
+
+New in 1.19. An older helper cannot do it, and the Mac app brings its own helper to the phone.
+
+- **`AnswerCall`** answers the ringing call `key` and brings its sound to the Mac. In a call that is answered already it brings only the sound, so the Mac sends it again after a new connection.
+- **`HangUpCall`** ends the call.
+- **`CallState`** follows: `connecting`, then `talking` when both voices flow, then `ended`. `failed` means that the phone did not answer or gives nobody the sound. The call itself may go on, on the phone.
+- **`CallerVoice`** and **`MacVoice`** carry sound, 16-bit little-endian PCM, one channel, 16 kHz, 20 ms in each message, at most 4,096 bytes. The helper drops what comes too late instead of queueing it.
+- When the connection breaks, the helper lets go of the sound after 5 s, and the call goes on at the phone's own microphone and earpiece.
 
 ## Files
 

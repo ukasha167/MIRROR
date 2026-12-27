@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 18
+    public static let minor: UInt8 = 19
 }
 
 /// The largest payload in bytes.
@@ -145,6 +145,13 @@ public enum CallAction: UInt8, CaseIterable, Sendable {
     case silence = 2
 }
 
+public enum CallPhase: UInt8, CaseIterable, Sendable {
+    case connecting = 1
+    case talking = 2
+    case ended = 3
+    case failed = 4
+}
+
 public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case hello = 1
     case welcome = 2
@@ -245,6 +252,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case nowPlaying = 155
     case mediaCommand = 156
     case callCommand = 157
+    case answerCall = 158
+    case hangUpCall = 159
+    case callState = 160
+    case callerVoice = 161
+    case macVoice = 162
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -346,6 +358,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .nowPlaying: 18
         case .mediaCommand: 18
         case .callCommand: 18
+        case .answerCall: 19
+        case .hangUpCall: 19
+        case .callState: 19
+        case .callerVoice: 19
+        case .macVoice: 19
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -468,6 +485,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .nowPlaying: .phone
         case .mediaCommand: .mac
         case .callCommand: .mac
+        case .answerCall: .mac
+        case .hangUpCall: .mac
+        case .callState: .phone
+        case .callerVoice: .phone
+        case .macVoice: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -590,6 +612,11 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .nowPlaying: .control
         case .mediaCommand: .control
         case .callCommand: .control
+        case .answerCall: .control
+        case .hangUpCall: .control
+        case .callState: .control
+        case .callerVoice: .control
+        case .macVoice: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -711,6 +738,11 @@ public enum LinkMessage: Sendable, Equatable {
     case nowPlaying(NowPlaying)
     case mediaCommand(MediaCommand)
     case callCommand(CallCommand)
+    case answerCall(AnswerCall)
+    case hangUpCall(HangUpCall)
+    case callState(CallState)
+    case callerVoice(CallerVoice)
+    case macVoice(MacVoice)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -830,6 +862,11 @@ public enum LinkMessage: Sendable, Equatable {
         case .nowPlaying: self = .nowPlaying(try NowPlaying(from: &reader))
         case .mediaCommand: self = .mediaCommand(try MediaCommand(from: &reader))
         case .callCommand: self = .callCommand(try CallCommand(from: &reader))
+        case .answerCall: self = .answerCall(try AnswerCall(from: &reader))
+        case .hangUpCall: self = .hangUpCall(try HangUpCall(from: &reader))
+        case .callState: self = .callState(try CallState(from: &reader))
+        case .callerVoice: self = .callerVoice(try CallerVoice(from: &reader))
+        case .macVoice: self = .macVoice(try MacVoice(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -951,6 +988,11 @@ public enum LinkMessage: Sendable, Equatable {
         case .nowPlaying(let payload): payload
         case .mediaCommand(let payload): payload
         case .callCommand(let payload): payload
+        case .answerCall(let payload): payload
+        case .hangUpCall(let payload): payload
+        case .callState(let payload): payload
+        case .callerVoice(let payload): payload
+        case .macVoice(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -3478,6 +3520,91 @@ public struct CallCommand: LinkPayload {
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.string(key, "key")
         try writer.enumeration(action, "action")
+    }
+}
+
+public struct AnswerCall: LinkPayload {
+    public static let type = LinkMessageType.answerCall
+    public var key: String
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+    }
+}
+
+public struct HangUpCall: LinkPayload {
+    public static let type = LinkMessageType.hangUpCall
+    public var key: String
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        key = try reader.string("key")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(key, "key")
+    }
+}
+
+public struct CallState: LinkPayload {
+    public static let type = LinkMessageType.callState
+    public var phase: CallPhase
+
+    public init(phase: CallPhase) {
+        self.phase = phase
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        phase = try reader.enumeration("phase")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.enumeration(phase, "phase")
+    }
+}
+
+public struct CallerVoice: LinkPayload {
+    public static let type = LinkMessageType.callerVoice
+    public var pcm: Data
+
+    public init(pcm: Data) {
+        self.pcm = pcm
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        pcm = try reader.bytes("pcm")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(pcm, "pcm")
+    }
+}
+
+public struct MacVoice: LinkPayload {
+    public static let type = LinkMessageType.macVoice
+    public var pcm: Data
+
+    public init(pcm: Data) {
+        self.pcm = pcm
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        pcm = try reader.bytes("pcm")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.bytes(pcm, "pcm")
     }
 }
 
