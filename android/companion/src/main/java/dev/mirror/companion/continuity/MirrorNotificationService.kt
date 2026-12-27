@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Intent
@@ -31,6 +30,7 @@ import java.io.ByteArrayOutputStream
 class MirrorNotificationService : NotificationListenerService(), ContinuityLink.Listener {
     private val iconCache = LruCache<String, ByteArray>(48)
     private var mediaWatcher: MediaWatcher? = null
+    private val calls = CallButtons(this) { try { activeNotifications } catch (_: SecurityException) { null }.orEmpty() }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -138,41 +138,9 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         mediaWatcher?.execute(action)
     }
 
-    override fun callCommand(key: String, action: CallAction) {
-        val sbn = findByKey(key)
-        if (sbn == null) {
-            Log.w(TAG, "No call $key for $action")
-        } else {
-            if (action == CallAction.DECLINE) {
-                val decline = declineIntent(sbn.notification)
-                if (decline != null) {
-                    try {
-                        decline.send()
-                        return
-                    } catch (e: Exception) {
-                        Log.w(TAG, "The call's own decline failed for $key", e)
-                    }
-                }
-            }
-            val allActions = sbn.notification.actions.orEmpty().toList()
-            val titles = allActions.map { it.title?.toString().orEmpty() }
-            val matchIndex = NotificationParser.findCallActionIndex(titles, action)
-            if (matchIndex in allActions.indices) {
-                try {
-                    allActions[matchIndex].actionIntent?.send()
-                    return
-                } catch (e: Exception) {
-                    Log.w(TAG, "Call action $action failed for $key", e)
-                }
-            }
-        }
-        // The helper stops the ringer. Muting the ring volume here would last past this call.
-    }
-
-    /** CallStyle names it, whatever language the button is in. */
-    private fun declineIntent(notification: Notification): PendingIntent? =
-        if (Build.VERSION.SDK_INT >= 33) notification.extras?.getParcelable(Notification.EXTRA_DECLINE_INTENT, PendingIntent::class.java)
-        else @Suppress("DEPRECATION") notification.extras?.getParcelable(Notification.EXTRA_DECLINE_INTENT)
+    override fun callCommand(key: String, action: CallAction) = calls.command(key, action)
+    override fun answerCall(key: String) = calls.answer(key)
+    override fun hangUp(key: String) = calls.hangUp(key)
 
     // MARK: - Inline reply (carried over from archive/first-design)
 

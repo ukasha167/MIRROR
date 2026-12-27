@@ -27,6 +27,8 @@ object ContinuityLink {
         fun open(key: String, display: Int)
         fun mediaCommand(action: MediaAction)
         fun callCommand(key: String, action: CallAction)
+        fun answerCall(key: String)
+        fun hangUp(key: String)
     }
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -109,7 +111,7 @@ object ContinuityLink {
 
     private class Ear : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code !in ContinuityChannel.SYNC..ContinuityChannel.CALL_COMMAND) {
+            if (code !in ContinuityChannel.SYNC..ContinuityChannel.HANG_UP) {
                 return super.onTransact(code, data, reply, flags)
             }
             if (getCallingUid() != Process.SHELL_UID) {
@@ -141,6 +143,14 @@ object ContinuityLink {
                     val raw = data.readInt()
                     val action = MediaAction.values().firstOrNull { it.value.toInt() == raw } ?: return true
                     main.post { service?.mediaCommand(action) }
+                }
+                ContinuityChannel.ANSWER_CALL -> {
+                    val key = data.readString().orEmpty()
+                    main.post { service?.answerCall(key) }
+                }
+                ContinuityChannel.HANG_UP -> {
+                    val key = data.readString().orEmpty()
+                    main.post { service?.hangUp(key) }
                 }
                 ContinuityChannel.CALL_COMMAND -> {
                     val key = data.readString().orEmpty()
