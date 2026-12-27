@@ -1,153 +1,157 @@
 import AppKit
 import MirrorLink
+import MirrorRenderer
 import SwiftUI
 
-/// Modern macOS 27 Liquid Glass Now Playing card inside the menu bar panel.
+/// What plays on the phone, as Control Centre of macOS 27 shows it: the cover over its own blurred colours, the place in
+/// the song, and buttons without a frame.
 struct NowPlayingCard: View {
     let item: NowPlayingItem
     let onCommand: (MediaAction) -> Void
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(spacing: 12) {
-            artwork
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(item.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 4)
-            HStack(spacing: 4) {
-                mediaButton(symbol: "backward.fill", label: words("Previous"), prominent: false) {
-                    onCommand(.previous)
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                CoverView(data: item.artwork, side: 58, corner: 12)
+                    .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.headline).lineLimit(1)
+                    Text(item.artist.isEmpty ? item.appLabel : item.artist).font(.subheadline).opacity(0.75).lineLimit(1)
                 }
-                mediaButton(
-                    symbol: item.isPlaying ? "pause.fill" : "play.fill",
-                    label: item.isPlaying ? words("Pause") : words("Play"),
-                    prominent: true
-                ) {
-                    onCommand(.toggle)
-                }
-                mediaButton(symbol: "forward.fill", label: words("Next"), prominent: false) {
-                    onCommand(.next)
-                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Image(systemName: "waveform")
+                    .font(.system(size: 17, weight: .medium))
+                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: item.isPlaying && !MotionSettings.reducesMotion)
+                    .opacity(item.isPlaying ? 0.9 : 0.4)
+                    .accessibilityHidden(true)
             }
+            if item.duration > 0 { SongProgress(item: item) }
+            MediaButtons(isPlaying: item.isPlaying, size: 22, spacing: 34, onCommand: onCommand)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color.primary.opacity(contrast == .increased ? 0.12 : 0.06))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    Color.primary.opacity(contrast == .increased ? 0.42 : 0.12),
-                    lineWidth: contrast == .increased ? 1.25 : 0.75
-                )
-        )
-    }
-
-    @ViewBuilder
-    private var artwork: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        if !item.artwork.isEmpty, let image = NSImage(data: item.artwork) {
-            Image(nsImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 44, height: 44)
-                .clipShape(shape)
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
-        } else {
-            ZStack {
-                shape.fill(Color.accentColor.opacity(0.18))
-                Image(systemName: "music.note")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-            }
-            .frame(width: 44, height: 44)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .padding(14)
+        .foregroundStyle(.white)
+        .background { CoverBackdrop(data: item.artwork) }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(.white.opacity(contrast == .increased ? 0.6 : 0.14), lineWidth: contrast == .increased ? 1.5 : 0.75)
         }
-    }
-
-    private func mediaButton(symbol: String, label: String, prominent: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: prominent ? 13 : 11, weight: .semibold))
-                .frame(width: prominent ? 30 : 26, height: prominent ? 30 : 26)
-                .background(
-                    Circle().fill(prominent ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.08))
-                )
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(prominent ? Color.accentColor : Color.primary)
-        .accessibilityLabel(label)
-        .help(label)
+        .environment(\.colorScheme, .dark)
     }
 }
 
-/// Compact one-time verification code card inside the menu bar panel.
-struct OTPPanelCard: View {
-    let event: OTPEvent
-    let onCopy: () -> Void
-    @State private var copied = false
-    @Environment(\.colorSchemeContrast) private var contrast
+struct CoverView: View {
+    let data: Data
+    let side: CGFloat
+    let corner: CGFloat
 
     var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle().fill(Color.accentColor.opacity(0.18)).frame(width: 30, height: 30)
-                Image(systemName: "key.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+        Group {
+            if let image = data.isEmpty ? nil : NSImage(data: data) {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    Color.white.opacity(0.16)
+                    Image(systemName: "music.note").font(.system(size: side * 0.42, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+                }
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(event.service ?? words("One-Time Code"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text(Self.grouped(event.code))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.primary)
-            }
-            Spacer()
-            Button {
-                onCopy()
-                copied = true
-            } label: {
-                Label(copied ? words("Copied") : words("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.accentColor, in: Capsule())
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.primary.opacity(contrast == .increased ? 0.12 : 0.06))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(
-                    Color.primary.opacity(contrast == .increased ? 0.42 : 0.12),
-                    lineWidth: contrast == .increased ? 1.25 : 0.75
-                )
-        )
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// The colours of the cover, dark enough for white words.
+struct CoverBackdrop: View {
+    let data: Data
+
+    var body: some View {
+        ZStack {
+            Color(white: 0.17)
+            if let image = data.isEmpty ? nil : NSImage(data: data) {
+                GeometryReader { room in
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: room.size.width, height: room.size.height).scaleEffect(1.4).blur(radius: 34, opaque: true).saturation(1.3)
+                }
+                Color.black.opacity(0.42)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct SongProgress: View {
+    let item: NowPlayingItem
+
+    var body: some View {
+        // It moves only while the song does.
+        TimelineView(.animation(minimumInterval: 1, paused: !item.isPlaying)) { time in
+            let place = item.position(at: time.date)
+            VStack(spacing: 5) {
+                GeometryReader { room in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.25))
+                        Capsule().fill(.white.opacity(0.9)).frame(width: room.size.width * place / item.duration)
+                    }
+                }
+                .frame(height: 6)
+                HStack {
+                    Text(Self.clock(place))
+                    Spacer()
+                    Text("-" + Self.clock(item.duration - place))
+                }
+                .font(.caption2.weight(.medium)).monospacedDigit().opacity(0.65)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(words("Progress"))
+        .accessibilityValue(Self.clock(item.position(at: Date())))
     }
 
-    static func grouped(_ code: String) -> String {
-        guard code.count == 6 else { return code }
-        let mid = code.index(code.startIndex, offsetBy: 3)
-        return "\(code[..<mid]) \(code[mid...])"
+    static func clock(_ time: TimeInterval) -> String {
+        let seconds = max(0, Int(time))
+        let (hours, rest) = (seconds / 3600, seconds % 3600)
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, rest / 60, rest % 60) : String(format: "%d:%02d", rest / 60, rest % 60)
+    }
+}
+
+struct MediaButtons: View {
+    let isPlaying: Bool
+    let size: CGFloat
+    let spacing: CGFloat
+    let onCommand: (MediaAction) -> Void
+
+    var body: some View {
+        HStack(spacing: spacing) {
+            button("backward.fill", words("Previous"), size, .previous)
+            button(isPlaying ? "pause.fill" : "play.fill", isPlaying ? words("Pause") : words("Play"), size * 1.4, .toggle)
+            button("forward.fill", words("Next"), size, .next)
+        }
+        // The arrows of a player point the same way in every language.
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func button(_ symbol: String, _ name: String, _ size: CGFloat, _ action: MediaAction) -> some View {
+        Button { onCommand(action) } label: {
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).contentTransition(.symbolEffect(.replace))
+                .frame(width: size * 1.6, height: size * 1.45).contentShape(Rectangle())
+        }
+        .buttonStyle(PressedSymbol())
+        .accessibilityLabel(name)
+        .help(name)
+    }
+}
+
+/// A symbol without a frame gets a round light behind it while it is pressed, and shrinks a little.
+struct PressedSymbol: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background { Circle().fill(.white.opacity(configuration.isPressed ? 0.18 : 0)).scaleEffect(1.25) }
+            .scaleEffect(configuration.isPressed && !MotionSettings.reducesMotion ? 0.88 : 1)
+            .animation(.spring(duration: 0.25), value: configuration.isPressed)
     }
 }

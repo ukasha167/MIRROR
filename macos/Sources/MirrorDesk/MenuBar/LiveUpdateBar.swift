@@ -21,7 +21,8 @@ final class LiveUpdateBar: NSObject {
         self.onOpen = onOpen
         super.init()
         // Both publish before they change, so read them one turn later.
-        continuity.$liveUpdates.map { _ in }.merge(with: continuity.preferences.$liveUpdatesEnabled.map { _ in })
+        continuity.$liveUpdates.map { _ in }
+            .merge(with: continuity.preferences.$liveUpdatesEnabled.map { _ in }, continuity.calls.$active.map { _ in })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.sync() } }.store(in: &watchers)
     }
@@ -38,7 +39,8 @@ final class LiveUpdateBar: NSObject {
 
     private func sync() {
         let active: [LiveUpdateItem] = continuity.preferences.liveUpdatesEnabled
-            ? Array(continuity.liveUpdates.prefix(Self.maxPills))
+            // The panel shows the call that the user has on the Mac.
+            ? Array(continuity.liveUpdates.filter { !$0.isCall || continuity.calls.active?.call.app != $0.app }.prefix(Self.maxPills))
             : []
         let activeKeys = Set(active.map(\.key))
 
@@ -71,7 +73,7 @@ final class LiveUpdateBar: NSObject {
     }
 
     private func refreshText() {
-        for update in continuity.liveUpdates.prefix(Self.maxPills) {
+        for update in continuity.liveUpdates {
             if let status = items[update.key] { render(update, into: status) }
         }
     }
@@ -93,7 +95,7 @@ final class LiveUpdateBar: NSObject {
         if let progress = update.progress {
             button.image = StatusItem.ring(percent: progress, waits: false, side: 16)
         } else {
-            let symbol = update.chronometerEnd != nil ? "timer" : "bolt.horizontal.circle.fill"
+            let symbol = update.isCall ? "phone.fill" : update.chronometerEnd != nil ? "timer" : "bolt.horizontal.circle.fill"
             button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: update.title)
         }
         button.toolTip = "\(update.appLabel): \(update.title)"
@@ -115,6 +117,10 @@ final class LiveUpdateBar: NSObject {
             onOpen: { [weak self] in
                 self?.openSheet?.sheet.close()
                 self?.onOpen(update)
+            },
+            onTalk: { [weak self] in
+                self?.openSheet?.sheet.close()
+                self?.continuity.talkHere(update)
             }
         ))
         let sheet = GlassSheet(controller)
@@ -128,6 +134,7 @@ private struct LiveUpdateDetailView: View {
     let update: LiveUpdateItem
     let onAction: (Int) -> Void
     let onOpen: () -> Void
+    let onTalk: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var tint: Color {
@@ -188,7 +195,7 @@ private struct LiveUpdateDetailView: View {
                         .controlSize(.small)
                 }
                 Spacer()
-                Button(words("Open in Mirror"), action: onOpen)
+                Button(update.isCall ? words("Talk on This Mac") : words("Open in Mirror"), action: update.isCall ? onTalk : onOpen)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
             }

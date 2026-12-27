@@ -3,7 +3,7 @@ import Combine
 import Foundation
 import MirrorLink
 
-/// Wires M7 Continuity UI (call banner, OTP pill, menu bar Live Updates), Spotlight indexing,
+/// Wires M7 Continuity UI (call banner, menu bar Live Updates), Spotlight indexing,
 /// Shortcuts AppIntents bridge, and Battery Widget snapshots into `DockController`.
 extension DockController {
     func startContinuity() {
@@ -22,17 +22,14 @@ extension DockController {
         calls.onAnswer = { [weak continuity] in continuity?.answer($0) }
         callBanner = calls
 
-        let otp = OTPBannerPanel()
-        otp.onCopy = { [weak continuity] event in continuity?.copyOTP(event) }
-        otp.onDismiss = { [weak continuity] in continuity?.dismissOTP() }
-        otpBanner = otp
-
         liveUpdateBar = LiveUpdateBar(continuity: continuity) { [weak self] update in
             self?.openFromNotification(key: update.key, package: update.app)
         }
 
         let taken = continuity.calls
-        continuity.$incomingCall.combineLatest(taken.$active.map { $0?.call }.removeDuplicates()).sink { [weak self] call, active in
+        continuity.$incomingCall.combineLatest(taken.$active.map { $0?.call }.removeDuplicates())
+            // They publish before they change, and the panel reads the call's state.
+            .receive(on: DispatchQueue.main).sink { [weak self] call, active in MainActor.assumeIsolated {
             if let active {
                 self?.callBanner?.show(active, in: taken)
             } else if let call {
@@ -40,30 +37,34 @@ extension DockController {
             } else {
                 self?.callBanner?.hide()
             }
-        }.store(in: &continuityWatchers)
-
-        continuity.$activeOTP.sink { [weak self] event in
-            guard let self else { return }
-            if let event, !event.isExpired(), continuity.preferences.otpHelperEnabled {
-                self.otpBanner?.show(event, belowCallBanner: continuity.incomingCall != nil || continuity.calls.active != nil)
-            } else {
-                self.otpBanner?.hide()
-            }
-        }.store(in: &continuityWatchers)
+        } }.store(in: &continuityWatchers)
 
         // They publish before they change, so read them one turn later.
         continuity.$liveUpdates.map { _ in }.merge(with: model.$facts.map { _ in })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in MainActor.assumeIsolated { self?.writeWidgetSnapshot() } }.store(in: &continuityWatchers)
 
+        model.$facts.map(\.nowPlaying).removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateQuickMusic() }
+        }.store(in: &continuityWatchers)
+
         wireShortcuts()
         indexCachedAppsForSpotlight()
         writeWidgetSnapshot()
     }
 
+    func updateQuickMusic() {
+        window?.quickSettings?.nowPlaying = model.facts.nowPlaying
+        window?.quickSettings?.onMedia = { [weak self] in self?.desk.continuity.sendMedia($0) }
+    }
+
+    func noteInput() {
+        idle.noteActivity()
+        desk.continuity.lastInput = Date()
+    }
+
     func stopContinuity() {
         callBanner?.hide()
-        otpBanner?.hide()
         liveUpdateBar?.stop()
         continuityWatchers.removeAll()
     }
@@ -133,7 +134,7 @@ extension DockController {
     func writeWidgetSnapshot() {
         let facts = model.facts
         let playing = facts.nowPlaying
-        let live = desk.continuity.preferences.liveUpdatesEnabled ? desk.continuity.liveUpdates.first : nil
+        let live = desk.continuity.preferences.liveUpdatesEnabled ? desk.continuity.liveUpdates.first { !$0.isCall } : nil
         let snapshot = WidgetSnapshot(
             phoneName: facts.phone,
             state: facts.state,

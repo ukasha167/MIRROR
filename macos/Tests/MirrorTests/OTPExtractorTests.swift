@@ -42,6 +42,9 @@ struct OTPExtractorTests {
         "Rs. 5000 paid with your PIN, card xxxx4321",
         "Shopping list: 2000 grams of rice",
         "Your login helpline: 0300-1234567",
+        "Use promo code SAVE20 today, or coupon code 445566",
+        "Sign in to see your order. Call 555 123 4567.",
+        "Your sign-in was seen. \(String(repeating: "We send this mail to all our users. ", count: 6))1600 Amphitheatre Parkway",
     ])
     func paymentsAreNoCodes(text: String) { #expect(extractor.extractOTP(from: text)?.code == nil) }
 
@@ -49,6 +52,9 @@ struct OTPExtractorTests {
         ("Your OTP is 739104 for Rs 5000 with card ending 4321", "739104"),
         ("Order 88123: use the code 5512", "5512"),
         ("G-482913 is your Google verification code.", "482913"),
+        ("Verify your email\nEnter this code to continue: 482 913. It is valid for 10 minutes. © 2026 Example", "482913"),
+        ("Example\nYour confirmation code is\n7F3K9Q\nThanks", "7F3K9Q"),
+        ("Security code: AB12-CD34", "AB12-CD34"),
         ("آپ کا کوڈ 482913 ہے", "482913"),
     ])
     func nearestNumber(text: String, code: String) { #expect(extractor.extractOTP(from: text)?.code == code) }

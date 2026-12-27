@@ -24,7 +24,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     var settings: NSWindow?
     private(set) lazy var model = DockModel(self)
     private var statusItem: StatusItem?
-    var callBanner: CallBannerPanel?, otpBanner: OTPBannerPanel?, liveUpdateBar: LiveUpdateBar?
+    var callBanner: CallBannerPanel?, liveUpdateBar: LiveUpdateBar?
     let spotlight = SpotlightIndexer()
     var widgetStore = WidgetSnapshotStore.standard
     var clipboardChoice: AnyCancellable?
@@ -145,10 +145,10 @@ public final class DockController: NSObject, NSApplicationDelegate {
         window.onSession = { [weak self] state in
             self?.connector.sessionChanged(state)
             self?.idle.setActive(state == .live)
-            if state == .live { self?.openWaitingNotice() }
+            if state == .live { self?.openWaitingNotice(); self?.updateQuickMusic() }
         }
-        window.window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
-        window.onUserActivity = { [weak self] in self?.idle.noteActivity() }
+        window.window.onUserActivity = { [weak self] in self?.noteInput() }
+        window.onUserActivity = { [weak self] in self?.noteInput() }
         window.onPhoneStatus = { [weak self] in self?.model.update() }
         window.onAppsChanged = { [weak self, weak window] in
             if let catalog = window?.homeCatalog { self?.indexAppsForSpotlight(catalog) }

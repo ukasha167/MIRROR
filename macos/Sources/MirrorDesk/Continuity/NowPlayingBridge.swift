@@ -38,12 +38,16 @@ public final class SystemNowPlayingSink: NowPlayingSink {
         if item.duration > 0 {
             info[MPMediaItemPropertyPlaybackDuration] = item.duration
         }
-        if !item.artwork.isEmpty, let image = NSImage(data: item.artwork) {
-            let size = image.size.width > 0 ? image.size : CGSize(width: 160, height: 160)
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: size) { _ in image }
-        }
+        if let artwork = Self.artwork(item.artwork) { info[MPMediaItemPropertyArtwork] = artwork }
         center.nowPlayingInfo = info
         center.playbackState = item.isPlaying ? .playing : .paused
+    }
+
+    /// macOS asks for the picture on a queue of its own. A closure made on the main actor ends the app there.
+    nonisolated static func artwork(_ data: Data) -> MPMediaItemArtwork? {
+        guard !data.isEmpty, let image = NSImage(data: data) else { return nil }
+        let size = image.size.width > 0 ? image.size : CGSize(width: 160, height: 160)
+        return MPMediaItemArtwork(boundsSize: size) { @Sendable _ in image }
     }
 
     private func bindCommandsIfNeeded() {
@@ -59,7 +63,7 @@ public final class SystemNowPlayingSink: NowPlayingSink {
         ]
         for (command, action) in pairs {
             command.isEnabled = true
-            let token = command.addTarget { [weak self] _ in
+            let token = command.addTarget { @Sendable [weak self] _ in
                 Task { @MainActor in self?.onCommand?(action) }
                 return .success
             }

@@ -263,6 +263,26 @@ struct M7ContinuityTests {
         #expect(prefs.sortedApps.first?.count == 1)
     }
 
+    @Test("A code comes loudly once, also from a silent mail app, and also from an app without notifications")
+    func oneCodeOneNotification() throws {
+        let (prefs, delivery) = (try makePreferences(), FakeDelivery())
+        let center = ContinuityCenter(preferences: prefs, notifications: delivery, nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
+        prefs.setAllowed(false, for: "com.google.android.gm")
+        center.received(.phoneNotification(sampleNotification(key: "m", app: "com.google.android.gm", text: "Your code is 482910", quiet: true)))
+        center.received(.phoneNotification(sampleNotification(key: "s", app: "sms", text: "482910 is your code")))
+        #expect(delivery.quiet == [false, true])
+    }
+
+    @Test("What a new connection does not list is gone from the menu bar too")
+    func liveUpdatesAfterAConnection() throws {
+        let center = ContinuityCenter(preferences: try makePreferences(), notifications: FakeDelivery(), nowPlayingSink: FakeNowPlaying(), ring: SilentRing())
+        center.received(.phoneNotification(sampleNotification(key: "call", kind: .ongoingCall)))
+        center.received(.phoneNotification(sampleNotification(key: "rings", kind: .call)))
+        center.connected()
+        center.received(nothingPlays())
+        #expect(center.liveUpdates.isEmpty && center.incomingCall == nil)
+    }
+
     @Test("What is silent on the phone is silent on the Mac")
     func quietNotifications() throws {
         let delivery = FakeDelivery()

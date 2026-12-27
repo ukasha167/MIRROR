@@ -181,6 +181,17 @@ struct M2OpenItemsTests {
         #expect(model.isUnsupported && !model.isLoading)
     }
 
+    @Test("Quick Settings fits a phone's window and stays one size in a wide one", arguments: [
+        CGSize(width: 353, height: 782), CGSize(width: 260, height: 563), CGSize(width: 1280, height: 800), CGSize(width: 782, height: 353), CGSize(width: 2000, height: 1250),
+    ])
+    func quickSettingsLayout(size: CGSize) {
+        let layout = QuickSettingsLayout(size, topInset: 34)
+        #expect(layout.side + layout.margin * 2 <= size.width && layout.top + layout.side <= size.height)
+        #expect(layout.isWide == (size.width > 600))
+        if size.width >= 1280 { #expect(layout.cell == 72) }
+        if size.width < 600 { #expect(layout.side > size.width * 0.8) }
+    }
+
     @Test("Quick Settings opens from Cmd-4, sends requests, updates from phone news, and handles older helpers")
     func quickSettingsWindow() throws {
         let session = FakeSession(followsPhone: true, hasHome: true, hasTasks: true)

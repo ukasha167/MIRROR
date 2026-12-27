@@ -1,5 +1,6 @@
 import AppKit
 import MirrorLink
+import SwiftUI
 
 /// The settings and the menu bar panel, with an invented phone.
 extension ScreenGallery {
@@ -22,6 +23,60 @@ extension ScreenGallery {
     }
 
     /// Under the phone's window, because a menu bar item would be the user's to see.
+    /// Quick settings at the size of a phone and of a desktop, over a wallpaper of macOS.
+    func showQuickSettings() async throws {
+        let colours = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { place in
+            NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo])?.draw(in: place, angle: 60)
+            return true
+        }
+        let cover = colours.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) } ?? Data()
+        let song = NowPlayingItem(message: NowPlaying(
+            active: true, playing: true, app: "com.example.music", appLabel: "Music", title: "Midnight City", artist: "M83", album: "Hurry Up",
+            durationMs: 243_000, positionMs: 75_000, artwork: cover))
+        for (name, size) in [("phone", CGSize(width: 353, height: 782)), ("small", CGSize(width: 260, height: 563)), ("desktop", CGSize(width: 1280, height: 800))] {
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let back = NSView(frame: CGRect(origin: .zero, size: size))
+            back.wantsLayer = true
+            back.layer?.contentsGravity = .resizeAspectFill
+            let pictures = "/System/Library/Desktop Pictures"
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: pictures))?.filter { $0.hasSuffix(".heic") }.sorted() ?? []
+            back.layer?.contents = files.first.flatMap { NSImage(contentsOfFile: "\(pictures)/\($0)") } ?? colours
+            let host = QuickSettingsHostView(frame: back.bounds)
+            back.addSubview(host)
+            window.contentView = back
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+            for state in ["on", "empty"] {
+                host.model.reset()
+                if state == "on" {
+                    host.model.apply(QuickSettingsState(wifi: 1, bluetooth: 1, doNotDisturb: 0, flashlight: 0, brightness: 64, volume: 12))
+                    host.model.nowPlaying = song
+                } else {
+                    host.model.nowPlaying = nil
+                }
+                host.model.open()
+                host.setShown(true, animated: false)
+                try await Task.sleep(for: .milliseconds(700))
+                try save(window, as: "quick-\(name)-\(state)")
+            }
+            window.close()
+        }
+        let hosting = NSHostingController(rootView: VStack(spacing: 14) {
+            NowPlayingCard(item: song) { _ in }
+            NowPlayingCard(item: NowPlayingItem(message: NowPlaying(
+                active: true, playing: false, app: "com.example.radio", appLabel: "Radio", title: "A long title of a talk that does not fit in the row", artist: "",
+                album: "", durationMs: 0, positionMs: 0, artwork: Data()))) { _ in }
+        }.padding(20).frame(width: MenuPanel.width))
+        let sheet = GlassSheet(hosting)
+        sheet.setContentSize(hosting.view.fittingSize)
+        sheet.center()
+        sheet.makeKeyAndOrderFront(nil)
+        try await Task.sleep(for: .milliseconds(600))
+        try save(sheet, as: "now-playing")
+        sheet.close()
+    }
+
     func showPanel(_ window: MirrorWindowController, _ files: [RecentFile]) async throws {
         let panel = MenuPanel(dock)
         let sheet = GlassSheet(panel)

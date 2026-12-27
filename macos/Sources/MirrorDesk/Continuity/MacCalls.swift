@@ -18,11 +18,16 @@ final class MacCalls: ObservableObject {
 
     private let voices: any CallVoices
     /// The phone gives up after 15 s, and takes the sound back 5 s after it lost the Mac.
-    private let limits: (answer: Duration, ending: Duration, lost: Duration, note: Duration)
+    private let limits: Limits
     private var wait: Task<Void, Never>?
 
+    struct Limits {
+        var answer = Duration.seconds(18), ending = Duration.seconds(5), lost = Duration.seconds(6), note = Duration.seconds(6)
+        var gone = Duration.milliseconds(400)
+    }
+
     init(voices: any CallVoices = MacVoices(),
-         limits: (answer: Duration, ending: Duration, lost: Duration, note: Duration) = (.seconds(18), .seconds(5), .seconds(6), .seconds(6))) {
+         limits: Limits = Limits()) {
         (self.voices, self.limits) = (voices, limits)
     }
 
@@ -84,10 +89,15 @@ final class MacCalls: ObservableObject {
         voices.play(pcm)
     }
 
-    /// The incoming call's notification went away. After an answer that means nothing: the app may take a new one.
-    func removed(_ key: String) {
-        guard active?.call.key == key, active?.phase == .noMicrophone else { return }
-        end()
+    /// The call's notification went away. The app may have taken a new one for the same call: `goesOn` tells it a moment
+    /// later. The phone's own word comes seconds after the end, when its sound has changed over.
+    func removed(_ key: String, goesOn: @escaping @MainActor () -> Bool) {
+        guard let active, active.call.key == key else { return }
+        switch active.phase {
+        case .noMicrophone: end()
+        case .talking, .ending: after(limits.gone) { if !goesOn() { $0.end() } }
+        case .connecting, .failed: break
+        }
     }
 
     func connected() {

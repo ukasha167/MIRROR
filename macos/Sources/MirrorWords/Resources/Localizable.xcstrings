@@ -901,6 +901,16 @@
         }
       }
     },
+    "Click to copy the code": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کوڈ کاپی کرنے کے لیے کلک کریں"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "ur": {
@@ -1117,16 +1127,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "کاپی کریں"
-          }
-        }
-      }
-    },
-    "Copy %@": {
-      "localizations": {
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "%@ کاپی کریں"
           }
         }
       }
@@ -2121,6 +2121,16 @@
         }
       }
     },
+    "Not Playing": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کچھ نہیں چل رہا"
+          }
+        }
+      }
+    },
     "Not nearby": {
       "localizations": {
         "ur": {
@@ -2657,16 +2667,6 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Mirror بند کریں"
-          }
-        }
-      }
-    },
-    "Reading phone settings...": {
-      "localizations": {
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "فون کی سیٹنگز پڑھی جا رہی ہیں..."
           }
         }
       }
@@ -3277,6 +3277,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فولڈر سے نکالیں"
+          }
+        }
+      }
+    },
+    "Talk on This Mac": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اس میک پر بات کریں"
           }
         }
       }

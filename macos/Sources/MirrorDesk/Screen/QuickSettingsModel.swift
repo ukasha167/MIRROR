@@ -1,7 +1,7 @@
 import Foundation
 import MirrorLink
 
-/// Holds the phone's quick settings state for the macOS 27 Liquid Glass panel.
+/// Holds the phone's quick settings state for the panel over its picture.
 @MainActor
 final class QuickSettingsModel: ObservableObject {
     @Published private(set) var isOpen = false
@@ -14,6 +14,8 @@ final class QuickSettingsModel: ObservableObject {
     @Published private(set) var flashlight: Bool?
     @Published private(set) var brightness: Double?
     @Published private(set) var volume: Double?
+    @Published var nowPlaying: NowPlayingItem?
+    var onMedia: (MediaAction) -> Void = { _ in }
 
     var onRefresh: () -> Void = {}
     var onSet: (QuickControl, UInt8) -> Void = { _, _ in }
@@ -93,12 +95,14 @@ final class QuickSettingsModel: ObservableObject {
 
     func setSlider(_ control: QuickControl, to percent: Double) {
         let clamped = min(max(percent, 0), 100)
+        // A drag tells more places than the phone has steps.
+        let old = control == .brightness ? brightness : volume
         switch control {
         case .brightness: brightness = clamped
         case .volume: volume = clamped
         case .wifi, .bluetooth, .doNotDisturb, .flashlight: return
         }
-        onSet(control, UInt8(clamped.rounded()))
+        if old?.rounded() != clamped.rounded() { onSet(control, UInt8(clamped.rounded())) }
     }
 
     private static func flag(_ raw: UInt8) -> Bool? {

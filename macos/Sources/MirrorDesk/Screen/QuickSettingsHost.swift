@@ -6,6 +6,8 @@ import SwiftUI
 final class QuickSettingsHostView: NSView {
     let model = QuickSettingsModel()
     private var host: NSHostingView<QuickSettingsView>?
+    /// iOS blurs the whole screen behind its Control Centre. A wide window stays clear, as on a Mac.
+    private let blur = NSVisualEffectView()
     var topInset: CGFloat = 34 {
         didSet {
             guard abs(topInset - oldValue) > 0.5 else { return }
@@ -18,6 +20,12 @@ final class QuickSettingsHostView: NSView {
         wantsLayer = true
         isHidden = true
         alphaValue = 0
+        blur.blendingMode = .withinWindow
+        blur.material = .fullScreenUI
+        blur.state = .active
+        blur.appearance = NSAppearance(named: .darkAqua)
+        blur.autoresizingMask = [.width, .height]
+        addSubview(blur)
         let hosting = NSHostingView(rootView: QuickSettingsView(model: model, topInset: topInset))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         addSubview(hosting)
@@ -31,6 +39,12 @@ final class QuickSettingsHostView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        blur.frame = bounds
+        blur.isHidden = QuickSettingsLayout(bounds.size, topInset: topInset).isWide
+    }
 
     override var acceptsFirstResponder: Bool { !isHidden }
 

@@ -39,6 +39,10 @@ public final class ContinuityCenter: ObservableObject {
     private var listed: Set<String>?
     /// The user has declined or silenced this one, and the phone goes on to change its notification.
     private var answeredCall: String?
+    /// When the user last clicked or typed in the phone's window.
+    var lastInput: Date?
+    /// A call that starts this soon after it was made or taken in the window on the Mac.
+    private static let inputSeconds: TimeInterval = 5
     private var otpExpiryTask: Task<Void, Never>?
     private var prefWatchers: [AnyCancellable] = []
 
@@ -136,6 +140,8 @@ public final class ContinuityCenter: ObservableObject {
         guard let listed else { return }
         self.listed = nil
         alerts.removeAll { !listed.contains($0.key) }
+        liveUpdates.removeAll { !listed.contains($0.key) }
+        if let call = incomingCall, !listed.contains(call.key) { incomingCall = nil }
         notifications.keepOnly(Set(alerts.map(\.key)))
         onStateChange?()
     }
@@ -143,12 +149,12 @@ public final class ContinuityCenter: ObservableObject {
     private func handlePosted(_ raw: PhoneNotification) {
         let combinedText = [raw.title, raw.text].filter { !$0.isEmpty }.joined(separator: " ")
         let isFresh = now().timeIntervalSince1970 - Double(raw.timestampMs) / 1000 < Self.freshSeconds
-        let otp = raw.redacted || !isFresh || raw.kind != .alert ? nil : otpExtractor.extractOTP(from: combinedText, receivedAt: now())
+        let otp = raw.redacted || !isFresh || raw.kind != .alert || !preferences.otpHelperEnabled ? nil : otpExtractor.extractOTP(from: combinedText, receivedAt: now())
         let item = PhoneNoticeItem(message: raw, otp: otp)
         listed?.insert(item.key)
         // The phone keeps the key when a call is answered.
         if item.kind != .call, incomingCall?.key == item.key { incomingCall = nil }
-        if item.kind != .liveUpdate { liveUpdates.removeAll { $0.key == item.key } }
+        if item.kind != .liveUpdate, item.kind != .ongoingCall { liveUpdates.removeAll { $0.key == item.key } }
 
         switch item.kind {
         case .call:
@@ -160,17 +166,24 @@ public final class ContinuityCenter: ObservableObject {
             upsertLiveUpdate(LiveUpdateItem(notice: item))
             onStateChange?()
 
+        case .ongoingCall:
+            let isNew = listed == nil && !liveUpdates.contains { $0.key == item.key }
+            let update = LiveUpdateItem(notice: item)
+            upsertLiveUpdate(update)
+            if isNew, calls.active == nil, let lastInput, now().timeIntervalSince(lastInput) < Self.inputSeconds { talkHere(update) }
+            onStateChange?()
+
         case .alert:
             let old = alerts.first { $0.key == item.key }
             let isRepeat = old?.saysTheSame(as: item) ?? false
             if isRepeat, old?.timestamp == item.timestamp { return }
             if isFresh || !preferences.knows(item.app) { preferences.recordSeen(package: item.app, label: item.appLabel) }
             upsertAlert(item)
-            if let otp, !isRepeat, preferences.otpHelperEnabled {
-                showOTP(otp)
-            }
-            if preferences.isAllowed(package: item.app) {
-                notifications.deliver(item, quietly: item.isQuiet || !isFresh || isRepeat)
+            // Two apps may tell the same code, and a mail app is often silent.
+            let isNews = otp != nil && activeOTP?.code != otp?.code
+            if let otp, isNews { showOTP(otp) }
+            if isNews || preferences.isAllowed(package: item.app) {
+                notifications.deliver(item, quietly: isRepeat || !isFresh || (otp == nil ? item.isQuiet : !isNews))
             }
             onStateChange?()
         }
@@ -181,8 +194,11 @@ public final class ContinuityCenter: ObservableObject {
         notifications.remove(key: key)
         if incomingCall?.key == key { incomingCall = nil }
         if answeredCall == key { answeredCall = nil }
-        calls.removed(key)
         liveUpdates.removeAll { $0.key == key }
+        calls.removed(key) { [weak self] in
+            guard let self, let app = calls.active?.call.app else { return false }
+            return liveUpdates.contains { $0.isCall && $0.app == app }
+        }
         onStateChange?()
     }
 
@@ -275,10 +291,13 @@ public final class ContinuityCenter: ObservableObject {
 
     func answer(_ call: IncomingCallItem) {
         answeredCall = call.key
-        incomingCall = nil
         calls.answer(call)
+        incomingCall = nil
         onStateChange?()
     }
+
+    /// Brings a call that runs on the phone to the Mac's microphone and speakers.
+    func talkHere(_ update: LiveUpdateItem) { calls.answer(IncomingCallItem(update)) }
 
     private func ringForCall() {
         if incomingCall != nil, preferences.callRingEnabled { ring.start() } else { ring.stop() }

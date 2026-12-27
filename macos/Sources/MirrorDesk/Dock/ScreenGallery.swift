@@ -21,8 +21,14 @@ public final class ScreenGallery {
         looks.forget()
     }
 
+    public func runControls() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try await showQuickSettings()
+    }
+
     public func run() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try await showQuickSettings()
         let window = dock.makeWindow()
         window.showMain(at: nil)
         for (name, facts) in Self.states {

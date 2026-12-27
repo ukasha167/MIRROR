@@ -97,9 +97,10 @@ final class SwitcherFakePhone {
 }
 
 /// `linkEventually` for a condition on the main actor.
+/// In a full run all tests on the main actor take turns, and a card's picture needs several turns, so 20 s were too few.
 @MainActor
 func mainEventually(_ condition: () -> Bool) async -> Bool {
-    let end = Date().addingTimeInterval(20)
+    let end = Date().addingTimeInterval(50)
     while Date() < end, !condition() { try? await Task.sleep(for: .milliseconds(2)) }
     return condition()
 }

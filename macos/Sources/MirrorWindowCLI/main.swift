@@ -37,15 +37,15 @@ func blocking<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> 
     do { return try result.get() } catch { fail("\(error)") }
 }
 
-if let kind = CommandLine.arguments.dropFirst().first, ["screens", "home"].contains(kind) {
+if let kind = CommandLine.arguments.dropFirst().first, ["screens", "home", "controls"].contains(kind) {
     // Options for AppKit may follow, such as -AppleLanguages "(ur)".
     let paths = CommandLine.arguments.dropFirst(2).prefix { !$0.hasPrefix("-") }.map { URL(fileURLWithPath: $0) }
-    guard let folder = paths.first else { fail("usage: mirror-window screens|home <folder> [wallpaper.jpg]") }
+    guard let folder = paths.first else { fail("usage: mirror-window screens|home|controls <folder> [wallpaper.jpg]") }
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
     let gallery = ScreenGallery(folder: folder, wallpaper: paths.dropFirst().first)
     Task { @MainActor in
-        do { if kind == "home" { try await gallery.runHome() } else { try await gallery.run() } } catch { fail("\(error)") }
+        do { if kind == "home" { try await gallery.runHome() } else if kind == "controls" { try await gallery.runControls() } else { try await gallery.run() } } catch { fail("\(error)") }
         exit(0)
     }
     app.run()

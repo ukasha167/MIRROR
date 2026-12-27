@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Foundation
 import Testing
 @testable import MirrorDesk
@@ -38,16 +39,16 @@ struct MacCallsTests {
             let defaults = try #require(UserDefaults(suiteName: "mirror-calls-\(UUID().uuidString)"))
             center = ContinuityCenter(
                 preferences: ContinuityPreferences(defaults: defaults),
-                calls: MacCalls(voices: voices, limits: (.seconds(20), short, short, short)), ring: ring)
+                calls: MacCalls(voices: voices, limits: .init(answer: .seconds(20), ending: short, lost: short, note: short, gone: .milliseconds(20))), ring: ring)
             center.send = { [weak self] in self?.sent += $0.map(\.messageType) }
         }
 
         var calls: MacCalls { center.calls }
 
-        func rings(_ key: String = "0|com.whatsapp|1|x|1") {
+        func rings(_ key: String = "0|com.whatsapp|1|x|1", _ kind: NotificationKind = .call) {
             center.received(.phoneNotification(PhoneNotification(
                 key: key, app: "com.whatsapp", appLabel: "WhatsApp", title: "Sara", text: "", timestampMs: UInt64(Date().timeIntervalSince1970 * 1000),
-                kind: .call, clearable: false, replyLabel: "", actions: "", liveStatus: "", progress: 255, chronometerEndMs: 0,
+                kind: kind, clearable: false, replyLabel: "", actions: "", liveStatus: "", progress: 255, chronometerEndMs: 0,
                 accentColor: 0, icon: Data(), redacted: false, quiet: false)))
         }
 
@@ -102,6 +103,55 @@ struct MacCallsTests {
         #expect(bench.voices.isMuted)
         bench.phone(.ended)
         #expect(bench.calls.active == nil && !bench.voices.isOpen)
+    }
+
+    @Test("The call goes from the Mac when its notification goes, without a word about the sound")
+    func endsWithItsNotification() async throws {
+        let bench = try Bench()
+        bench.rings("k")
+        try await bench.answer()
+        bench.rings("k", .ongoingCall)
+        bench.phone(.talking)
+        bench.rings("k2", .ongoingCall)
+        bench.center.received(.notificationRemoved(NotificationRemoved(key: "k")))
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(bench.voices.isOpen, "the app took a new notification for the same call")
+
+        let ended = try Bench()
+        ended.rings("k")
+        try await ended.answer()
+        ended.rings("k", .ongoingCall)
+        ended.phone(.talking)
+        ended.center.received(.notificationRemoved(NotificationRemoved(key: "k")))
+        for _ in 0..<200 where ended.calls.active != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(ended.calls.active == nil && !ended.voices.isOpen && ended.center.liveUpdates.isEmpty)
+    }
+
+    @Test("A call made in the phone's window on the Mac uses the Mac's microphone, and one made on the phone does not")
+    func outgoing() async throws {
+        let bench = try Bench()
+        bench.rings("k", .ongoingCall)
+        #expect(bench.calls.active == nil)
+        bench.center.received(.notificationRemoved(NotificationRemoved(key: "k")))
+
+        bench.center.lastInput = Date()
+        bench.rings("k", .ongoingCall)
+        #expect(bench.calls.active?.call.key == "k")
+        for _ in 0..<200 where !bench.sent.contains(.answerCall) { try await Task.sleep(for: .milliseconds(5)) }
+        bench.phone(.talking)
+        #expect(bench.voices.isOpen)
+    }
+
+    @Test("The panel never sees an answered call without its state")
+    func answerHasAStateAtOnce() throws {
+        let bench = try Bench()
+        bench.rings()
+        let call = try #require(bench.center.incomingCall)
+        var gap = false
+        let watch = bench.center.$incomingCall.dropFirst().sink { if $0 == nil, bench.calls.active == nil { gap = true } }
+        bench.center.answer(call)
+        watch.cancel()
+        #expect(!gap)
     }
 
     @Test("Hanging up closes the microphone at once")

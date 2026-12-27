@@ -1,3 +1,4 @@
+import AppKit
 import CoreSpotlight
 import Foundation
 import Testing
@@ -123,5 +124,17 @@ struct M7SystemTests {
 
         store.clear(reloadWidget: false)
         #expect(store.load() == nil)
+    }
+
+    @Test("macOS may ask for the song's cover on any thread")
+    func coverOffTheMainThread() async throws {
+        let picture = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { $0.fill(); return true }
+        let data = try #require(picture.tiffRepresentation)
+        let artwork = try #require(SystemNowPlayingSink.artwork(data))
+        nonisolated(unsafe) let cover = artwork
+        let width = await withCheckedContinuation { done in
+            DispatchQueue.global().async { done.resume(returning: cover.image(at: CGSize(width: 8, height: 8))?.size.width) }
+        }
+        #expect(width == 8)
     }
 }

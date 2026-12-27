@@ -41,7 +41,7 @@ struct NoticeCheck {
         print("ok: the phone listed \(count) notifications, \(quiet) of them silent, in \(ContinuousClock.now - start)")
 
         // A check that failed left its notification there.
-        for key in news.keys(with: "|mirror-check-") { try await link.share([DismissNotification(key: key)]) }
+        for key in news.keys(with: "|com.android.shell|2020|mirror") { try await link.share([DismissNotification(key: key)]) }
         if isIdle { try await Task.sleep(for: .seconds(45)) }
         let tag = "mirror-check-\(Int.random(in: 0..<100_000))", code = String(Int.random(in: 100_000..<1_000_000))
         start = .now

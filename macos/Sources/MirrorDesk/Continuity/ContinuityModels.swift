@@ -66,6 +66,7 @@ public struct NowPlayingItem: Equatable, Sendable {
     public let duration: TimeInterval
     public let position: TimeInterval
     public let artwork: Data
+    let receivedAt = Date()
 
     public init(message: NowPlaying) {
         isPlaying = message.playing
@@ -77,6 +78,12 @@ public struct NowPlayingItem: Equatable, Sendable {
         duration = Double(message.durationMs) / 1000.0
         position = Double(message.positionMs) / 1000.0
         artwork = message.artwork
+    }
+
+    /// It goes on while the song plays.
+    func position(at now: Date) -> TimeInterval {
+        let place = position + (isPlaying ? max(0, now.timeIntervalSince(receivedAt)) : 0)
+        return duration > 0 ? min(place, duration) : place
     }
 
     public var subtitle: String {
@@ -96,6 +103,11 @@ public struct IncomingCallItem: Identifiable, Equatable, Sendable {
     public let appLabel: String
     public let timestamp: Date
     public let icon: Data
+
+    init(_ update: LiveUpdateItem) {
+        (key, caller, subtitle, app, appLabel) = (update.key, update.title, update.text, update.app, update.appLabel)
+        (timestamp, icon) = (Date(), update.icon)
+    }
 
     public init(notice: PhoneNoticeItem) {
         key = notice.key
@@ -122,8 +134,11 @@ public struct LiveUpdateItem: Identifiable, Equatable, Sendable {
     public let accentColor: UInt32
     public let actions: [String]
     public let icon: Data
+    /// A call that somebody took or made on the phone.
+    let isCall: Bool
 
     public init(notice: PhoneNoticeItem) {
+        isCall = notice.kind == .ongoingCall
         key = notice.key
         app = notice.app
         appLabel = notice.appLabel
