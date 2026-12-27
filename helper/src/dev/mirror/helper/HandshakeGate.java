@@ -55,6 +55,9 @@ final class HandshakeGate {
         leaving--;
     }
 
+    /** How many ended guests still run. For tests. */
+    synchronized int leaving() { return leaving; }
+
     private int count(InetAddress remote) {
         int count = 0;
         for (InetAddress each : guests.values()) if (each.equals(remote)) count++;

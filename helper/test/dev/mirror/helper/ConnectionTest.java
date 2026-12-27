@@ -268,9 +268,13 @@ public final class ConnectionTest {
         withHelper(test -> {
             long start = System.nanoTime();
             List<Socket> silent = new ArrayList<>();
-            for (int i = 0; i < 60; i++) silent.add(test.mac.raw());
+            for (int i = 0; i < 60; i++) {
+                silent.add(test.mac.raw());
+                if (i >= HandshakeGate.LIMIT_PER_ADDRESS) Check.isTrue(closed(silent.get(i - HandshakeGate.LIMIT_PER_ADDRESS)), "the oldest closed");
+                // The gate turns newcomers away while too many ended ones have not left yet. RuleTest checks that.
+                until("the ended ones leave", () -> test.helper.gate.leaving() < HandshakeGate.LIMIT - 1);
+            }
             test.mac.control().close();
-            for (int i = 0; i < 60 - HandshakeGate.LIMIT_PER_ADDRESS; i++) Check.isTrue(closed(silent.get(i)), "the oldest closed");
             long threads = Thread.getAllStackTraces().keySet().stream().filter(each -> each.getName().equals("link-read")).count();
             Check.isTrue(threads <= 2 * HandshakeGate.LIMIT, threads + " threads");
             long ms = (System.nanoTime() - start) / 1_000_000;
@@ -281,7 +285,9 @@ public final class ConnectionTest {
 
     private static boolean closed(Socket socket) {
         try {
-            return socket.getInputStream().read() < 0;
+            // TLS may send an alert before the end.
+            while (socket.getInputStream().read() >= 0) { }
+            return true;
         } catch (java.net.SocketTimeoutException e) {
             return false;
         } catch (IOException e) {
