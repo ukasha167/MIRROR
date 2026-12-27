@@ -11,4 +11,5 @@
     <string name="files_channel">Files between Mac and phone</string>
     <string name="files_to_phone">From the Mac, %1$s of %2$s</string>
     <string name="files_to_mac">To the Mac, %1$s of %2$s</string>
+    <string name="notifications_name">Mirror Notifications</string>
 </resources>
