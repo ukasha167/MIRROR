@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 19
+    public static let minor: UInt8 = 20
 }
 
 /// The largest payload in bytes.
@@ -130,6 +130,7 @@ public enum NotificationKind: UInt8, CaseIterable, Sendable {
     case alert = 1
     case call = 2
     case liveUpdate = 3
+    case ongoingCall = 4
 }
 
 public enum MediaAction: UInt8, CaseIterable, Sendable {

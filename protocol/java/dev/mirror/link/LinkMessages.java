@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 19;
+    public static final int MINOR = 20;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -318,7 +318,8 @@ public final class LinkMessages {
     public enum NotificationKind {
         ALERT(1),
         CALL(2),
-        LIVE_UPDATE(3);
+        LIVE_UPDATE(3),
+        ONGOING_CALL(4);
 
         public final int value;
 
