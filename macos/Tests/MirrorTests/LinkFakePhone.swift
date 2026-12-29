@@ -48,6 +48,7 @@ actor LinkFakePhone {
     private var settings = Settings()
     private var listeners: [LinkFakeListener] = []
     private var sockets: [ObjectIdentifier: LinkFakeSocket] = [:]
+    private var paths: [ObjectIdentifier: UInt16] = [:]
     private var sessions: [UUID: Session] = [:]
     private var silentPaths: Set<UInt16> = []
     private var frames: UInt32 = 0
@@ -95,6 +96,14 @@ actor LinkFakePhone {
         sockets = [:]
     }
 
+    /// The same for one path only.
+    func cut(_ path: LinkPath) {
+        for (id, socket) in sockets where paths[id] == path.port {
+            socket.connection.forceCancel()
+            sockets[id] = nil
+        }
+    }
+
     /// Nothing listens any more, and every connection is gone.
     func stop() async {
         for listener in listeners { await listener.stop() }
@@ -103,6 +112,11 @@ actor LinkFakePhone {
     }
 
     func forgetSessions() { sessions = [:] }
+
+    /// What the helper does 70 s after a session has lost its Mac. One that still has a connection stays.
+    func releaseLostSessions() {
+        sessions = sessions.filter { $0.value.control.map { sockets[ObjectIdentifier($0.socket)] != nil } ?? false }
+    }
 
     func sendFrame(key: Bool = false) {
         frames += 1
@@ -151,9 +165,11 @@ actor LinkFakePhone {
     private func serve(_ socket: LinkFakeSocket, on path: UInt16) async {
         accepted += 1
         sockets[ObjectIdentifier(socket)] = socket
+        paths[ObjectIdentifier(socket)] = path
         defer {
             socket.close()
             sockets[ObjectIdentifier(socket)] = nil
+            paths[ObjectIdentifier(socket)] = nil
         }
         do {
             guard case .hello(let hello)? = try await socket.next() else { return }

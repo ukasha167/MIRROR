@@ -47,7 +47,7 @@ struct WirelessTests {
         let store = MemoryPairingStore()
         let phone = try LinkFakePhone(mac: await store.identityOrNew())
         let port = try await phone.addPath().port
-        try await store.save(PairedPhone(serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1))
+        await store.save(PairedPhone(serial: "SER1", model: "", certificate: phone.identity.certificate, port: 1))
         let adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate, port: Int(port))])
         // The fake phone listens on this Mac only.
         await adb.setWireless([Self.name: "SER1"], network: "inet 127.0.0.1/8 scope host lo\n")
