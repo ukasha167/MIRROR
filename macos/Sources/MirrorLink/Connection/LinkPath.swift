@@ -4,7 +4,7 @@ import Network
 /// One way to reach the helper.
 public struct LinkPath: Hashable, Sendable {
     public enum Kind: Sendable {
-        case usb, lastAddress, gateway, bonjour
+        case usb, lastAddress, gateway, bonjour, wireless
     }
 
     public let kind: Kind

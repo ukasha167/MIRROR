@@ -49,6 +49,12 @@ actor LinkFakeAdb: AdbBridge {
     /// Android's number of its version.
     private var android = 37
 
+    /// What phones without a cable tell about themselves, by adb's name for them.
+    private var serials: [String: String] = [:]
+    private var network = ""
+
+    func setWireless(_ serials: [String: String], network: String) { (self.serials, self.network) = (serials, network) }
+
     func set(unlocked: Bool? = nil, look: String? = nil, answers: [String]? = nil, android: Int? = nil) {
         if let android { self.android = android }
         if let unlocked { self.unlocked = "\(unlocked)" }
@@ -62,7 +68,9 @@ actor LinkFakeAdb: AdbBridge {
 
     func run(_ command: String, serial: String) async throws -> String {
         if command == "getprop ro.build.version.sdk" { return "\(android)\n" }
+        if command == "getprop ro.serialno" { return (serials[serial] ?? "") + "\n" }
         if command.hasPrefix("getprop") { return unlocked }
+        if command == "ip -f inet addr show" { return network }
         if command.hasSuffix(" look") {
             log.append("look")
             return look

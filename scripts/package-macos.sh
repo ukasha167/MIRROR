@@ -96,6 +96,8 @@ cat > $APP/Contents/Info.plist <<PLIST
     <string>Mirror sends your voice to the phone while you talk in a call that you answered on this Mac.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Mirror finds and shows your phone on the local network.</string>
+    <key>NSBonjourServices</key>
+    <array><string>_mirror-link._tcp</string></array>
 </dict>
 </plist>
 PLIST

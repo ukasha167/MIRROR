@@ -14,26 +14,29 @@ public struct LinkService: Sendable {
     public let link: PhoneLink
     private let pairing: UsbPairing
     private let usb: UsbFinder
+    private let wireless: WirelessFinder
     private let store: any PairingStore
 
     /// `addresses` holds the phone's last Wi-Fi address, which adb reads over the cable.
     public init(
         adb: any AdbBridge, files: HelperFiles, store: any PairingStore, addresses: any SavedPhoneStore,
         finders: [any LinkFinder] = [LastAddressFinder(), GatewayFinder()], triggers: [any LinkTrigger] = [NetworkTrigger()],
+        bonjour: BonjourBrowser? = nil,
         sleep: any MacSleep = WorkspaceSleep()
     ) {
         let usb = UsbFinder(adb: adb, files: files)
+        let wireless = WirelessFinder(adb: adb, files: files)
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        link = PhoneLink(store: store, finders: [usb, SavedAddressFinder(store: addresses)] + finders,
-                         triggers: [usb] + triggers, sleep: sleep, build: build ?? "dev")
+        link = PhoneLink(store: store, finders: [usb, wireless, SavedAddressFinder(store: addresses)] + finders + [bonjour?.finder].compactMap { $0 },
+                         triggers: [usb, wireless] + triggers + [bonjour].compactMap { $0 }, sleep: sleep, build: build ?? "dev")
         pairing = UsbPairing(adb: adb, files: files)
-        self.usb = usb
+        (self.usb, self.wireless) = (usb, wireless)
         self.store = store
     }
 
     /// Pairs the phone on the cable and starts to use it. Replaces an older pairing on both sides.
     public func pair(serial: String, model: String?, onStep: @Sendable (PairingStep) -> Void = { _ in }) async throws {
-        await usb.endStarts()
+        await endStarts()
         _ = try await pairing.pair(AttachedPhone(serial: serial, model: model), store: store, onStep: onStep)
         try await link.loadPairing()
     }
@@ -45,14 +48,19 @@ public struct LinkService: Sendable {
     /// phone. The link stays ready for another phone.
     func forget(serial: String?) async throws {
         try await link.forget()
-        await usb.endStarts()
+        await endStarts()
         if let serial { try await pairing.remove(serial: serial) }
+    }
+
+    private func endStarts() async {
+        await usb.endStarts()
+        await wireless.endStarts()
     }
 
     /// Ends the link for good and deletes the helper, its files and the pairing from the phone.
     public func removeFromPhone(serial: String) async throws {
         await link.stop()
-        await usb.endStarts()
+        await endStarts()
         try await pairing.remove(serial: serial)
     }
 

@@ -15,7 +15,7 @@ extension DeskController {
         do {
             let files = try await helper.files(with: server)
             let bridge = AdbServer(adbPath: adbPath)
-            let service = LinkService(adb: bridge, files: files, store: KeychainPairingStore(), addresses: UserDefaultsPhoneStore())
+            let service = LinkService(adb: bridge, files: files, store: KeychainPairingStore(), addresses: UserDefaultsPhoneStore(), bonjour: BonjourBrowser())
             onLink(service, bridge)
             await startLink(service)
         } catch {

@@ -49,14 +49,15 @@ public struct UsbPairing: Sendable {
     }
 
     /// Makes sure that this Mac's version of the helper runs, and returns its port. Installs it when
-    /// the phone has none or another build.
-    func ensureHelper(for phone: PairedPhone) async throws -> UInt16 {
-        var answer = try? await startHelper(serial: phone.serial)
+    /// the phone has none or another build. `name` is adb's name for a phone without a cable.
+    func ensureHelper(for phone: PairedPhone, at name: String? = nil) async throws -> UInt16 {
+        let serial = name ?? phone.serial
+        var answer = try? await startHelper(serial: serial)
         // A cancelled start has no answer either, and must not install anything.
         try Task.checkCancellation()
         if answer?.version != files.version {
-            try await install(serial: phone.serial)
-            answer = try await startHelper(serial: phone.serial)
+            try await install(serial: serial)
+            answer = try await startHelper(serial: serial)
         }
         guard let answer else { throw PairingFailure.helper("no answer") }
         guard answer.certificate == phone.certificate else {

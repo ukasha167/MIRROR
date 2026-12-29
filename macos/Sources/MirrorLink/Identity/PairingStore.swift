@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the Mac keeps about the phone it is paired with.
-public struct PairedPhone: Sendable, Equatable, Codable {
+public struct PairedPhone: Sendable, Hashable, Codable {
     /// adb's name for the phone. Only used to find it on the cable.
     public var serial: String
     public var model: String
@@ -33,7 +33,7 @@ public struct PairedPhone: Sendable, Equatable, Codable {
 }
 
 /// The size of a phone's own screen, held upright.
-public struct ScreenSize: Sendable, Equatable, Codable {
+public struct ScreenSize: Sendable, Hashable, Codable {
     /// In dp, Android's unit of length.
     public let width: Double
     public let height: Double
