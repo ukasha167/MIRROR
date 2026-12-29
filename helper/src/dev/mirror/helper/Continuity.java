@@ -14,6 +14,7 @@ import dev.mirror.link.LinkMessages.NotificationReply;
 import dev.mirror.link.LinkMessages.NowPlaying;
 import dev.mirror.link.LinkMessages.OpenNotification;
 import dev.mirror.link.LinkMessages.PhoneNotification;
+import dev.mirror.link.LinkMessages.SeekMedia;
 import dev.mirror.link.LinkMessages.WatchContinuity;
 import java.util.concurrent.Executor;
 
@@ -57,6 +58,7 @@ final class Continuity implements ContinuityPhone.Events {
             case DISMISS_NOTIFICATION:
             case OPEN_NOTIFICATION:
             case MEDIA_COMMAND:
+            case SEEK_MEDIA:
             case CALL_COMMAND:
             case ANSWER_CALL:
             case HANG_UP_CALL:
@@ -110,6 +112,13 @@ final class Continuity implements ContinuityPhone.Events {
             case MEDIA_COMMAND: {
                 MediaCommand media = (MediaCommand) message;
                 run("Media command failed", () -> need().mediaCommand(media.action));
+                return null;
+            }
+            case SEEK_MEDIA: {
+                long place = ((SeekMedia) message).positionMs;
+                // Unsigned on the wire.
+                if (place < 0) return "SeekMedia has position " + Long.toUnsignedString(place) + ". Expected at most " + Long.MAX_VALUE + ".";
+                run("Seek failed", () -> need().seekMedia(place));
                 return null;
             }
             case CALL_COMMAND: {

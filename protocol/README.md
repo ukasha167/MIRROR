@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.18
+# Mirror link protocol, version 1.21
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -311,6 +311,7 @@ New in 1.18. These messages belong to no session, so they work without an open p
 - **`OpenNotification`** opens `key`'s intent on `display` (or on the phone when `display` is 0).
 - **`NowPlaying`** reports the active media session (`active = false` clears it). `artwork` is JPEG or PNG of at most 64 KiB.
 - **`MediaCommand`** sends `play`, `pause`, `toggle`, `next` or `previous` to the phone's active media controller.
+- **`SeekMedia`**, new in 1.21, moves the song to `positionMs`. A player that cannot do that stays where it is, and the phone sends `NowPlaying` again with the true place. An older helper skips the message.
 - **`CallCommand`** sends `decline` or `silence` for an incoming call `key`. The helper stops the ringer itself, as the volume key does, and leaves the ringer volume alone. An app that rings by itself, such as WhatsApp, has its own player muted.
 
 ### A call on the Mac

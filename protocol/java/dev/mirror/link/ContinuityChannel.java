@@ -16,6 +16,7 @@ package dev.mirror.link;
  * CALL_COMMAND   String key, int action               CallAction value
  * ANSWER_CALL    String key                           press Answer on the call's notification
  * HANG_UP        String key                           press Hang up on it, or on another call of the same app
+ * SEEK           long positionMs                      move the song
  *
  * To the helper
  * NOTIFICATION   String key, String app, String appLabel, String title, String text, long timestampMs,
@@ -41,6 +42,7 @@ public final class ContinuityChannel {
     public static final int CALL_COMMAND = 7;
     public static final int ANSWER_CALL = 8;
     public static final int HANG_UP = 9;
+    public static final int SEEK = 10;
 
     public static final int NOTIFICATION = 1;
     public static final int REMOVED = 2;

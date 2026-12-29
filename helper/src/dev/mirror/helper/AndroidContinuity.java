@@ -99,6 +99,11 @@ final class AndroidContinuity implements ContinuityPhone {
     }
 
     @Override
+    public void seekMedia(long positionMs) {
+        tell(ContinuityChannel.SEEK, data -> data.writeLong(positionMs));
+    }
+
+    @Override
     public void answerCall(String key) {
         tell(ContinuityChannel.ANSWER_CALL, data -> data.writeString(key));
     }

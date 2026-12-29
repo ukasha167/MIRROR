@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 20;
+    public static final int MINOR = 21;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -503,6 +503,7 @@ public final class LinkMessages {
         CALL_STATE(160, 19, Side.PHONE, Channel.CONTROL),
         CALLER_VOICE(161, 19, Side.PHONE, Channel.CONTROL),
         MAC_VOICE(162, 19, Side.MAC, Channel.CONTROL),
+        SEEK_MEDIA(163, 21, Side.MAC, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -642,6 +643,7 @@ public final class LinkMessages {
                 case 160: return CALL_STATE;
                 case 161: return CALLER_VOICE;
                 case 162: return MAC_VOICE;
+                case 163: return SEEK_MEDIA;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -770,6 +772,7 @@ public final class LinkMessages {
             case CALL_STATE: return new CallState(reader);
             case CALLER_VOICE: return new CallerVoice(reader);
             case MAC_VOICE: return new MacVoice(reader);
+            case SEEK_MEDIA: return new SeekMedia(reader);
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4933,6 +4936,36 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.MAC_VOICE, Arrays.hashCode(pcm));
+        }
+    }
+
+    public static final class SeekMedia implements LinkMessage {
+        public final long positionMs;
+
+        public SeekMedia(long positionMs) {
+            this.positionMs = positionMs;
+        }
+
+        SeekMedia(PayloadReader reader) throws LinkException {
+            positionMs = reader.u64("positionMs");
+        }
+
+        @Override public Type type() {
+            return Type.SEEK_MEDIA;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u64(positionMs, "positionMs");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof SeekMedia)) return false;
+            SeekMedia other = (SeekMedia) object;
+            return positionMs == other.positionMs;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.SEEK_MEDIA, positionMs);
         }
     }
 

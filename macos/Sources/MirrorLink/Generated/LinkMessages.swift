@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 20
+    public static let minor: UInt8 = 21
 }
 
 /// The largest payload in bytes.
@@ -258,6 +258,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case callState = 160
     case callerVoice = 161
     case macVoice = 162
+    case seekMedia = 163
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -364,6 +365,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callState: 19
         case .callerVoice: 19
         case .macVoice: 19
+        case .seekMedia: 21
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -491,6 +493,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callState: .phone
         case .callerVoice: .phone
         case .macVoice: .mac
+        case .seekMedia: .mac
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -618,6 +621,7 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callState: .control
         case .callerVoice: .control
         case .macVoice: .control
+        case .seekMedia: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -744,6 +748,7 @@ public enum LinkMessage: Sendable, Equatable {
     case callState(CallState)
     case callerVoice(CallerVoice)
     case macVoice(MacVoice)
+    case seekMedia(SeekMedia)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -868,6 +873,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .callState: self = .callState(try CallState(from: &reader))
         case .callerVoice: self = .callerVoice(try CallerVoice(from: &reader))
         case .macVoice: self = .macVoice(try MacVoice(from: &reader))
+        case .seekMedia: self = .seekMedia(try SeekMedia(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -994,6 +1000,7 @@ public enum LinkMessage: Sendable, Equatable {
         case .callState(let payload): payload
         case .callerVoice(let payload): payload
         case .macVoice(let payload): payload
+        case .seekMedia(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -3606,6 +3613,23 @@ public struct MacVoice: LinkPayload {
 
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.bytes(pcm, "pcm")
+    }
+}
+
+public struct SeekMedia: LinkPayload {
+    public static let type = LinkMessageType.seekMedia
+    public var positionMs: UInt64
+
+    public init(positionMs: UInt64) {
+        self.positionMs = positionMs
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        positionMs = try reader.u64("positionMs")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u64(positionMs, "positionMs")
     }
 }
 

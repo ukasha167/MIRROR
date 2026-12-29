@@ -14,6 +14,7 @@ import dev.mirror.link.LinkMessages.NotificationReply;
 import dev.mirror.link.LinkMessages.NowPlaying;
 import dev.mirror.link.LinkMessages.OpenNotification;
 import dev.mirror.link.LinkMessages.PhoneNotification;
+import dev.mirror.link.LinkMessages.SeekMedia;
 import dev.mirror.link.LinkMessages.WatchContinuity;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class ContinuityTest {
         @Override public void dismiss(String key) { log.add("dismiss:" + key); }
         @Override public void open(String key, int display) { log.add("open:" + key + ":" + display); }
         @Override public void mediaCommand(MediaAction action) { log.add("media:" + action); }
+        @Override public void seekMedia(long positionMs) { log.add("seek:" + positionMs); }
         @Override public void answerCall(String key) { log.add("answer:" + key); }
         @Override public void hangUp(String key) { log.add("hangUp:" + key); }
         @Override public void callCommand(String key, CallAction action) { log.add("call:" + key + ":" + action); }
@@ -81,6 +83,7 @@ public final class ContinuityTest {
         assert relay.handle(mac, new DismissNotification("k1")) == null;
         assert relay.handle(mac, new OpenNotification("k1", 7L)) == null;
         assert relay.handle(mac, new MediaCommand(MediaAction.NEXT)) == null;
+        assert relay.handle(mac, new SeekMedia(61_500L)) == null;
         assert relay.handle(mac, new CallCommand("c1", CallAction.DECLINE)) == null;
 
         assert phone.log.equals(List.of(
@@ -89,10 +92,12 @@ public final class ContinuityTest {
             "dismiss:k1",
             "open:k1:7",
             "media:NEXT",
+            "seek:61500",
             "call:c1:DECLINE"
         ));
 
         // Hostile inputs
+        assert relay.handle(mac, new SeekMedia(-1L)) != null;
         assert relay.handle(mac, new NotificationReply("", "hi")) != null;
         assert relay.handle(mac, new NotificationAction("k1", 3)) != null;
         assert relay.handle(mac, new DismissNotification("")) != null;

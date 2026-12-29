@@ -21,6 +21,8 @@ interface ContinuityPhone {
 
     void mediaCommand(MediaAction action);
 
+    void seekMedia(long positionMs);
+
     void callCommand(String key, CallAction action);
 
     void answerCall(String key);

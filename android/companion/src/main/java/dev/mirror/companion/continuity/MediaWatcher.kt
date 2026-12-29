@@ -75,6 +75,14 @@ internal class MediaWatcher(
         }
     }
 
+    /** The Mac shows the new place already. Where the player cannot go there, it hears the true one. */
+    fun seek(positionMs: Long) {
+        val controller = current() ?: return
+        val duration = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val place = seekPlace(positionMs, duration, controller.playbackState?.actions ?: 0L)
+        if (place == null) publish() else controller.transportControls.seekTo(place)
+    }
+
     fun publish() {
         val controller = current()
         val meta = controller?.metadata
@@ -169,6 +177,10 @@ internal class MediaWatcher(
 
     companion object {
         private const val TAG = "MirrorMediaWatcher"
+
+        /** Null: this player cannot be moved, as during an advertisement or a live programme. */
+        fun seekPlace(wanted: Long, duration: Long, actions: Long): Long? =
+            if (actions and PlaybackState.ACTION_SEEK_TO == 0L || duration <= 0L) null else wanted.coerceIn(0L, duration)
 
         /** The one that plays, then the one that the Mac shows already, then any with a song. -1: none. */
         fun pick(all: List<Candidate>): Int {

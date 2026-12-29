@@ -152,6 +152,10 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         mediaWatcher?.execute(action)
     }
 
+    override fun seekMedia(positionMs: Long) {
+        mediaWatcher?.seek(positionMs)
+    }
+
     override fun callCommand(key: String, action: CallAction) = calls.command(key, action)
     override fun answerCall(key: String) = calls.answer(key)
     override fun hangUp(key: String) = calls.hangUp(key)

@@ -40,6 +40,7 @@ public final class MacCallTest {
         @Override public void dismiss(String key) {}
         @Override public void open(String key, int display) {}
         @Override public void mediaCommand(MediaAction action) {}
+        @Override public void seekMedia(long positionMs) {}
         @Override public void callCommand(String key, CallAction action) { log.add(action + " " + key); }
         @Override public void answerCall(String key) { log.add("answer " + key); }
         @Override public void hangUp(String key) { log.add("hangUp " + key); }
