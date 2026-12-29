@@ -84,9 +84,16 @@ public struct UsbPairing: Sendable {
         try PhoneLook(output: try await adb.run("\(Self.program) look", serial: serial))
     }
 
+    /// Each file gets its name when all of it is there. adb may list the phone twice, on the cable and in the Wi-Fi, and
+    /// then two of these run at once. One that ends early must not leave an empty helper behind.
     private func install(serial: String) async throws {
-        try await adb.push(files.helper, to: Self.folder + "helper.jar", serial: serial)
-        try await adb.push(files.scrcpyServer, to: Self.folder + "scrcpy-server", serial: serial)
+        let mark = "." + serial.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        let names = ["helper.jar", "scrcpy-server"].map { Self.folder + $0 }
+        for (name, content) in zip(names, [files.helper, files.scrcpyServer]) { try await adb.push(content, to: name + mark, serial: serial) }
+        let output = try await adb.run(names.map { "mv -f \($0)\(mark) \($0)" }.joined(separator: " && ") + " && echo moved", serial: serial)
+        guard output.split(whereSeparator: \.isNewline).last == "moved" else {
+            throw PairingFailure.helper("its files could not be put in place: \(output.prefix(200))")
+        }
     }
 
     private func startHelper(serial: String) async throws -> HelperAnswer {

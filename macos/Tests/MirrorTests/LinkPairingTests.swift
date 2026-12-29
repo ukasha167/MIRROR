@@ -16,7 +16,7 @@ struct LinkPairingTests {
         #expect(phone.certificate == certificate && phone.port == 5000 && phone.model == "Fake Phone" && phone.serial == "SER1")
         #expect(await store.phone() == phone)
         let mac = try #require(await store.identity())
-        #expect(await adb.log == ["push 3 helper.jar", "push 5 scrcpy-server", "push \(mac.certificate.count) mac.crt", "start"])
+        #expect(await adb.log == ["push 3 helper.jar.SER1", "push 5 scrcpy-server.SER1", "move", "push \(mac.certificate.count) mac.crt", "start"])
     }
 
     @Test("Answers that are refused, and nothing is saved", arguments: [
@@ -70,13 +70,17 @@ struct LinkPairingTests {
         let good = LinkFakeAdb.answer(certificate)
         for (answers, log) in [
             ([good], ["start"]),
-            ([LinkFakeAdb.answer(certificate, version: "0.9-old"), good], ["start", "push 3 helper.jar", "push 5 scrcpy-server", "start"]),
-            (["Error: could not find class", good], ["start", "push 3 helper.jar", "push 5 scrcpy-server", "start"]),
+            ([LinkFakeAdb.answer(certificate, version: "0.9-old"), good], ["start", "push 3 helper.jar.SER1", "push 5 scrcpy-server.SER1", "move", "start"]),
+            (["Error: could not find class", good], ["start", "push 3 helper.jar.SER1", "push 5 scrcpy-server.SER1", "move", "start"]),
         ] {
             let adb = LinkFakeAdb(answers: answers)
             #expect(try await UsbPairing(adb: adb, files: linkHelperFiles).ensureHelper(for: phone) == 47113)
             #expect(await adb.log == log)
         }
+        // The same phone in the Wi-Fi at the same time: no file in common until it is complete.
+        let wireless = LinkFakeAdb(answers: ["", good])
+        _ = try await UsbPairing(adb: wireless, files: linkHelperFiles).ensureHelper(for: phone, at: "10.0.0.5:5555")
+        #expect(await wireless.log == ["start", "push 3 helper.jar.100055555", "push 5 scrcpy-server.100055555", "move", "start"])
         let other = LinkFakeAdb(answers: [LinkFakeAdb.answer(try MacIdentity().certificate)])
         await #expect {
             try await UsbPairing(adb: other, files: linkHelperFiles).ensureHelper(for: phone)

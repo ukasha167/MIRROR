@@ -71,6 +71,10 @@ actor LinkFakeAdb: AdbBridge {
         if command == "getprop ro.serialno" { return (serials[serial] ?? "") + "\n" }
         if command.hasPrefix("getprop") { return unlocked }
         if command == "ip -f inet addr show" { return network }
+        if command.hasPrefix("mv ") {
+            log.append("move")
+            return "moved\n"
+        }
         if command.hasSuffix(" look") {
             log.append("look")
             return look
