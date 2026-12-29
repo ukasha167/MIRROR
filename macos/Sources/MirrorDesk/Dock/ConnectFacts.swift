@@ -50,6 +50,8 @@ struct ConnectFacts: Equatable, Sendable {
         case offline
         case same
         case other
+        /// This Mac uses the hotspot of an Android phone. Old addresses of the phone say nothing then.
+        case hotspot
     }
 
     /// Why Mirror paused the session on its own.

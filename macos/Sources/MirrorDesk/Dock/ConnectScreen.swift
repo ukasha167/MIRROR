@@ -204,7 +204,14 @@ struct ConnectScreen: Equatable, Sendable {
             return .broken(Advice(LinkFailure.helper(failure)).text)
         default: break
         }
+        let notNearby = ConnectScreen(
+            symbol: "antenna.radiowaves.left.and.right.slash", title: words("\(name) is not nearby"),
+            text: (facts.lastSeen.map { words("Last seen \(clock.text($0)).") + " " } ?? "") + words("Bring it into this Wi-Fi, or connect the cable."), action: .tryAgain)
         switch facts.network {
+        case .hotspot:
+            // The router is the phone, and Mirror does not run on it. Wireless debugging does not work on a hotspot.
+            if case .wrongPhoneCertificate = facts.failure { return notNearby }
+            return plugIn
         case .offline:
             return ConnectScreen(symbol: "wifi.slash", title: words("This Mac is offline"), text: words("Turn Wi-Fi on, or connect the cable."), action: .tryAgain)
         case .other:
@@ -214,8 +221,7 @@ struct ConnectScreen: Equatable, Sendable {
             return ConnectScreen(symbol: "wifi.exclamationmark", title: words("This Wi-Fi blocks the connection"),
                                  text: words("\(name) is in the same Wi-Fi, but this network keeps devices apart. Use the cable or the phone's hotspot."), action: .help(.blocked), secondAction: .tryAgain)
         case .same, .unknown:
-            return ConnectScreen(symbol: "antenna.radiowaves.left.and.right.slash", title: words("\(name) is not nearby"),
-                                 text: (facts.lastSeen.map { words("Last seen \(clock.text($0)).") + " " } ?? "") + words("Bring it into this Wi-Fi, or connect the cable."), action: .tryAgain)
+            return notNearby
         }
     }
 

@@ -41,7 +41,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
         MirrorWindowController.homeStore = { .standard }
         self.init(
             desk: DeskController(),
-            connector: PhoneConnector(authPolicy: { SessionAuthPolicy.load() }, resetUsb: UsbReset.run),
+            connector: PhoneConnector(authPolicy: { SessionAuthPolicy.load() }, isOnHotspot: { await AndroidHotspot.isJoined() }, resetUsb: UsbReset.run),
             authenticate: LocalAuthenticator.unlock)
         keepClipboardChoice()
     }

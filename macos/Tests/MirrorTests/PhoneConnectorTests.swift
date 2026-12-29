@@ -26,6 +26,7 @@ struct PhoneConnectorTests {
         let addresses = Addresses()
         /// How often the USB port was reset.
         let resets = LinkBox(0)
+        let isOnHotspot = LinkBox(false)
         let connector: PhoneConnector
         let service: LinkService
         let phone: LinkFakePhone
@@ -37,7 +38,7 @@ struct PhoneConnectorTests {
             adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate)], localPort: path.port)
             await adb.set(look: PhoneConnectorTests.look)
             let home = MacNetworks(ranges: [.init(address: MacNetworks.number("192.168.1.20")!, mask: 0xffff_ff00)])
-            connector = PhoneConnector(looks: looks, addresses: addresses, clock: clock, networks: { home }, resetUsb: { [resets] in
+            connector = PhoneConnector(looks: looks, addresses: addresses, clock: clock, networks: { home }, isOnHotspot: { [isOnHotspot] in isOnHotspot.value }, resetUsb: { [resets] in
                 resets.edit { $0 += 1 }
                 return true
             })
@@ -184,6 +185,27 @@ struct PhoneConnectorTests {
             }
             #expect(await bench.shows("Pair this phone?"))
             #expect(titles == ["Pair this phone?"])
+        }
+    }
+
+    @Test("On the phone's hotspot, with the helper gone, the old Wi-Fi address does not lead to \"Different Wi-Fi\"")
+    func hotspot() async throws {
+        try await bench { bench in
+            await bench.adb.show(Self.cable)
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.isReachable } })
+            bench.connector.sessionChanged(.starting)
+            bench.connector.sessionChanged(.live)
+            bench.connector.sessionChanged(.none)
+            bench.clock.advance(PhoneConnector.doneTime)
+            bench.addresses.saveAddress("255.255.255.255")
+            bench.isOnHotspot.value = true
+            await bench.phone.stop()
+            await bench.adb.show("")
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.failure != nil } })
+            #expect(await bench.shows("Plug in once"))
+            bench.isOnHotspot.value = false
+            bench.connector.tryAgain()
+            #expect(await bench.shows("Different Wi-Fi"))
         }
     }
 

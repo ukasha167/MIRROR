@@ -29,9 +29,10 @@ final class PhoneConnector {
     var history: SessionHistory
     let addresses: any SavedPhoneStore
     private let looks: SavedLook
-    private let findNetworks: @Sendable () -> MacNetworks
+    let findNetworks: @Sendable () -> MacNetworks
+    let isOnHotspot: @Sendable () async -> Bool
     var link: LinkService?
-    private var paired: PairedPhone?
+    private(set) var paired: PairedPhone?
     /// The link has read the pairing. Before that, "no phone" may be wrong, and must not start a set-up.
     private var isPairingKnown = false
     private var watchers: [Task<Void, Never>] = []
@@ -51,7 +52,7 @@ final class PhoneConnector {
     /// The link tells old news until it has forgotten the phone too.
     private var isForgetting = false
     /// When the cable last showed that the phone is in this Mac's network.
-    private var sameNetworkAt: Duration?
+    private(set) var sameNetworkAt: Duration?
 
     /// The user began to wait at this time.
     private var waitsSince: Duration
@@ -65,20 +66,21 @@ final class PhoneConnector {
     var isWatched = false { didSet { if isWatched != oldValue { watchedChanged() } } }
 
     /// The cable showed the phone's network this long ago at most, or it says nothing any more.
-    private static let networkMemory = Duration.seconds(600)
+    static let networkMemory = Duration.seconds(600)
     /// "You can unplug the cable" stays this long.
     nonisolated static let doneTime = Duration.seconds(3)
-    /// Pauses between searches while the user looks at a phone that is not there. Nothing tells the Mac that
-    /// a phone joined its Wi-Fi.
+    /// Pauses between searches while the user looks at a phone that is not there. A phone without
+    /// the newest Android app does not tell when it joins the Wi-Fi.
     nonisolated static let retryPauses: [Duration] = [.seconds(3), .seconds(5), .seconds(10), .seconds(20), .seconds(30)]
 
-    /// Only the app itself passes `resetUsb` and `authPolicy`, so that no test touches a real cable or UserDefaults.
+    /// Only the app itself passes `resetUsb`, `authPolicy` and `isOnHotspot`, so that no test touches a real cable,
+    /// UserDefaults or this Mac's network.
     init(looks: SavedLook = .standard, addresses: any SavedPhoneStore = UserDefaultsPhoneStore(),
          clock: any LinkClock = SystemLinkClock(), networks: @escaping @Sendable () -> MacNetworks = { .current() },
          today: @escaping () -> Date = { Date() }, authPolicy: @escaping () -> SessionAuthPolicy = { .whileUnlocked },
-         resetUsb: @escaping @Sendable () async -> Bool = { false }) {
+         isOnHotspot: @escaping @Sendable () async -> Bool = { false }, resetUsb: @escaping @Sendable () async -> Bool = { false }) {
         (self.today, self.authPolicy, history) = (today, authPolicy, SessionHistory(folder: looks.folder))
-        self.resetUsb = resetUsb
+        (self.isOnHotspot, self.resetUsb) = (isOnHotspot, resetUsb)
         (self.looks, self.addresses, self.clock, findNetworks) = (looks, addresses, clock, networks)
         waitsSince = clock.now
         saved = looks.load()
@@ -94,7 +96,7 @@ final class PhoneConnector {
             Task { [weak self] in
                 for await isSearching in link.link.searches {
                     let failure = await link.link.lastFailure
-                    self?.searchChanged(isSearching, failure)
+                    await self?.searchChanged(isSearching, failure)
                 }
             },
         ]
@@ -156,22 +158,11 @@ final class PhoneConnector {
         if isReachable {
             stopRetrying()
             readLook()
+        } else if facts.failure != nil, !facts.isSearching, retry == nil {
+            // The search had failed before this said that the phone is away.
+            retryLater()
         }
         pairFirstPhone()
-    }
-
-    private func searchChanged(_ isSearching: Bool, _ failure: LinkFailure?) {
-        let known = (paired?.addresses ?? []) + [addresses.loadAddress()].compactMap { $0 }
-        let network = isSearching ? facts.network : findNetworks().place(of: known)
-        let isFresh = sameNetworkAt.map { clock.now - $0 < Self.networkMemory } ?? false
-        change {
-            $0.isSearching = isSearching
-            if !isSearching { $0.failure = $0.isReachable ? nil : failure }
-            if !isSearching, let failure, $0.setUp == .pictures { $0.setUp = .failed(Advice(failure).text) }
-            $0.network = network
-            $0.wasInThisNetwork = isFresh && network == .same
-        }
-        if !isSearching, failure != nil { retryLater() }
     }
 
     func sessionChanged(_ session: ConnectFacts.Session) {

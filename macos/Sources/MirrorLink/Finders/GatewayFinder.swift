@@ -33,6 +33,11 @@ public struct GatewayFinder: LinkFinder {
         })
     }
 
+    /// The interfaces that have a router, without VPNs.
+    package static func interfaces() -> [String] {
+        Array(Set(gateways(in: systemServices()).map(\.interface))).sorted()
+    }
+
     /// A VPN's own interface leads to the VPN's server and never to the phone.
     private static let tunnels = ["utun", "ipsec", "ppp", "tun", "tap", "gif", "stf", "lo"]
 

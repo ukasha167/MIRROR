@@ -94,6 +94,15 @@ struct ConnectScreenTests {
         #expect(away(.localNetworkDenied) { $0.network = .other }?.title == "macOS blocks Mirror")
     }
 
+    @Test("On the phone's hotspot the phone is there, so only the helper can be missing")
+    func hotspot() {
+        let old = LinkFailure.silent(waitingFor: "an answer from an old Wi-Fi address", after: .seconds(5))
+        #expect(away(old) { $0.network = .hotspot }?.title == "Plug in once")
+        #expect(away(.unreachable("no route")) { $0.network = .hotspot }?.title == "Plug in once")
+        // Another person's phone with Mirror on it.
+        #expect(away(.wrongPhoneCertificate(expected: "a", actual: "b")) { $0.network = .hotspot }?.title == "Pixel 7 Pro is not nearby")
+    }
+
     @Test("Pairing that no longer fits: the button comes with the cable. A stranger at the old address is no reason")
     func pairAgain() {
         for failure in [LinkFailure.helper(.unpaired), .helper(.otherCertificate(expected: "a", actual: "b"))] {
