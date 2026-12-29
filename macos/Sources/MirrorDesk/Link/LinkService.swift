@@ -16,13 +16,14 @@ public struct LinkService: Sendable {
     private let usb: UsbFinder
     private let wireless: WirelessFinder
     private let store: any PairingStore
+    private let code: CodePairing
 
     /// `addresses` holds the phone's last Wi-Fi address, which adb reads over the cable.
     public init(
         adb: any AdbBridge, files: HelperFiles, store: any PairingStore, addresses: any SavedPhoneStore,
         finders: [any LinkFinder] = [LastAddressFinder(), GatewayFinder()], triggers: [any LinkTrigger] = [NetworkTrigger()],
         bonjour: BonjourBrowser? = nil,
-        sleep: any MacSleep = WorkspaceSleep()
+        sleep: any MacSleep = WorkspaceSleep(), clock: any LinkClock = SystemLinkClock()
     ) {
         let usb = UsbFinder(adb: adb, files: files)
         let wireless = WirelessFinder(adb: adb, files: files)
@@ -32,12 +33,22 @@ public struct LinkService: Sendable {
         pairing = UsbPairing(adb: adb, files: files)
         (self.usb, self.wireless) = (usb, wireless)
         self.store = store
+        code = CodePairing(adb: adb, clock: clock)
     }
 
     /// Pairs the phone on the cable and starts to use it. Replaces an older pairing on both sides.
     public func pair(serial: String, model: String?, onStep: @Sendable (PairingStep) -> Void = { _ in }) async throws {
         await endStarts()
         _ = try await pairing.pair(AttachedPhone(serial: serial, model: model), store: store, onStep: onStep)
+        try await link.loadPairing()
+    }
+
+    /// Pairs the phone that scans `code`. It has to be in a Wi-Fi with this Mac. The first step starts when it has
+    /// read the code.
+    func pair(_ code: PairingCode, onStep: @escaping @Sendable (PairingStep) -> Void) async throws {
+        let phone = try await self.code.connect(code) { onStep(.installing) }
+        await endStarts()
+        try await pairing.pairWireless(phone, store: store, onStep: onStep)
         try await link.loadPairing()
     }
 

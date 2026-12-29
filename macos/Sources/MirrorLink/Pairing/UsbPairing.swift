@@ -22,7 +22,7 @@ public struct UsbPairing: Sendable {
     private static let folder = "/data/local/tmp/mirror-helper/"
     private static let program = "CLASSPATH=\(folder)helper.jar app_process / dev.mirror.helper.Main"
 
-    private let adb: any AdbBridge
+    let adb: any AdbBridge
     private let files: HelperFiles
 
     public init(adb: any AdbBridge, files: HelperFiles) {
@@ -30,9 +30,10 @@ public struct UsbPairing: Sendable {
         self.files = files
     }
 
-    /// Exchanges certificates and saves the phone. Pairing again replaces the old pairing.
+    /// Exchanges certificates and saves the phone. Pairing again replaces the old pairing. A phone without a cable
+    /// has another name in adb's list, and `serial` is the one that it has on the cable.
     public func pair(
-        _ phone: AttachedPhone, store: any PairingStore, onStep: @Sendable (PairingStep) -> Void = { _ in }
+        _ phone: AttachedPhone, serial: String? = nil, store: any PairingStore, onStep: @Sendable (PairingStep) -> Void = { _ in }
     ) async throws -> PairedPhone {
         let identity = try await store.identityOrNew()
         onStep(.installing)
@@ -41,7 +42,7 @@ public struct UsbPairing: Sendable {
         try await adb.push(identity.certificate, to: Self.folder + "mac.crt", serial: phone.serial)
         let answer = try await startHelper(serial: phone.serial)
         let paired = PairedPhone(
-            serial: phone.serial, model: phone.model ?? "Phone", certificate: answer.certificate,
+            serial: serial ?? phone.serial, model: phone.model ?? "Phone", certificate: answer.certificate,
             port: answer.port, lastSeen: Date()
         )
         try await store.save(paired)

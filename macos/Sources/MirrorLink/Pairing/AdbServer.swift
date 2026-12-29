@@ -18,19 +18,7 @@ public struct AdbServer: AdbBridge {
     }
 
     public func phones() -> AsyncThrowingStream<[AttachedPhone], any Error> {
-        AsyncThrowingStream { feed in
-            let task = Task {
-                do {
-                    let socket = try await connect()
-                    try await socket.ask("host:track-devices-l")
-                    while !Task.isCancelled { feed.yield(AttachedPhone.list(try await socket.readText())) }
-                    feed.finish()
-                } catch {
-                    feed.finish(throwing: error)
-                }
-            }
-            feed.onTermination = { _ in task.cancel() }
-        }
+        follow("host:track-devices-l") { _, text in AttachedPhone.list(text) }
     }
 
     public func push(_ content: Data, to path: String, serial: String) async throws {
@@ -77,6 +65,24 @@ public struct AdbServer: AdbBridge {
         }
     }
 
+    func follow<Value: Sendable>(
+        _ request: String, _ read: @escaping @Sendable (AdbServer, String) async throws -> Value
+    ) -> AsyncThrowingStream<Value, any Error> {
+        AsyncThrowingStream { feed in
+            let task = Task {
+                do {
+                    let socket = try await connect()
+                    try await socket.ask(request)
+                    while !Task.isCancelled { feed.yield(try await read(self, try await socket.readText())) }
+                    feed.finish()
+                } catch {
+                    feed.finish(throwing: error)
+                }
+            }
+            feed.onTermination = { _ in task.cancel() }
+        }
+    }
+
     private func onPhone<Value: Sendable>(
         _ serial: String, _ service: String, _ work: @escaping @Sendable (AdbServerSocket) async throws -> Value
     ) async throws -> Value {
@@ -88,13 +94,13 @@ public struct AdbServer: AdbBridge {
     }
 
     /// One connection for each call, as adb's protocol wants.
-    private func call<Value: Sendable>(_ work: @escaping @Sendable (AdbServerSocket) async throws -> Value) async throws -> Value {
+    func call<Value: Sendable>(_ work: @escaping @Sendable (AdbServerSocket) async throws -> Value) async throws -> Value {
         try await withDeadline(Self.limit, clock, else: .silent(waitingFor: "an answer from adb", after: Self.limit)) {
             try await work(connect())
         }
     }
 
-    private func connect() async throws -> AdbServerSocket {
+    func connect() async throws -> AdbServerSocket {
         do {
             return try await AdbServerSocket(endpoint)
         } catch LinkFailure.refused {

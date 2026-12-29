@@ -91,6 +91,35 @@ actor LinkFakeAdb: AdbBridge {
         forwards[localPort] = nil
     }
 
+    // Without a cable
+
+    private var serviceFeeds: [AsyncThrowingStream<[AdbService], any Error>.Continuation] = []
+    private var found: [AdbService] = []
+    /// Nil: the phone refuses the password.
+    var paired: String?
+
+    nonisolated func services() -> AsyncThrowingStream<[AdbService], any Error> {
+        AsyncThrowingStream { feed in Task { await add(feed) } }
+    }
+
+    private func add(_ feed: AsyncThrowingStream<[AdbService], any Error>.Continuation) {
+        serviceFeeds.append(feed)
+        feed.yield(found)
+    }
+
+    func announce(_ text: String, paired: String?) {
+        (found, self.paired) = (AdbService.list(text), paired)
+        serviceFeeds.forEach { $0.yield(found) }
+    }
+
+    func pair(at address: String, password: String) throws -> String {
+        log.append("pair \(address) \(password)")
+        guard let paired else { throw PairingFailure.adb("Failed: Wrong password or connection was dropped.") }
+        return paired
+    }
+
+    func connect(to address: String) { log.append("connect \(address)") }
+
     static func answer(_ certificate: Data, version: String = "1.0-abc", port: Int = 47113) -> String {
         #"{"running":true,"version":"\#(version)","port":\#(port),"pid":1,"certificate":"\#(certificate.base64EncodedString())","sessions":0,"started":true}"#
     }

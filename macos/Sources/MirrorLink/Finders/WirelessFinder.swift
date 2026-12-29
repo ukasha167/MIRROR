@@ -79,24 +79,12 @@ public actor WirelessFinder: LinkFinder, LinkTrigger {
 
     private func start(_ phone: PairedPhone, _ attached: [String]) async throws -> LinkPath? {
         for name in attached {
-            guard try await AdbWireless.serial(of: name, adb) == phone.serial else { continue }
+            guard try await pairing.serial(of: name) == phone.serial else { continue }
             let port = try await pairing.ensureHelper(for: phone, at: name)
             let addresses = try await adb.run("ip -f inet addr show", serial: name)
             guard let host = PhoneAddress.parse(addresses) else { return nil }
             return LinkPath(kind, host: host, port: port, helperPort: port)
         }
         return nil
-    }
-}
-
-/// adb's names for phones without a cable.
-enum AdbWireless {
-    /// The serial that the same phone has on the cable. Nil when the phone does not tell.
-    ///
-    /// The name is `adb-SER1-AbCdEf._adb-tls-connect._tcp` or `192.168.1.230:37155`. A serial can hold a dash and the
-    /// second form holds none, so this asks the phone.
-    static func serial(of name: String, _ adb: any AdbBridge) async throws -> String? {
-        let answer = try await adb.run("getprop ro.serialno", serial: name).trimmingCharacters(in: .whitespacesAndNewlines)
-        return answer.isEmpty ? nil : answer
     }
 }

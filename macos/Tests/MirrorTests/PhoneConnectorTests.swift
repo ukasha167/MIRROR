@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite("Phone connector", .timeLimit(.minutes(1)))
 struct PhoneConnectorTests {
-    private final class Addresses: SavedPhoneStore, @unchecked Sendable {
+    final class Addresses: SavedPhoneStore, @unchecked Sendable {
         private let box = LinkBox<String?>(nil)
         func loadAddress() -> String? { box.value }
         func saveAddress(_ address: String) { box.value = address }
@@ -18,7 +18,7 @@ struct PhoneConnectorTests {
     private static let look = "{\"dpi\":420,\"corner\":50}"
 
     /// Everything around one connector.
-    @MainActor private final class Bench {
+    @MainActor final class Bench {
         let store = MemoryPairingStore()
         let adb: LinkFakeAdb
         let clock = LinkTestClock()
@@ -30,11 +30,14 @@ struct PhoneConnectorTests {
         let connector: PhoneConnector
         let service: LinkService
         let phone: LinkFakePhone
+        /// Where the fake phone listens on this Mac.
+        let port: UInt16
         private var follower: Task<Void, Never>?
 
         init() async throws {
             phone = try LinkFakePhone(mac: await store.identityOrNew())
             let path = try await phone.addPath()
+            port = path.port
             adb = LinkFakeAdb(answers: [LinkFakeAdb.answer(phone.identity.certificate)], localPort: path.port)
             await adb.set(look: PhoneConnectorTests.look)
             let home = MacNetworks(ranges: [.init(address: MacNetworks.number("192.168.1.20")!, mask: 0xffff_ff00)])
@@ -42,7 +45,7 @@ struct PhoneConnectorTests {
                 resets.edit { $0 += 1 }
                 return true
             })
-            service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [])
+            service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [], clock: clock)
         }
 
         /// What `DeskController` does in the app.
@@ -67,7 +70,9 @@ struct PhoneConnectorTests {
         }
     }
 
-    private func bench(_ body: (Bench) async throws -> Void) async throws {
+    private func bench(_ body: (Bench) async throws -> Void) async throws { try await Self.bench(body) }
+
+    static func bench(_ body: (Bench) async throws -> Void) async throws {
         let bench = try await Bench()
         try await bench.start()
         do { try await body(bench) } catch {

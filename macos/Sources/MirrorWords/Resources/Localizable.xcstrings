@@ -1691,6 +1691,16 @@
         }
       }
     },
+    "Keep it in this Wi-Fi.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اسے اسی Wi-Fi میں رکھیں۔"
+          }
+        }
+      }
+    },
     "Larger": {
       "localizations": {
         "ur": {
@@ -2071,6 +2081,16 @@
         }
       }
     },
+    "No Cable? Use a QR Code": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کیبل نہیں ہے؟ QR کوڈ استعمال کریں"
+          }
+        }
+      }
+    },
     "No apps found": {
       "localizations": {
         "ur": {
@@ -2107,6 +2127,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "کوئی فون جڑا ہوا نہیں۔ USB کیبل سے ایک فون جوڑیں۔"
+          }
+        }
+      }
+    },
+    "No phone scanned the code. The phone and this Mac have to be in the same Wi-Fi.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "کسی فون نے کوڈ اسکین نہیں کیا۔ فون اور یہ Mac ایک ہی Wi-Fi میں ہونے چاہییں۔"
           }
         }
       }
@@ -2217,6 +2247,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "چالو"
+          }
+        }
+      }
+    },
+    "On the phone, open Settings, System, Developer options, Wireless debugging. Tap \"Pair device with QR code\". The phone has to be in the same Wi-Fi as this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Settings، System، Developer options، Wireless debugging کھولیں۔ \"Pair device with QR code\" پر ٹیپ کریں۔ فون اور یہ Mac ایک ہی Wi-Fi میں ہونے چاہییں۔"
           }
         }
       }
@@ -2631,6 +2671,16 @@
         }
       }
     },
+    "QR code for pairing": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "جوڑنے کے لیے QR کوڈ"
+          }
+        }
+      }
+    },
     "Quick Settings": {
       "localizations": {
         "ur": {
@@ -2887,6 +2937,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فائل کو Downloads میں محفوظ کرتا ہے"
+          }
+        }
+      }
+    },
+    "Scan with your phone": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "اپنے فون سے اسکین کریں"
           }
         }
       }
@@ -3471,6 +3531,16 @@
         }
       }
     },
+    "The phone did not accept this Mac. Try again with a new code.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے اس Mac کو قبول نہیں کیا۔ نئے کوڈ کے ساتھ دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
     "The phone did not allow it. Unplug the cable, connect it again and try once more.": {
       "localizations": {
         "ur": {
@@ -3727,6 +3797,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "یہ Android بہت پرانا ہے"
+          }
+        }
+      }
+    },
+    "This Android is too old.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "یہ Android بہت پرانا ہے۔"
           }
         }
       }

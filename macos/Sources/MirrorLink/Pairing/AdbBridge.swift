@@ -49,4 +49,12 @@ public protocol AdbBridge: Sendable {
     /// A port on this Mac that leads to `port` on the phone. Gives the same one when it exists.
     func forward(to port: UInt16, serial: String) async throws -> UInt16
     func removeForward(_ localPort: UInt16, serial: String) async throws
+
+    // Without a cable
+
+    /// What adb finds in the network, now and after each change. Ends when the adb server does.
+    func services() -> AsyncThrowingStream<[AdbService], any Error>
+    /// Pairs adb with the phone that waits at `address`. Returns the name under which the phone announces itself.
+    func pair(at address: String, password: String) async throws -> String
+    func connect(to address: String) async throws
 }

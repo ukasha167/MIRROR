@@ -49,6 +49,7 @@ struct ConnectTexts: View {
                 Image(systemName: symbol).font(.system(size: 38, weight: .light)).foregroundStyle(.secondary).padding(.bottom, 6)
                     .accessibilityHidden(true)
             }
+            if let code = screen.code { QRCode(text: code).padding(.bottom, 8) }
             Text(screen.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
             if !screen.text.isEmpty { Text(screen.text).font(.system(size: 13)).foregroundStyle(.secondary) }
             if !screen.ticks.isEmpty { ticks(screen.ticks).padding(.top, 10) }

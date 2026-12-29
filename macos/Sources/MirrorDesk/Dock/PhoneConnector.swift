@@ -34,7 +34,7 @@ final class PhoneConnector {
     var link: LinkService?
     private(set) var paired: PairedPhone?
     /// The link has read the pairing. Before that, "no phone" may be wrong, and must not start a set-up.
-    private var isPairingKnown = false
+    var isPairingKnown = false
     private var watchers: [Task<Void, Never>] = []
 
     // The cable (see PhoneConnector+Cable.swift).
@@ -48,7 +48,7 @@ final class PhoneConnector {
     var serial: String?
     var model: String?
     var unlockCheck: Task<Void, Never>?
-    private var hasFreshLook = false
+    var hasFreshLook = false
     /// The link tells old news until it has forgotten the phone too.
     private var isForgetting = false
     /// When the cable last showed that the phone is in this Mac's network.
@@ -60,7 +60,9 @@ final class PhoneConnector {
     // Searching again (see PhoneConnector+Search.swift).
     var retry: Task<Void, Never>?
     var retries = 0
-    private var ending: Task<Void, Never>?
+    var ending: Task<Void, Never>?
+    /// Waits for a phone that scans the code (see PhoneConnector+Code.swift).
+    var codeTask: Task<Void, Never>?
 
     /// The window is on screen. Without it nobody waits, and nothing searches again by itself.
     var isWatched = false { didSet { if isWatched != oldValue { watchedChanged() } } }
@@ -104,7 +106,7 @@ final class PhoneConnector {
 
     func stop() {
         note(.none)
-        for task in watchers + [alarm, retry, ending, unlockCheck, lostCheck].compactMap({ $0 }) { task.cancel() }
+        for task in watchers + [alarm, retry, ending, unlockCheck, lostCheck, codeTask].compactMap({ $0 }) { task.cancel() }
     }
 
     // MARK: - Facts
@@ -190,60 +192,7 @@ final class PhoneConnector {
 
     func report(problem: String?) { change { $0.problem = problem } }
 
-    // MARK: - Set-up
-
-    /// Without a paired phone, the one on the cable gets paired. Not one that the user has just forgotten.
-    func pairFirstPhone() {
-        guard isPairingKnown, facts.phone == nil, facts.pairsByItself, facts.setUp == nil else { return }
-        pair()
-    }
-
-    /// Pairs the phone on the cable. Replaces an older pairing on both sides.
-    func pair() {
-        switch facts.setUp {
-        case .step, .pictures: return
-        case .done, .failed, nil: break
-        }
-        guard let link, let serial, facts.cable == .ready else { return }
-        let model = self.model
-        change { $0.setUp = .step(.installing) }
-        Task {
-            do {
-                try await link.pair(serial: serial, model: model) { step in
-                    Task { @MainActor in self.reached(step) }
-                }
-                waitFromNow()
-                hasFreshLook = false
-                isUnlocked = true
-                change {
-                    $0.pairsByItself = true
-                    $0.failure = nil
-                    $0.needsUnlock = false
-                    $0.setUp = $0.session == .live ? .done : .pictures
-                }
-                if facts.setUp == .done { finishSetUp() }
-                if facts.isReachable { readLook() }
-                onPaired()
-            } catch {
-                change { $0.setUp = .failed(Advice(error).text) }
-            }
-        }
-    }
-
-    private func reached(_ step: PairingStep) {
-        // These come through another task, so a late one must not undo the end.
-        guard case .step = facts.setUp else { return }
-        change { $0.setUp = .step(step) }
-    }
-
-    private func finishSetUp() {
-        change { $0.setUp = .done }
-        let end = clock.now + Self.doneTime
-        ending = Task { [weak self, clock] in
-            do { try await clock.sleep(until: end) } catch { return }
-            self?.change { $0.setUp = nil }
-        }
-    }
+    // MARK: - Forgetting
 
     /// Deletes the phone from this Mac, and Mirror's program from the phone when it is on the cable. Throws
     /// when only the second part failed. `gone` runs once nothing here knows the phone any more, before the
@@ -289,7 +238,7 @@ final class PhoneConnector {
     // MARK: - Looks
 
     /// Once for each time the cable is plugged in. The phone must be the paired one, with our program on it.
-    private func readLook() {
+    func readLook() {
         guard !hasFreshLook, let link, let serial, serial == paired?.serial, facts.cable == .ready else { return }
         hasFreshLook = true
         Task {

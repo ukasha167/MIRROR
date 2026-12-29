@@ -19,7 +19,10 @@ extension PhoneConnector {
     }
 
     func watchedChanged() {
-        guard isWatched else { return stopRetrying() }
+        guard isWatched else {
+            endCode()
+            return stopRetrying()
+        }
         tryAgain()
         if serial == nil { judge() }
     }

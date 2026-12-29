@@ -41,6 +41,8 @@ struct ConnectFacts: Equatable, Sendable {
         case pictures
         case done
         case failed(String)
+
+        var isStep: Bool { if case .step = self { true } else { false } }
     }
 
     /// Where the phone was last seen, seen from this Mac's networks.
@@ -66,6 +68,10 @@ struct ConnectFacts: Equatable, Sendable {
     var lastSeen: Date?
     var cable = Cable.none
     var setUp: SetUp?
+    /// The text of the QR code on the screen.
+    var code: String?
+    /// The set-up began with a QR code and not with the cable.
+    var isByCode = false
     /// False after "Forget This Phone", until the cable was out: the same phone must not come back by itself.
     var pairsByItself = true
 

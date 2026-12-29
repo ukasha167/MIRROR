@@ -88,7 +88,7 @@ struct LinkPairingTests {
 }
 
 /// Answers each connection with the next script, as the adb server would.
-private final class ScriptedServer: Sendable {
+final class ScriptedServer: Sendable {
     let requests = LinkBox<[String]>([])
     private let answers: LinkBox<[String]>
     private let listener: NWListener

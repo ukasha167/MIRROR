@@ -305,6 +305,8 @@ public final class DockController: NSObject, NSApplicationDelegate {
         switch action {
         case .tryAgain: tryAgain()
         case .pair: pair()
+        case .showCode: connector.showCode()
+        case .endCode: connector.endCode()
         case .resume: resumeFromPause()
         case .unlock: unlock()
         case .copyDetails: copyDetails()

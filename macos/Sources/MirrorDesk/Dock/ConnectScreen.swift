@@ -8,7 +8,7 @@ struct ConnectScreen: Equatable, Sendable {
     enum Background: Equatable, Sendable { case wallpaper, glass, picture }
 
     enum Action: Equatable, Sendable {
-        case tryAgain, pair, resume, unlock, copyDetails, allowLocalNetwork
+        case tryAgain, pair, resume, unlock, copyDetails, allowLocalNetwork, showCode, endCode
         case help(Help)
 
         var label: String {
@@ -19,6 +19,8 @@ struct ConnectScreen: Equatable, Sendable {
             case .unlock: words("Unlock")
             case .copyDetails: words("Copy Details")
             case .allowLocalNetwork: words("Open Settings")
+            case .showCode: words("No Cable? Use a QR Code")
+            case .endCode: words("Cancel")
             case .help(.charging): words("Show Me How")
             case .help(.networks): words("How to Fix")
             case .help(.blocked): words("Use Cable or Hotspot")
@@ -42,6 +44,8 @@ struct ConnectScreen: Equatable, Sendable {
     var action: Action?
     var secondAction: Action?
     var ticks: [Tick] = []
+    /// The text of a QR code to draw.
+    var code: String?
     /// Only while it connects: the phone's name, large, and how full it is. 0 to 1.
     var name: String?
     var progress = 0.0
@@ -61,6 +65,10 @@ struct ConnectScreen: Equatable, Sendable {
             self = .broken(problem)
         } else if let setUp = facts.setUp {
             self = .settingUp(setUp, facts)
+        } else if let code = facts.code {
+            self.init(title: words("Scan with your phone"), text: words("On the phone, open Settings, System, Developer options, Wireless debugging. Tap \"Pair device with QR code\". The phone has to be in the same Wi-Fi as this Mac."),
+                      secondAction: .endCode)
+            self.code = code
         } else if let pause = facts.pause {
             let reason = switch pause {
             case .locked: words("Mirror stopped while this Mac was locked.")
@@ -100,7 +108,7 @@ struct ConnectScreen: Equatable, Sendable {
         if let cable = cable(facts.cable) { return cable }
         guard facts.cable == .ready else {
             return ConnectScreen(symbol: "cable.connector", title: words("Connect your phone"),
-                                 text: words("Use a USB cable. After the set-up Mirror also works without it."))
+                                 text: words("Use a USB cable. After the set-up Mirror also works without it."), secondAction: .showCode)
         }
         // By itself, pairing starts at once, and this is never read.
         return facts.pairsByItself ? settingUp(.step(.installing), facts)
@@ -122,8 +130,8 @@ struct ConnectScreen: Equatable, Sendable {
         let labels = [words("Install Mirror on the phone"), words("Pair it with this Mac"), words("Get the first picture")]
         let ticks = labels.enumerated().map { Tick(label: $1, state: $0 < done ? .done : $0 == done ? .working : .waiting) }
         return setUp == .done
-            ? ConnectScreen(symbol: "checkmark.circle", title: words("Ready"), text: words("You can unplug the cable."), ticks: ticks)
-            : ConnectScreen(symbol: "smartphone", title: words("Setting up your phone"), text: words("Leave the cable in."), ticks: ticks)
+            ? ConnectScreen(symbol: "checkmark.circle", title: words("Ready"), text: facts.isByCode ? "" : words("You can unplug the cable."), ticks: ticks)
+            : ConnectScreen(symbol: "smartphone", title: words("Setting up your phone"), text: facts.isByCode ? words("Keep it in this Wi-Fi.") : words("Leave the cable in."), ticks: ticks)
     }
 
     /// What only the user can do, at the cable. Nil when there is nothing to do.
