@@ -29,6 +29,7 @@ struct M7ContinuityTests {
 
     private final class FakeNowPlaying: NowPlayingSink {
         var onCommand: ((MediaAction) -> Void)?
+        var onSeek: ((TimeInterval) -> Void)?
         var updates: [NowPlayingItem?] = []
 
         func update(_ item: NowPlayingItem?) { updates.append(item) }
@@ -324,7 +325,7 @@ struct M7ContinuityTests {
     }
 }
 
-private extension FrameReader {
+extension FrameReader {
     static func decodeOne(_ payload: any LinkPayload) throws -> LinkMessage? {
         var bytes = try payload.frame()
         var reader = FrameReader(from: .mac)

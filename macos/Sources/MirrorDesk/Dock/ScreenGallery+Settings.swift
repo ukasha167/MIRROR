@@ -71,18 +71,45 @@ extension ScreenGallery {
             window.close()
         }
         let hosting = NSHostingController(rootView: VStack(spacing: 14) {
-            NowPlayingCard(item: song) { _ in }
+            NowPlayingCard(item: song, onCommand: { _ in }, onSeek: { _ in })
             NowPlayingCard(item: NowPlayingItem(message: NowPlaying(
                 active: true, playing: false, app: "com.example.radio", appLabel: "Radio", title: "A long title of a talk that does not fit in the row", artist: "",
-                album: "", durationMs: 0, positionMs: 0, artwork: Data()))) { _ in }
+                album: "", durationMs: 0, positionMs: 0, artwork: Data())), onCommand: { _ in }, onSeek: { _ in })
         }.padding(20).frame(width: MenuPanel.width))
         let sheet = GlassSheet(hosting)
-        sheet.setContentSize(hosting.view.fittingSize)
+        sheet.setContentSize(sheet.contentView?.fittingSize ?? .zero)
         sheet.center()
         sheet.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .milliseconds(600))
         try save(sheet, as: "now-playing")
         sheet.close()
+    }
+
+    /// The sheets of the pills in the menu bar, light and dark.
+    func showLiveUpdates() async throws {
+        func notice(_ kind: NotificationKind, _ app: String, _ title: String, _ text: String, _ actions: [String], _ status: String, _ progress: UInt8, _ colour: UInt32) -> LiveUpdateItem {
+            LiveUpdateItem(notice: PhoneNoticeItem(message: PhoneNotification(
+                key: app, app: app, appLabel: app, title: title, text: text, timestampMs: 0, kind: kind, clearable: false, replyLabel: "",
+                actions: actions.joined(separator: "\n"), liveStatus: status, progress: progress, chronometerEndMs: 0, accentColor: colour, icon: Data(),
+                redacted: false, quiet: true)))
+        }
+        for (name, update) in [
+            ("backup", notice(.liveUpdate, "Messages", "Backup in progress", "Uploading: 33 MB of 42 MB (78%)", [], "", 78, 0xFF1D_AA61)),
+            ("ride", notice(.liveUpdate, "Rides", "Your driver is near", "Silver Prius", ["Call Driver"], "4 min", 72, 0xFF00_0000)),
+            ("call", notice(.ongoingCall, "Phone", "Sara", "Ongoing call via Example", ["Hang Up", "Speaker", "Mute"], "Ongoing call via Example", 255, 0xFF1B_3A6B)),
+        ] {
+            for look in [NSAppearance.Name.aqua, .darkAqua] {
+                let hosting = NSHostingController(rootView: LiveUpdateSheet(update: update, onAction: { _ in }, onOpen: {}, onTalk: {}))
+                let sheet = GlassSheet(hosting)
+                sheet.appearance = NSAppearance(named: look)
+                sheet.setContentSize(sheet.contentView?.fittingSize ?? .zero)
+                sheet.center()
+                sheet.makeKeyAndOrderFront(nil)
+                try await Task.sleep(for: .milliseconds(500))
+                try save(sheet, as: "live-\(name)-\(look == .aqua ? "light" : "dark")")
+                sheet.close()
+            }
+        }
     }
 
     func showPanel(_ window: MirrorWindowController, _ files: [RecentFile]) async throws {

@@ -45,6 +45,7 @@ final class PastePanel {
         bar.setAccessibilityLabel(title)
         let cancel = FirstClickButton(title: words("Cancel"), target: self, action: #selector(stop))
         cancel.controlSize = .small
+        cancel.makeCapsule()
         let row = NSStackView(views: [bar, cancel])
         row.spacing = 8
         let all = NSStackView(views: [head, file, row])

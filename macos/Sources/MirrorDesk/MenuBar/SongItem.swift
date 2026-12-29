@@ -77,7 +77,7 @@ private struct SongSheet: View {
 
     var body: some View {
         Group {
-            if let song = continuity.nowPlaying { NowPlayingCard(item: song) { continuity.sendMedia($0) } }
+            if let song = continuity.nowPlaying { NowPlayingCard(item: song, onCommand: { continuity.sendMedia($0) }, onSeek: { continuity.seekMedia(to: $0) }) }
         }
         .padding(12)
         .frame(width: MenuPanel.width)

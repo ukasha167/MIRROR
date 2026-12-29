@@ -64,9 +64,9 @@ public struct NowPlayingItem: Equatable, Sendable {
     public let artist: String
     public let album: String
     public let duration: TimeInterval
-    public let position: TimeInterval
+    public private(set) var position: TimeInterval
     public let artwork: Data
-    let receivedAt = Date()
+    private(set) var receivedAt = Date()
 
     public init(message: NowPlaying) {
         isPlaying = message.playing
@@ -84,6 +84,16 @@ public struct NowPlayingItem: Equatable, Sendable {
     func position(at now: Date) -> TimeInterval {
         let place = position + (isPlaying ? max(0, now.timeIntervalSince(receivedAt)) : 0)
         return duration > 0 ? min(place, duration) : place
+    }
+
+    /// A live programme has no length, and no place to go to.
+    var canSeek: Bool { duration > 0 }
+
+    /// The user moved it on the Mac.
+    func moved(to place: TimeInterval) -> NowPlayingItem {
+        var item = self
+        (item.position, item.receivedAt) = (min(max(0, place), duration), Date())
+        return item
     }
 
     public var subtitle: String {
@@ -150,6 +160,12 @@ public struct LiveUpdateItem: Identifiable, Equatable, Sendable {
         accentColor = notice.accentColor
         actions = notice.actions
         icon = notice.icon
+    }
+
+    /// The status beside the title in the open sheet. Nil when a line there says the same.
+    func badge(at now: Date = Date()) -> String? {
+        let status = pillText(at: now)
+        return status.isEmpty || title.hasPrefix(status) || text.hasPrefix(status) ? nil : status
     }
 
     /// Concise text for the menu bar pill (timer countdown when active, otherwise short status).

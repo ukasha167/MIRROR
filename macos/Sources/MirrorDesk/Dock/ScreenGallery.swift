@@ -27,6 +27,7 @@ public final class ScreenGallery {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try await showQuickSettings()
         try await showQuickInWindow()
+        try await showLiveUpdates()
     }
 
     public func run() async throws {
@@ -47,6 +48,7 @@ public final class ScreenGallery {
         }
         try await showShelf(window)
         try await showSettings()
+        try await showLiveUpdates()
         window.close()
     }
 

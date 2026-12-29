@@ -71,6 +71,7 @@ final class SavedChip: NSView {
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .accessoryBarAction
         button.controlSize = .regular
+        button.makeCapsule()
         return button
     }
 

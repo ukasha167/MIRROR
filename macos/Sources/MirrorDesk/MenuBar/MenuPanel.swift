@@ -71,14 +71,15 @@ private struct PanelTop: View {
                 HStack {
                     Text(transfer).font(.subheadline).monospacedDigit().lineLimit(2)
                     Spacer()
-                    if model.facts.canStop { Button(words("Stop")) { model.dock?.desk.stopSending() }.controlSize(.small) }
+                    if model.facts.canStop { Button(words("Stop")) { model.dock?.desk.stopSending() }.buttonStyle(PanelButton(size: .small, fills: false)) }
                 }
             }
             if let otp = model.facts.activeOTP, !otp.isExpired() {
                 OTPPanelCard(event: otp) { model.dock?.desk.continuity.copyOTP(otp) }
             }
             if let playing = model.facts.nowPlaying {
-                NowPlayingCard(item: playing) { model.dock?.desk.continuity.sendMedia($0) }
+                NowPlayingCard(
+                    item: playing, onCommand: { model.dock?.desk.continuity.sendMedia($0) }, onSeek: { model.dock?.desk.continuity.seekMedia(to: $0) })
             }
         }
         .padding(.horizontal, 22)
@@ -109,35 +110,12 @@ private struct PanelBottom: View {
 
     var body: some View {
         HStack {
-            Button(action: open) { Text(words("Show Phone")).frame(maxWidth: .infinity) }.keyboardShortcut(.defaultAction).modifier(PanelButton(isMain: true))
-            Button(words("Settings"), systemImage: "gearshape", action: settings).labelStyle(.iconOnly).modifier(PanelButton(isMain: false)).buttonBorderShape(.circle).help(words("Settings"))
+            Button(words("Show Phone"), action: open).keyboardShortcut(.defaultAction).buttonStyle(PanelButton(kind: .main))
+            Button(words("Settings"), systemImage: "gearshape", action: settings).labelStyle(.iconOnly)
+                .buttonStyle(PanelButton(fills: false)).help(words("Settings"))
         }
-        .controlSize(.extraLarge)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 16)
-    }
-}
-
-private struct PanelButton: ViewModifier {
-    let isMain: Bool
-
-    func body(content: Content) -> some View {
-        if isMain {
-            content.buttonStyle(CapsuleButton())
-        } else if #available(macOS 26.0, *) {
-            content.buttonStyle(.glass)
-        } else {
-            content.buttonStyle(.bordered)
-        }
-    }
-}
-
-/// A wide button of macOS has small corners in a panel, whatever shape it is given.
-private struct CapsuleButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.body.weight(.medium)).foregroundStyle(.white).frame(height: 34)
-            .background(Color.accentColor.opacity(configuration.isPressed ? 0.75 : 1), in: Capsule())
-            .contentShape(Capsule())
     }
 }

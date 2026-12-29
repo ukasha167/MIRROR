@@ -30,13 +30,8 @@ struct OTPPanelCard: View {
                 copied = true
             } label: {
                 Label(copied ? words("Copied") : words("Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.accentColor, in: Capsule())
-                    .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PanelButton(kind: .main, size: .small, fills: false))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)

@@ -71,6 +71,7 @@ public final class ContinuityCenter: ObservableObject {
 
         notifications.onResponse = { [weak self] response in self?.handleUserResponse(response) }
         nowPlayingSink.onCommand = { [weak self] action in self?.sendMedia(action) }
+        nowPlayingSink.onSeek = { [weak self] in self?.seekMedia(to: $0) }
 
         preferences.$nowPlayingEnabled.dropFirst().sink { [weak self] enabled in
             guard let self else { return }
@@ -277,6 +278,16 @@ public final class ContinuityCenter: ObservableObject {
 
     public func sendMedia(_ action: MediaAction) {
         send([MediaCommand(action: action)])
+    }
+
+    /// The Mac shows the new place at once. The phone's next news corrects it.
+    func seekMedia(to place: TimeInterval) {
+        guard place.isFinite, let song = nowPlaying, song.canSeek else { return }
+        let moved = song.moved(to: place)
+        send([SeekMedia(positionMs: UInt64((moved.position * 1000).rounded()))])
+        nowPlaying = moved
+        nowPlayingSink.update(preferences.nowPlayingEnabled ? moved : nil)
+        onStateChange?()
     }
 
     public func sendCall(key: String, action: CallAction) {

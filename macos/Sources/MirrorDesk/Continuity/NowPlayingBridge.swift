@@ -6,6 +6,8 @@ import MirrorLink
 @MainActor
 public protocol NowPlayingSink: AnyObject {
     var onCommand: ((MediaAction) -> Void)? { get set }
+    /// Seconds from the start of the song.
+    var onSeek: ((TimeInterval) -> Void)? { get set }
     func update(_ item: NowPlayingItem?)
 }
 
@@ -14,6 +16,7 @@ public protocol NowPlayingSink: AnyObject {
 @MainActor
 public final class SystemNowPlayingSink: NowPlayingSink {
     public var onCommand: ((MediaAction) -> Void)?
+    public var onSeek: ((TimeInterval) -> Void)?
     private var isBound = false
     private var targets: [(MPRemoteCommand, Any)] = []
 
@@ -28,6 +31,7 @@ public final class SystemNowPlayingSink: NowPlayingSink {
             return
         }
         bindCommandsIfNeeded()
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = item.canSeek
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: item.title,
             MPMediaItemPropertyArtist: item.artist.isEmpty ? item.appLabel : item.artist,
@@ -69,6 +73,13 @@ public final class SystemNowPlayingSink: NowPlayingSink {
             }
             targets.append((command, token))
         }
+        // The slider in Control Centre.
+        let seek = remote.changePlaybackPositionCommand
+        targets.append((seek, seek.addTarget { @Sendable [weak self] event in
+            guard let place = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
+            Task { @MainActor in self?.onSeek?(place) }
+            return .success
+        }))
     }
 
     private func unbindCommands() {

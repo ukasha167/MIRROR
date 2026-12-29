@@ -8,6 +8,7 @@ import SwiftUI
 struct NowPlayingCard: View {
     let item: NowPlayingItem
     let onCommand: (MediaAction) -> Void
+    let onSeek: (TimeInterval) -> Void
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -27,7 +28,8 @@ struct NowPlayingCard: View {
                     .opacity(item.isPlaying ? 0.9 : 0.4)
                     .accessibilityHidden(true)
             }
-            if item.duration > 0 { SongProgress(item: item) }
+            // Another song ends a drag: the hand meant the last one.
+            if item.canSeek { SongProgress(item: item, onSeek: onSeek).id(item.app + item.title) }
             MediaButtons(isPlaying: item.isPlaying, size: 22, spacing: 34, onCommand: onCommand)
         }
         .padding(14)
@@ -80,42 +82,6 @@ struct CoverBackdrop: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-private struct SongProgress: View {
-    let item: NowPlayingItem
-
-    var body: some View {
-        // It moves only while the song does.
-        TimelineView(.animation(minimumInterval: 1, paused: !item.isPlaying)) { time in
-            let place = item.position(at: time.date)
-            VStack(spacing: 5) {
-                GeometryReader { room in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.25))
-                        Capsule().fill(.white.opacity(0.9)).frame(width: room.size.width * place / item.duration)
-                    }
-                }
-                .frame(height: 6)
-                HStack {
-                    Text(Self.clock(place))
-                    Spacer()
-                    Text("-" + Self.clock(item.duration - place))
-                }
-                .font(.caption2.weight(.medium)).monospacedDigit().opacity(0.65)
-            }
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words("Progress"))
-        .accessibilityValue(Self.clock(item.position(at: Date())))
-    }
-
-    static func clock(_ time: TimeInterval) -> String {
-        let seconds = max(0, Int(time))
-        let (hours, rest) = (seconds / 3600, seconds % 3600)
-        return hours > 0 ? String(format: "%d:%02d:%02d", hours, rest / 60, rest % 60) : String(format: "%d:%02d", rest / 60, rest % 60)
     }
 }
 
