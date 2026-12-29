@@ -10,6 +10,9 @@ enum IPhoneShape {
     static let clock: CGFloat = 67, battery: CGFloat = 38
     /// The strip at the bottom that is the bar's on Home, the bar, and how high the hand finds it over an app.
     static let homeBar: CGFloat = 32, barGrip: CGFloat = 22
+    /// What an app keeps free below for the bar, which ends at 13. Less than Android's own 24: the letters under an app's
+    /// buttons have some room of their own.
+    static let appSpace: CGFloat = 16
     static let bar = CGSize(width: 134, height: 5), barBottom: CGFloat = 8
 
     static let icon: CGFloat = 61

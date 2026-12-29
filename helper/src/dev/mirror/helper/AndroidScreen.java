@@ -73,6 +73,12 @@ final class AndroidScreen implements AppScreen {
         return found;
     }
 
+    /**
+     * InsetsSource.FLAG_SUPPRESS_SCRIM. Android's own bar for gestures has it too. Without it Android takes the space
+     * for one with three buttons, and paints a grey strip over the app there.
+     */
+    private static final int SUPPRESS_SCRIM = 1;
+
     @Override
     public void reserve(int task, int top, int bottom) {
         Object token = null;
@@ -80,12 +86,12 @@ final class AndroidScreen implements AppScreen {
         for (Object info : tasks.tasks(EVERY_DISPLAY)) if ((int) Hidden.field(info, "taskId") == task) token = Hidden.field(info, "token");
         if (token == null) return;
         Object change = Hidden.create(CHANGE);
-        source(change, token, TOP, WindowInsets.Type.statusBars(), Insets.of(0, top, 0, 0));
-        source(change, token, BOTTOM, WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, bottom));
+        source(change, token, TOP, WindowInsets.Type.statusBars(), Insets.of(0, top, 0, 0), 0);
+        source(change, token, BOTTOM, WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, bottom), SUPPRESS_SCRIM);
         tasks.apply(change);
     }
 
-    private void source(Object change, Object token, int index, int type, Insets size) {
+    private void source(Object change, Object token, int index, int type, Insets size, int flags) {
         Class<?> container = Hidden.type("android.window.WindowContainerToken");
         if (size.equals(Insets.NONE)) {
             Hidden.call(change, "removeInsetsSource", new Class<?>[] {container, IBinder.class, int.class, int.class}, token, owner, index, type);
@@ -94,7 +100,7 @@ final class AndroidScreen implements AppScreen {
         // Belongs to the edge of the task, so it stays right when the display gets another size.
         Hidden.call(change, "addInsetsSource",
             new Class<?>[] {container, IBinder.class, int.class, int.class, Insets.class, Rect[].class, int.class},
-            token, owner, index, type, size, null, 0);
+            token, owner, index, type, size, null, flags);
     }
 
     @Override

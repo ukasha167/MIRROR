@@ -19,7 +19,7 @@ struct ScreenPartsTests {
     func space() {
         let pixel = PhoneBars(hole: PhoneLook.Hole(x: 187, y: 0, width: 41.5, height: 41.1))
         // An iPhone's bar is higher than this camera needs.
-        #expect(pixel == PhoneBars() && pixel.request(dpi: 420) == ReserveBars(top: 142, bottom: 0))
+        #expect(pixel == PhoneBars() && pixel.request(dpi: 420) == ReserveBars(top: 142, bottom: 42))
         #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 66)).top == 66)
         // A crafted hole cannot take the whole screen.
         #expect(PhoneBars(hole: PhoneLook.Hole(x: 0, y: 0, width: 10, height: 900)).top == 80)
