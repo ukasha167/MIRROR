@@ -51,12 +51,13 @@ import MirrorRenderer
 //   swift run mirror-desk notice-check        notifications without a session: the phone's list, a new one, its end from
 //                                             either side. Posts one from adb and takes it away.
 //                                             idle: after 45 quiet seconds, when Android has frozen the app
+//   swift run mirror-desk seek-check          moves the song that is paused on the phone, and puts it back
 //   swift run mirror-desk call-check          during a call on the phone: both voices over the link for four seconds
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | call-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | seek-check | call-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -155,6 +156,10 @@ case "share-check":
 case "notice-check":
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await NoticeCheck(adb: adb, server: makeServer(), isIdle: args.last == "idle")() }
+
+case "seek-check":
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around(locked: nil) { try await SeekCheck(adb: adb, server: makeServer())() }
 
 case "call-check":
     let adb = makeAdb()
