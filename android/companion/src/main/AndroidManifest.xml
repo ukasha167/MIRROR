@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android asks for it before it announces a service. The app itself opens no connection. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The progress of a file between the Mac and the phone. The Mac grants the first one too. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -143,6 +145,13 @@
         <provider
             android:name=".continuity.ContinuityProvider"
             android:authorities="dev.mirror.companion.continuity"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+
+        <!-- The helper asks here to be announced with Bonjour, so that the Mac sees the phone join its Wi-Fi. -->
+        <provider
+            android:name=".announce.AnnounceProvider"
+            android:authorities="dev.mirror.companion.announce"
             android:exported="true"
             android:permission="android.permission.WRITE_SECURE_SETTINGS" />
 

@@ -26,6 +26,7 @@ final class Daemon {
     private final Helper helper;
     private final ScrcpyStarter children;
     private final HomeLauncher home;
+    private final Announcer announcer;
     private final String macHash;
     private final String certificate;
 
@@ -59,6 +60,7 @@ final class Daemon {
         Threads.start("sweep", transfers::sweep);
         helper = new Helper(identity, timers, children, phone, TcpCork::new, transfers, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
+        announcer = new Announcer(new AndroidAnnouncer(), helper.port(), TaskWorkers.worker("announce"), timers);
     }
 
     /**
@@ -72,6 +74,7 @@ final class Daemon {
     /** Runs until a command stops the helper. */
     void run() throws IOException, InterruptedException {
         helper.start();
+        announcer.start();
         System.out.println(status().line());
         System.out.flush();
         closeOutput();
