@@ -33,6 +33,7 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
     private var mediaWatcher: MediaWatcher? = null
     /** What the Mac was told about. */
     private val told = HashSet<String>()
+    private val choice by lazy { NotificationChoice(this) }
     private val calls = CallButtons(this) { try { activeNotifications } catch (_: SecurityException) { null }.orEmpty() }
 
     override fun onListenerConnected() {
@@ -71,7 +72,7 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
 
     /** A notification may change into one that is not for the Mac. Then the Mac must not keep the old one. */
     private fun tell(sbn: StatusBarNotification, ranks: RankingMap?) {
-        val notice = parse(sbn, ranks)
+        val notice = if (sbn.packageName in choice.hidden()) null else parse(sbn, ranks)
         if (notice != null) {
             told.add(sbn.key)
             ContinuityLink.sendNotification(notice)
@@ -89,11 +90,15 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
     // MARK: - ContinuityLink.Listener
 
     override fun syncAll() {
+        told.clear()
+        choiceChanged()
+        mediaWatcher?.publish()
+    }
+
+    override fun choiceChanged() {
         val current = try { activeNotifications } catch (_: SecurityException) { null } ?: emptyArray()
         val ranks = try { currentRanking } catch (_: SecurityException) { null }
-        told.clear()
         for (sbn in current) tell(sbn, ranks)
-        mediaWatcher?.publish()
     }
 
     override fun reply(key: String, text: String) {
@@ -205,7 +210,8 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
     private fun parse(sbn: StatusBarNotification, ranks: RankingMap?): ParsedNotice? {
         val n = sbn.notification
         val extras = n.extras ?: Bundle.EMPTY
-        val title = NotificationParser.cap(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(), 200)
+        val clock = NoticeMetrics.clock(this, n)
+        val title = NotificationParser.cap(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().ifBlank { clock?.label }, 200)
         val body = NotificationParser.body(
             extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString(),
@@ -218,7 +224,7 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
             extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0),
             extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
         )
-        val hasChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        val hasChronometer = clock != null || extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
         val countsDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
         val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
         val shortCritical = shortCriticalText(n)
@@ -240,10 +246,10 @@ class MirrorNotificationService : NotificationListenerService(), ContinuityLink.
         }
         val replyAction = findReplyAction(n)
         val actionLabels = nonReplyActions(n).map { it.title?.toString().orEmpty() }
-        val chronometerEnd = if (hasChronometer && countsDown && n.`when` > 0L) n.`when` else 0L
+        val chronometerEnd = if (clock != null) NoticeMetrics.end(clock) else if (hasChronometer && countsDown && n.`when` > 0L) n.`when` else 0L
         val liveStatus = if (kind == NotificationKind.LIVE_UPDATE || kind == NotificationKind.ONGOING_CALL) {
             NotificationParser.extractLiveStatus(
-                shortCritical,
+                NoticeMetrics.paused(clock).ifEmpty { shortCritical },
                 extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString(),
                 title,
                 body,

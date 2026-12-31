@@ -21,6 +21,8 @@ object ContinuityLink {
 
     interface Listener {
         fun syncAll()
+        /** The user chose other apps for the Mac. */
+        fun choiceChanged()
         fun reply(key: String, text: String)
         fun invokeAction(key: String, index: Int)
         fun dismiss(key: String)
@@ -42,6 +44,10 @@ object ContinuityLink {
 
     fun detach(listener: Listener) {
         if (service === listener) service = null
+    }
+
+    fun choiceChanged() {
+        main.post { service?.choiceChanged() }
     }
 
     fun connect(caller: IBinder): IBinder {
