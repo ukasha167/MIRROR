@@ -4,8 +4,9 @@ package dev.mirror.link;
  * What the helper and the Android app's own screens tell each other about the Mac. They meet as in KeyboardChannel: the
  * helper calls METHOD of the app's provider with a binder and gets the app's binder back.
  *
- * Android ends the app at times, and the helper does not start it again for nothing. An app that needs the helper
- * notifies LOOK_ADDRESS as changed. The helper watches it, connects and answers with STATE.
+ * Android ends the app at times. The helper then connects again and sends STATE: soon while a Mac is connected, and
+ * otherwise when the app runs again for the announcement. The app cannot call first: Android accepts no observer of an
+ * app's address from the helper, which is no app ("Failed to find PID").
  *
  * Every call has the interface's name first. FILE is its id as two longs, its name, its MIME type and its size as a
  * long, which is -1 when nobody knows it. FILES is an int with their number, and then each FILE.
@@ -30,7 +31,6 @@ public final class MacChannel {
     public static final String METHOD = "connect";
     public static final String BINDER = "binder";
     public static final String INTERFACE = "dev.mirror.mac";
-    public static final String LOOK_ADDRESS = "content://" + AUTHORITY + "/look";
 
     public static final int STATE = 1;
     public static final int MOVED = 2;

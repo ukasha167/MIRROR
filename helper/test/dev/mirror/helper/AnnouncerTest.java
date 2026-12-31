@@ -19,8 +19,9 @@ public final class AnnouncerTest {
     }
 
     private final FakeApp app = new FakeApp();
+    private int announced;
     private final FakeTimers timers = new FakeTimers();
-    private final Announcer announcer = new Announcer(app, 47113, Runnable::run, timers);
+    private final Announcer announcer = new Announcer(app, 47113, Runnable::run, timers, () -> announced++);
 
     public static void asksAgainWhenTheAppEnded() {
         AnnouncerTest test = new AnnouncerTest();
@@ -32,6 +33,7 @@ public final class AnnouncerTest {
         assert test.app.ports.size() == 1;
         test.timers.advance(1);
         assert test.app.ports.equals(List.of(47113, 47113));
+        assert test.announced == 2 : "the page of the app hears that it runs again";
     }
 
     public static void waitsLongerEachTimeAndShortAgainAfterAGoodHour() {

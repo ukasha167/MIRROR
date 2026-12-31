@@ -21,14 +21,17 @@ final class Announcer {
     private final int port;
     private final Executor worker;
     private final Timers timers;
+    /** The app runs, perhaps for the first time since it ended. */
+    private final Runnable announced;
     /** Only used on the worker. */
     private long pauseMs = FIRST_PAUSE_MS;
 
-    Announcer(App app, int port, Executor worker, Timers timers) {
+    Announcer(App app, int port, Executor worker, Timers timers, Runnable announced) {
         this.app = app;
         this.port = port;
         this.worker = worker;
         this.timers = timers;
+        this.announced = announced;
     }
 
     void start() {
@@ -39,6 +42,7 @@ final class Announcer {
         long start = timers.nowMs();
         try {
             app.announce(port, () -> worker.execute(() -> again(start)));
+            announced.run();
         } catch (UnsupportedOperationException e) {
             // No app, or one from before this existed. The Mac installs a new one over the cable, and starts the helper again.
             Trace.log("Mirror is not announced in the network", e);

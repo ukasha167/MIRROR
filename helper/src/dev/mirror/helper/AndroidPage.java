@@ -1,6 +1,5 @@
 package dev.mirror.helper;
 
-import android.net.Uri;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
@@ -9,8 +8,6 @@ import dev.mirror.link.MacChannel;
 
 /** The Android app's screens about the Mac. The layouts are in MacChannel. */
 final class AndroidPage implements MacPage.App {
-    private static final String OBSERVER = "android.database.IContentObserver";
-
     private interface Write {
         void to(Parcel data);
     }
@@ -23,31 +20,9 @@ final class AndroidPage implements MacPage.App {
         this.apps = apps;
     }
 
-    /** An app that Android ended asks for the helper through LOOK_ADDRESS. */
     @Override
     public void listen(MacPage.Events events) {
         this.events = events;
-        Object service = AndroidService.find("content", "android.content.IContentService");
-        Object observer = AndroidEvents.listener(OBSERVER, events::look);
-        Uri address = Uri.parse(MacChannel.LOOK_ADDRESS);
-        for (java.lang.reflect.Method each : Hidden.type("android.content.IContentService").getMethods()) {
-            if (!each.getName().equals("registerContentObserver")) continue;
-            // The address, whether what lies below counts, the observer, the user, and the SDK that we were made for.
-            Class<?>[] types = each.getParameterTypes();
-            Object[] values = new Object[types.length];
-            boolean hasUser = false;
-            for (int i = 0; i < types.length; i++) {
-                if (types[i] == Uri.class) values[i] = address;
-                else if (types[i] == boolean.class) values[i] = false;
-                else if (types[i] == int.class) {
-                    values[i] = hasUser ? android.os.Build.VERSION.SDK_INT : 0;
-                    hasUser = true;
-                } else values[i] = observer;
-            }
-            Hidden.call(service, "registerContentObserver", types, values);
-            return;
-        }
-        throw new UnsupportedOperationException("This phone has no registerContentObserver.");
     }
 
     @Override
@@ -70,7 +45,13 @@ final class AndroidPage implements MacPage.App {
 
     private synchronized IBinder app() {
         if (app != null && app.isBinderAlive()) return app;
-        app = AppBridge.connect(MacChannel.AUTHORITY, MacChannel.METHOD, MacChannel.BINDER, new Ear());
+        IBinder found = AppBridge.connect(MacChannel.AUTHORITY, MacChannel.METHOD, MacChannel.BINDER, new Ear());
+        try {
+            found.linkToDeath(events::appDied, 0);
+        } catch (RemoteException e) {
+            throw new IllegalStateException("Mirror's app ended while it answered.", e);
+        }
+        app = found;
         return app;
     }
 

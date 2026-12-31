@@ -71,12 +71,9 @@ object MacLink {
 
     // What the user does
 
-    /** The user looks at the app. The answer comes as a new state. */
+    /** The user looks at the app. The answer comes as a new state. Without a helper it comes when the helper does. */
     fun look() {
-        val to = helper
-        if (to != null && to.isBinderAlive) tell(MacChannel.LOOK) {}
-        // The helper watches this address, and connects.
-        else runCatching { context.contentResolver.notifyChange(Uri.parse(MacChannel.LOOK_ADDRESS), null) }
+        tell(MacChannel.LOOK) {}
     }
 
     /** Not on the main thread. False when no Mac takes it. */

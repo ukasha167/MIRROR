@@ -27,6 +27,9 @@ final class MacPage {
     }
 
     interface Events {
+        /** An update of the app or Android's need for memory ended it. */
+        void appDied();
+
         void look();
 
         /** False when no Mac takes it now. */
@@ -59,6 +62,8 @@ final class MacPage {
 
     /** A change of network takes a moment, and the app should not blink. */
     static final long QUIET_MS = 3_000;
+    /** An update ends the app a moment before the new one can start. */
+    static final long APP_RESTART_MS = 2_000;
 
     private final App app;
     private final Share share;
@@ -119,6 +124,14 @@ final class MacPage {
         if (app != null) timers.after(QUIET_MS, this::changed);
     }
 
+    /** The app has started, or its user looks at it. It knows nothing yet. */
+    void appRuns() {
+        run("No look for the Mac", () -> {
+            if (!isConnected()) isNear = nearby.isNear();
+            tell(true);
+        });
+    }
+
     /** A session began or ended. */
     void changed() {
         run("The app has an old state", () -> tell(false));
@@ -153,11 +166,16 @@ final class MacPage {
     /** What the user does in the app. */
     private final class Hand implements Events {
         @Override
+        public void appDied() {
+            // Without a Mac this waits for appRuns, so that nothing starts the app too often.
+            timers.after(APP_RESTART_MS, () -> run("The app has no state after its restart", () -> {
+                if (isConnected()) tell(true);
+            }));
+        }
+
+        @Override
         public void look() {
-            run("No look for the Mac", () -> {
-                if (!isConnected()) isNear = nearby.isNear();
-                tell(true);
-            });
+            appRuns();
         }
 
         @Override

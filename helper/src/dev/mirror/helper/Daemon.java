@@ -66,7 +66,7 @@ final class Daemon {
         Threads.start("sweep", transfers::sweep);
         helper = new Helper(identity, timers, children, phone, TcpCork::new, transfers, OwnScreen::read,
             Helper.PORT, Commands.VERSION, Build.MODEL);
-        announcer = new Announcer(new AndroidAnnouncer(), helper.port(), TaskWorkers.worker("announce"), timers);
+        announcer = new Announcer(new AndroidAnnouncer(), helper.port(), TaskWorkers.worker("announce"), timers, page::appRuns);
     }
 
     /**
@@ -80,8 +80,8 @@ final class Daemon {
     /** Runs until a command stops the helper. */
     void run() throws IOException, InterruptedException {
         helper.start();
-        announcer.start();
         page.start(new Owner());
+        announcer.start();
         System.out.println(status().line());
         System.out.flush();
         closeOutput();

@@ -116,6 +116,25 @@ public final class MacPageTest {
         Check.equal(List.of(" 2 0"), test.app.calls);
     }
 
+    public static void anAppThatAndroidEndedHearsTheStateAgain() throws Exception {
+        MacPageTest test = new MacPageTest();
+        test.page.connected(test.mac, address());
+        test.app.events.appDied();
+        Check.equal(List.of(" 2 0"), test.app.calls);
+        test.timers.advance(MacPage.APP_RESTART_MS);
+        Check.equal(List.of(" 2 0", " 2 0"), test.app.calls);
+    }
+
+    public static void anAppThatEndedIsNotStartedWithoutAMac() {
+        MacPageTest test = new MacPageTest();
+        test.app.events.appDied();
+        test.timers.advance(MacPage.APP_RESTART_MS);
+        Check.equal(List.of(), test.app.calls);
+        test.nearby.isNear = true;
+        test.page.appRuns();
+        Check.equal(List.of(" 1 0"), test.app.calls);
+    }
+
     public static void theUserGivesTextAndFiles() throws Exception {
         MacPageTest test = new MacPageTest();
         List<SharedFile> files = List.of(new SharedFile(FILE, "a.jpg", "image/jpeg", 3));
