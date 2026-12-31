@@ -217,6 +217,8 @@ public final class SystemNotificationDelivery: NSObject, NotificationDelivery, U
         didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
+        let gift = GiftNotice.click(on: info)
+        if gift != .nothing, response.actionIdentifier == UNNotificationDefaultActionIdentifier { return await GiftNotice.follow(gift) }
         let key = info[Self.keyField] as? String ?? ""
         let app = info[Self.appField] as? String ?? ""
         let otp = info[Self.otpField] as? String

@@ -61,6 +61,8 @@ struct ConnectFacts: Equatable, Sendable {
         case locked
         case asleep
         case idle
+        /// "Disconnect" in the phone's app or notification.
+        case onPhone
     }
 
     /// Nil: no phone is paired.

@@ -74,6 +74,7 @@ struct ConnectScreen: Equatable, Sendable {
             case .locked: words("Mirror stopped while this Mac was locked.")
             case .asleep: words("Mirror stopped while this Mac slept.")
             case .idle: words("Mirror paused after 10 minutes without use.")
+            case .onPhone: words("The phone disconnected this Mac.")
             }
             self.init(symbol: "pause.circle", title: words("Paused"), text: reason, action: .resume)
         } else if facts.needsUnlock, let name = facts.phone {

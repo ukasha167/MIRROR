@@ -91,6 +91,8 @@ extension MirrorWindowController {
             macHomeIsMissing()
         case .note(let text):
             onStatus?(text)
+        case .stoppedOnPhone:
+            onStoppedOnPhone?()
         case .ended(let reason):
             lost(reason)
         }

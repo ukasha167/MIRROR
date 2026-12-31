@@ -18,8 +18,8 @@ public final class MirrorWindowController: NSObject, NSWindowDelegate {
     public var onDropFiles: (([URL]) -> Void)?
     /// User interacted with the window (click, key, scroll, shortcut, or file drop).
     var onUserActivity: () -> Void = {}
-    /// The session ended. The owner should look for the phone and call `use(_:)` or `restartIfLost()`.
-    public var onLost: (() -> Void)?
+    /// The session ended. The owner looks for the phone and calls `use(_:)` or `restartIfLost()`, but not after `onStoppedOnPhone`.
+    public var onLost: (() -> Void)?, onStoppedOnPhone: (() -> Void)?
     /// Desk launcher: the user asked for an app in its own window.
     public var onOpenAppWindow: ((PhoneApp) -> Void)?
     /// Set for a window that shows one app on its own virtual display, with no launcher.

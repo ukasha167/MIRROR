@@ -27,7 +27,8 @@ struct CompanionSetupTests {
         let outcome = await CompanionSetup(adb: AdbClient(adbPath: "adb", runner: runner)).run(serial: "SER1")
         #expect(outcome == .approved(network: "HUAWEI-5G-9fDV"))
         let grants = runner.calls.filter { $0.contains("grant") }.map { $0.last ?? "" }
-        #expect(grants == CompanionSetup.permissions)
+        // The last one fails here, as on Android 16 and older, and nothing depends on it.
+        #expect(grants == CompanionSetup.permissions + [CompanionSetup.localNetwork])
     }
 
     @Test("A missing app is not an error and grants nothing")

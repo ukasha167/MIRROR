@@ -14,11 +14,15 @@ extension DeskController {
         let notice = PhoneNotice { [weak self] in self?.share.send([$0]) }
         transfers.$whole.sink { whole in MainActor.assumeIsolated { notice.show(whole) } }.store(in: &outlets)
         share.onReady = { [weak self] in
+            // Alone, because an older helper refuses it.
+            self?.share.send([AboutMac(name: PhoneGifts.macName)])
             self?.clipboardChanged()
             self?.continuity.connected()
         }
         share.onLost = { [weak self] in self?.continuity.disconnected() }
         share.onClipboard = { [weak self] in self?.linkClipboard.received($0) }
+        let gifts = PhoneGifts(share)
+        share.onGift = { items in Task { await gifts.received(items) } }
         share.onContinuity = { [weak self] in self?.continuity.received($0) }
         continuity.send = { [weak self] in self?.share.send($0) }
         continuity.onStateChange = { [weak self] in self?.objectWillChange.send() }

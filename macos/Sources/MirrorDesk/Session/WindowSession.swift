@@ -94,6 +94,8 @@ public enum WindowSessionEvent: Equatable, Sendable {
     case noApps
     /// Something the user may want to know. The session goes on.
     case note(String)
+    /// The user ended the session on the phone. `ended` follows.
+    case stoppedOnPhone
     /// The session is over.
     case ended(String)
 }

@@ -25,6 +25,8 @@ public struct CompanionSetup: Sendable {
         // The progress of a file between the Mac and the phone.
         "android.permission.POST_NOTIFICATIONS",
     ]
+    /// Android 17 asks for it before an app may announce something in the local network. Older versions do not know it.
+    static let localNetwork = "android.permission.ACCESS_LOCAL_NETWORK"
 
     public enum Outcome: Equatable, Sendable, CustomStringConvertible {
         case notInstalled
@@ -64,6 +66,7 @@ public struct CompanionSetup: Sendable {
             for permission in Self.permissions {
                 try await adb.adb(["-s", serial, "shell", "pm", "grant", Self.package, permission])
             }
+            _ = try? await adb.adb(["-s", serial, "shell", "pm", "grant", Self.package, Self.localNetwork])
             let out = try await adb.adb([
                 "-s", serial, "shell", "am", "broadcast", "-a", Self.approveAction, "-n", Self.receiver,
             ])

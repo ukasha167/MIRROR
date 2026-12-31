@@ -451,6 +451,16 @@
         }
       }
     },
+    "A file from %@ did not arrive": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے ایک فائل نہیں پہنچی"
+          }
+        }
+      }
+    },
     "A part of Mirror is missing.": {
       "localizations": {
         "ur": {
@@ -1121,6 +1131,16 @@
         }
       }
     },
+    "Copied from %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے کاپی ہوا"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "ur": {
@@ -1481,6 +1501,16 @@
         }
       }
     },
+    "From %@, in Downloads": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے، Downloads میں"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "ur": {
@@ -1737,6 +1767,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "لنک کاپی ہو گیا"
+          }
+        }
+      }
+    },
+    "Link from %@": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ سے لنک"
           }
         }
       }
@@ -3577,6 +3617,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فون جواب نہیں دیتا۔ اسے ایک بار کیبل سے جوڑیں۔ Mirror فون پر خود کو اپ ڈیٹ کر لیتا ہے۔"
+          }
+        }
+      }
+    },
+    "The phone disconnected this Mac.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے اس Mac کا رابطہ ختم کر دیا۔"
           }
         }
       }

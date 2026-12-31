@@ -25,6 +25,10 @@ public final class ShareCenter {
     var onReady: () -> Void = {}
     var onLost: () -> Void = {}
     var onClipboard: (Items) -> Void = { _ in }
+    /// The user sent it from the phone's app or share sheet.
+    var onGift: (Items) -> Void = { _ in }
+    /// The user ended the pairing on the phone.
+    var onForgotten: () -> Void = {}
     var onContinuity: (LinkMessage) -> Void = { _ in }
     /// As the user calls it.
     var phoneName: () -> String? = { nil }
@@ -237,6 +241,8 @@ public final class ShareCenter {
             window(taken.display)?.taken(Items(text: Self.text(taken.text), files: takeNamed(Int(taken.files))))
         case .phoneClipboard(let clip):
             onClipboard(Items(text: Self.text(clip.text), html: Self.text(clip.html), files: takeNamed(Int(clip.files))))
+        case .phoneGives(let gift): onGift(Items(text: Self.text(gift.text), files: takeNamed(Int(gift.files))))
+        case .phoneForgets: onForgotten()
         case .recentFile(let file): recentFiles.append(file)
         case .recentList(let list):
             let files = recentFiles.filter { $0.request == list.request }

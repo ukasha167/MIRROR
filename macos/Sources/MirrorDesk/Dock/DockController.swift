@@ -64,7 +64,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
             self?.connector.linkChanged(to: state, phone)
             self?.window?.restartIfLost()
         }
-        desk.share.phoneName = { [weak connector] in connector?.facts.phone }
+        followPhoneApp()
         connector.onPaired = { [weak self] in self?.window?.restartIfLost() }
         connector.onScreen = { [weak self] in self?.window?.show($0) }
         connector.onFacts = { [weak self] in self?.model.update() }
@@ -141,6 +141,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
             self?.windowClosed()
         }
         window.onLost = { [weak self] in self?.lost() }
+        window.onStoppedOnPhone = { [weak self] in self?.pause(.onPhone) }
         window.mayStart = { [weak self] in self?.connector.wantsSession ?? false }
         window.onSession = { [weak self] state in
             self?.connector.sessionChanged(state)
@@ -167,8 +168,7 @@ public final class DockController: NSObject, NSApplicationDelegate {
     }
 
     private var savedPlace: WindowPlace? {
-        let least = window?.window.contentMinSize ?? .zero
-        return WindowPlace.load()?.usable(on: NSScreen.screens.map(\.visibleFrame), least: least)
+        WindowPlace.load()?.usable(on: NSScreen.screens.map(\.visibleFrame), least: window?.window.contentMinSize ?? .zero)
     }
 
     private func savePlace() {

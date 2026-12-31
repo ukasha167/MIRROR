@@ -288,6 +288,7 @@ public final class LinkWindowSession: WindowSession, @unchecked Sendable {
         case .ended(.lost):
             send(.ended("the phone did not come back"), in: number)
         case .ended(.byPhone(let reason)):
+            if reason == .stoppedOnPhone { send(.stoppedOnPhone, in: number) }
             send(.ended("the phone ended the session (\(reason))"), in: number)
         }
     }
