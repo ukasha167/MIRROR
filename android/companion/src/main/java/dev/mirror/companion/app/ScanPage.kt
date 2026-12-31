@@ -82,7 +82,7 @@ fun ScanPage(step: ScanStep, actions: ScanActions, camera: @Composable (Modifier
             when (step) {
                 ScanStep.LOOKING -> camera(frame)
                 ScanStep.WAITING -> Surface(frame, color = MaterialTheme.colorScheme.primaryContainer) {
-                    Box(contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    Box(contentAlignment = Alignment.Center) { LoadingIndicator(color = MaterialTheme.colorScheme.onPrimaryContainer) }
                 }
                 ScanStep.NO_CAMERA -> Button(actions.allowCamera, Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_allow_camera)) }
                 ScanStep.NO_ANSWER -> {
