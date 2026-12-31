@@ -33,7 +33,7 @@ One worker at a time per row. A brief for a worker lists the paths it may write 
 | `macos/Sources/MirrorDeskCLI`, `MirrorWindowCLI` | `mirror-desk` (phone checks) and `mirror-window` (one window) | Keep. `mirror-window screens <folder>` saves a picture of each state of the Dock app's window, without a phone. `mirror-window home <folder> [wallpaper.jpg]` does the same for Home with invented apps. Add `-AppleLanguages "(ur)" -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES` for Urdu. |
 | `macos/Tests/MirrorTests` | All Mac tests. `FakePhone.swift` stands in for adb. | Same owner as the code under test |
 | `macos/Vendor/NearbyShare` | NearDrop's Quick Share receiver with our fixes | Read its `README.md` before you update it |
-| `android/companion` | Phone app that turns Wireless debugging on after a restart. Holds Mirror Home, the corner for drags (`share`), the Bonjour announcement of the helper (`announce`) and Mirror Keyboard, which shares the codec in `protocol/java`. | Becomes the full Android app in M6 |
+| `android/companion` | The Android app since M6: Home, Files, Notifications and Security (`app`), the Mac's state from the helper (`mac`), notifications for the Mac (`continuity`). Also Mirror Home, the corner for drags (`share`), the Bonjour announcement of the helper (`announce`), the scanner for the Mac's QR code (`scan`), Mirror Keyboard, which shares the codec in `protocol/java`, and Wireless debugging after a restart. | Every text in `values` and `values-ur`, without the words "adb", "Wireless debugging" or "shell": `TextsTest` fails otherwise. |
 | `scripts/build-scrcpy-server.sh` | Builds the phone server from our scrcpy fork, `github.com/ukasha167/scrcpy`, branch `mirror`, at one pinned commit | Server changes go to the fork, one commit each. The script's header says how to move to a new version. |
 | `third_party` | Checkouts for reading, listed in `MANIFEST.md` | Never edit |
 
@@ -45,8 +45,10 @@ After M2, milestones M3 to M6 touch separate folders and can run at the same tim
 | --- | --- | --- |
 | `scripts/build-tls.sh`, then `cd macos && swift test` | Mac code. The first command is needed once, and after each change in `macos/MirrorTLS`. | No |
 | `cd android && ./gradlew --offline :companion:assembleRelease :companion:testDebugUnitTest` | Android app | No |
+| `scripts/app-gallery.sh [look]` | Pictures of each screen of the Android app in light, dark, large text, Urdu, foldable and tablet, in `build/app-gallery`. It installs a debug build for that and then the release build. | Yes |
 | `make check` | Scripts parse, the Mac package builds | No |
 | `scripts/perf.sh` | CPU and memory of the release app, for information. It still fails at limits that no longer decide. Build it first with `scripts/package-macos.sh`. | Yes, on USB, with no other Mirror window open |
+| `scripts/hour-check.sh networks` or `apps` | An hour of network changes, or of 20 apps on the locked phone. Log in `build/hour-check`. | Yes, on USB and in the Mac's Wi-Fi. It turns the phone's Wi-Fi off for 8 s at times. |
 | `make phone-check` | Clipboard, video and parallel sessions on a real phone | Yes. It replaces the phone's clipboard. |
 
 - GitHub Actions runs everything that needs no phone on each push to `main` and each pull request (`.github/workflows/ci.yml`). It also builds scrcpy-server and keeps the file as an artifact.
@@ -97,7 +99,7 @@ Smoothness decides, not CPU or memory. The full table is in `PLAN.md` section 10
 - An error says what arrived and what was expected: packet type, expected length, actual length.
 - An error the user sees says what happened and what to do.
 
-**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). The app also carries Google's adb (Apache-2.0) with its notice, and links `rustls` and AWS-LC, parts of which are ISC and BSD-3-Clause. `scripts/build-tls.sh` collects their notices. Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
+**Licences.** Mirror is MIT. Code may come from MIT, Apache-2.0 or Unlicense projects, with the notice kept: scrcpy (Apache-2.0), NearDrop (Unlicense). The app also carries Google's adb (Apache-2.0) with its notice, the Android app carries ZXing (Apache-2.0) with its licence, and the Mac app links `rustls` and AWS-LC, parts of which are ISC and BSD-3-Clause. `scripts/build-tls.sh` collects their notices. Never copy from GPL or AGPL projects, such as KDE Connect, rquickshare, BlackHole, DisableFlagSecure or SwiftMTP.
 
 ## Working with several agents
 
