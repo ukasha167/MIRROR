@@ -63,7 +63,7 @@ extension DockController {
         Mirror \(version), macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
         Screen: \(connector.screen?.title ?? "picture")
         Cable: \(facts.cable), reachable: \(facts.isReachable), network: \(facts.network), session: \(facts.session), failures: \(facts.failures)
-        Set-up: \(kind(facts.setUp))
+        Set-up: \(kind(facts.setUp))\(facts.isByCode ? ", QR code" : "")
         Last failure: \(kind(facts.failure))
         Problem: \(facts.problem ?? "none")
         Newest error: \(Advice.lastKind ?? "none")

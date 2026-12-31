@@ -49,6 +49,42 @@ struct CodePairingTests {
         }
     }
 
+    @Test("Mirror's app reads the code: only the phone that tells the password is paired, without Android's settings")
+    func pairsWithApp() async throws {
+        try await PhoneConnectorTests.bench { bench in
+            #expect(await bench.shows("Connect your phone"))
+            let mine = "\(Self.name)._adb-tls-connect._tcp"
+            await bench.adb.set(answers: [LinkFakeAdb.answer(bench.phone.identity.certificate, port: Int(bench.port))])
+            await bench.adb.setWireless([mine: "SER1", "other": "SER2"], network: "inet 127.0.0.1/8 scope host lo\n")
+            await bench.adb.show("other device model:Pixel_9\n\(Self.device)")
+            bench.connector.showCode()
+            let code = try read(bench.connector.screen?.code)
+            await bench.adb.setScanned([mine: code.password, "other": "wrong"])
+            bench.scans.yield(["mirror-foreign"])
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(await bench.adb.log.isEmpty)
+            bench.scans.yield([code.name])
+            #expect(await linkEventually { await MainActor.run { bench.connector.facts.setUp == .pictures && bench.connector.facts.isReachable } })
+            #expect(await bench.store.phone()?.serial == "SER1")
+            #expect(await !bench.adb.log.contains { $0.hasPrefix("pair") })
+        }
+    }
+
+    @Test("Mirror's app reads the code, but Android does not let this Mac in: says so, also in the bug report")
+    func appWithoutTrust() async throws {
+        try await PhoneConnectorTests.bench { bench in
+            #expect(await bench.shows("Connect your phone"))
+            bench.connector.showCode()
+            bench.scans.yield([try read(bench.connector.screen?.code).name])
+            let end = bench.clock.now + CodePairing.stepLimit
+            #expect(await linkEventually { bench.clock.waits.contains(end) })
+            bench.clock.advance(CodePairing.stepLimit)
+            #expect(await bench.shows("The set-up did not finish"))
+            #expect(bench.connector.screen?.text.hasPrefix("The phone read the code") == true)
+            #expect(Advice.lastKind?.hasPrefix("PairingFailure") == true)
+        }
+    }
+
     @Test("A phone that refuses, and one that is too old: the reason, then a new code")
     func refused() async throws {
         try await PhoneConnectorTests.bench { bench in

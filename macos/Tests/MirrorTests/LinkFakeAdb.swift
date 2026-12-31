@@ -53,6 +53,10 @@ actor LinkFakeAdb: AdbBridge {
     private var serials: [String: String] = [:]
     private var network = ""
 
+    /// The password that Mirror's app on a phone has read, by adb's name for the phone.
+    private var scanned: [String: String] = [:]
+    func setScanned(_ passwords: [String: String]) { scanned = passwords }
+
     func setWireless(_ serials: [String: String], network: String) { (self.serials, self.network) = (serials, network) }
 
     func set(unlocked: Bool? = nil, look: String? = nil, answers: [String]? = nil, android: Int? = nil) {
@@ -68,6 +72,10 @@ actor LinkFakeAdb: AdbBridge {
 
     func run(_ command: String, serial: String) async throws -> String {
         if command == "getprop ro.build.version.sdk" { return "\(android)\n" }
+        if command.hasPrefix("content call") {
+            log.append("scanned \(command.split(separator: " ").last ?? "")")
+            return scanned[serial].map { "Result: Bundle[{code=\($0)}]\n" } ?? "Result: null\n"
+        }
         if command == "getprop ro.serialno" { return (serials[serial] ?? "") + "\n" }
         if command.hasPrefix("getprop") { return unlocked }
         if command == "ip -f inet addr show" { return network }

@@ -98,6 +98,7 @@ struct Advice: Equatable {
         case .helper, .badAnswer: Advice(words("Mirror did not start on the phone."), words("Unplug the cable and connect it again. If that does not help, restart the phone."))
         case .unpaired: Advice(words("The phone is not paired with this Mac any more."), pairAgain)
         case .otherCertificate: Advice(words("The phone was set up again since you paired it."), pairAgain)
+        case .notTrusted: Advice(words("The phone read the code, but Android does not let this Mac in any more."), words("Scan a new code with Android's settings: Mirror on the phone opens them. Or connect the cable."))
         case .oldAndroid: Advice(words("This Android is too old."), words("Mirror needs Android 14 or newer. Look for an update in the phone's Settings, under System."))
         }
     }

@@ -22,7 +22,7 @@ public struct LinkService: Sendable {
     public init(
         adb: any AdbBridge, files: HelperFiles, store: any PairingStore, addresses: any SavedPhoneStore,
         finders: [any LinkFinder] = [LastAddressFinder(), GatewayFinder()], triggers: [any LinkTrigger] = [NetworkTrigger()],
-        bonjour: BonjourBrowser? = nil,
+        bonjour: BonjourBrowser? = nil, scans: @escaping @Sendable () -> AsyncStream<Set<String>> = { AsyncStream { $0.finish() } },
         sleep: any MacSleep = WorkspaceSleep(), clock: any LinkClock = SystemLinkClock()
     ) {
         let usb = UsbFinder(adb: adb, files: files)
@@ -33,7 +33,7 @@ public struct LinkService: Sendable {
         pairing = UsbPairing(adb: adb, files: files)
         (self.usb, self.wireless) = (usb, wireless)
         self.store = store
-        code = CodePairing(adb: adb, clock: clock)
+        code = CodePairing(adb: adb, clock: clock, scans: scans)
     }
 
     /// Pairs the phone on the cable and starts to use it. Replaces an older pairing on both sides.

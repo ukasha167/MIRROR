@@ -14,6 +14,8 @@ public enum PairingFailure: Error, Equatable, Sendable {
     case otherCertificate(expected: String, actual: String)
     /// The number of the phone's Android as Android counts, 33 for Android 13.
     case oldAndroid(Int)
+    /// Mirror's app read the QR code, but Android does not let this Mac in any more.
+    case notTrusted
 }
 
 extension PairingFailure: LocalizedError {
@@ -26,6 +28,7 @@ extension PairingFailure: LocalizedError {
         case .otherCertificate(let expected, let actual):
             "The phone has a new certificate, \(actual). Expected \(expected), from pairing."
         case .oldAndroid(let version): "The phone has version \(version) of Android's interface. Expected 34, which is Android 14, or later."
+        case .notTrusted: "The phone read the code and did not show up in adb's list. Expected a phone that trusts this Mac's adb key."
         }
     }
 
@@ -35,6 +38,7 @@ extension PairingFailure: LocalizedError {
         case .helper, .badAnswer: "Unplug the cable and connect it again. If this comes back, pair the phone again."
         case .otherCertificate, .unpaired: "Pair the phone again."
         case .oldAndroid: "Look for an update in the phone's Settings, under System."
+        case .notTrusted: "Scan the code in Android's settings, or connect the cable."
         }
     }
 }

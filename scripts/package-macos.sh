@@ -97,7 +97,7 @@ cat > $APP/Contents/Info.plist <<PLIST
     <key>NSLocalNetworkUsageDescription</key>
     <string>Mirror finds and shows your phone on the local network.</string>
     <key>NSBonjourServices</key>
-    <array><string>_mirror-link._tcp</string></array>
+    <array><string>_mirror-link._tcp</string><string>_mirror-scan._tcp</string></array>
 </dict>
 </plist>
 PLIST

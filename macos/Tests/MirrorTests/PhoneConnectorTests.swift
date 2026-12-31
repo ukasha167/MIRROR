@@ -32,9 +32,13 @@ struct PhoneConnectorTests {
         let phone: LinkFakePhone
         /// Where the fake phone listens on this Mac.
         let port: UInt16
+        /// Tells which codes Mirror's app on a phone has read.
+        let scans: AsyncStream<Set<String>>.Continuation
         private var follower: Task<Void, Never>?
 
         init() async throws {
+            let (names, scans) = AsyncStream<Set<String>>.makeStream()
+            self.scans = scans
             phone = try LinkFakePhone(mac: await store.identityOrNew())
             let path = try await phone.addPath()
             port = path.port
@@ -45,7 +49,7 @@ struct PhoneConnectorTests {
                 resets.edit { $0 += 1 }
                 return true
             })
-            service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [], clock: clock)
+            service = LinkService(adb: adb, files: linkHelperFiles, store: store, addresses: addresses, finders: [], triggers: [], scans: { names }, clock: clock)
         }
 
         /// What `DeskController` does in the app.

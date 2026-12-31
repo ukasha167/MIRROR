@@ -2291,16 +2291,6 @@
         }
       }
     },
-    "On the phone, open Settings, System, Developer options, Wireless debugging. Tap \"Pair device with QR code\". The phone has to be in the same Wi-Fi as this Mac.": {
-      "localizations": {
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "فون پر Settings، System، Developer options، Wireless debugging کھولیں۔ \"Pair device with QR code\" پر ٹیپ کریں۔ فون اور یہ Mac ایک ہی Wi-Fi میں ہونے چاہییں۔"
-          }
-        }
-      }
-    },
     "One-Time Code": {
       "localizations": {
         "ur": {
@@ -2337,6 +2327,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "ایپ فون پر کھولیں"
+          }
+        }
+      }
+    },
+    "Open Mirror on the phone and tap \"Scan the Mac's code\". On a new phone, open Settings, System, Developer options, Wireless debugging, and tap \"Pair device with QR code\". Both have to be in the same Wi-Fi.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون پر Mirror کھولیں اور \"Mac کا کوڈ اسکین کریں\" پر ٹیپ کریں۔ نئے فون پر Settings، System، Developer options، Wireless debugging کھولیں اور \"Pair device with QR code\" پر ٹیپ کریں۔ دونوں ایک ہی Wi-Fi میں ہونے چاہییں۔"
           }
         }
       }
@@ -2981,6 +2981,16 @@
         }
       }
     },
+    "Scan a new code with Android's settings: Mirror on the phone opens them. Or connect the cable.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "نیا کوڈ Android کی سیٹنگز سے اسکین کریں: فون پر Mirror انہیں کھولتا ہے۔ یا کیبل لگائیں۔"
+          }
+        }
+      }
+    },
     "Scan with your phone": {
       "localizations": {
         "ur": {
@@ -3611,22 +3621,22 @@
         }
       }
     },
-    "The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone.": {
-      "localizations": {
-        "ur": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "فون جواب نہیں دیتا۔ اسے ایک بار کیبل سے جوڑیں۔ Mirror فون پر خود کو اپ ڈیٹ کر لیتا ہے۔"
-          }
-        }
-      }
-    },
     "The phone disconnected this Mac.": {
       "localizations": {
         "ur": {
           "stringUnit": {
             "state": "needs_review",
             "value": "فون نے اس Mac کا رابطہ ختم کر دیا۔"
+          }
+        }
+      }
+    },
+    "The phone does not answer. Connect it with the cable once. Mirror updates itself on the phone.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون جواب نہیں دیتا۔ اسے ایک بار کیبل سے جوڑیں۔ Mirror فون پر خود کو اپ ڈیٹ کر لیتا ہے۔"
           }
         }
       }
@@ -3757,6 +3767,16 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "فون جڑ گیا ہے لیکن اس نے تصویر نہیں بھیجی۔ اسے ان لاک کر کے دوبارہ کوشش کریں۔"
+          }
+        }
+      }
+    },
+    "The phone read the code, but Android does not let this Mac in any more.": {
+      "localizations": {
+        "ur": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "فون نے کوڈ پڑھ لیا، لیکن Android اب اس Mac کو اجازت نہیں دیتا۔"
           }
         }
       }

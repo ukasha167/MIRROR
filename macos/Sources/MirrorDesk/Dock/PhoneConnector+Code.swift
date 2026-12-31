@@ -20,8 +20,10 @@ extension PhoneConnector {
 
     /// Why pairing with the code ended. Advice about the cable would not help here.
     func codeAdvice(_ error: any Error) -> String {
+        // Also notes the error for a bug report.
+        let advice = Advice(error)
         if facts.code != nil { return words("No phone scanned the code. The phone and this Mac have to be in the same Wi-Fi.") }
         if case .adb? = error as? PairingFailure { return words("The phone did not accept this Mac. Try again with a new code.") }
-        return Advice(error).text
+        return advice.text
     }
 }

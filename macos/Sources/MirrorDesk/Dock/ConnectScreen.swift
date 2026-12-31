@@ -66,7 +66,7 @@ struct ConnectScreen: Equatable, Sendable {
         } else if let setUp = facts.setUp {
             self = .settingUp(setUp, facts)
         } else if let code = facts.code {
-            self.init(title: words("Scan with your phone"), text: words("On the phone, open Settings, System, Developer options, Wireless debugging. Tap \"Pair device with QR code\". The phone has to be in the same Wi-Fi as this Mac."),
+            self.init(title: words("Scan with your phone"), text: words("Open Mirror on the phone and tap \"Scan the Mac's code\". On a new phone, open Settings, System, Developer options, Wireless debugging, and tap \"Pair device with QR code\". Both have to be in the same Wi-Fi."),
                       secondAction: .endCode)
             self.code = code
         } else if let pause = facts.pause {
