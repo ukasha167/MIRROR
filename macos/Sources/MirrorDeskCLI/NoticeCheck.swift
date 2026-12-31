@@ -11,20 +11,23 @@ struct NoticeCheck {
     let server: ScrcpyServer
     /// Waits until Android has frozen the phone app, as it does after 20 quiet seconds (seen on Android 17).
     var isIdle = false
+    /// A timer of the phone's Clock instead: its name, its end, Pause from the Mac, and the time that it stops at.
+    var isTimer = false
 
     func callAsFunction() async throws {
         let temporary = try await TemporaryLink.open(adb: adb, server: server)
         do {
-            try await run(temporary.link, temporary.phone.serial)
+            try await run(temporary.link, temporary.phone.serial, isTimer ? timer : posted)
         } catch {
             try? await temporary.remove()
             throw error
         }
         try await temporary.remove()
-        print("PASS: notifications came, went, came back and were dismissed from the Mac")
+        print(isTimer ? "PASS: a timer has its name and its time on the Mac, and stops from there"
+            : "PASS: notifications came, went, came back and were dismissed from the Mac")
     }
 
-    private func run(_ link: PhoneLink, _ serial: String) async throws {
+    private func run(_ link: PhoneLink, _ serial: String, _ check: (PhoneLink, String, NoticeNews) async throws -> Void) async throws {
         let news = NoticeNews()
         // The link may move from Wi-Fi to the cable at any time, and each connection has to ask for itself.
         let shares = Task {
@@ -35,16 +38,20 @@ struct NoticeCheck {
         }
         defer { shares.cancel() }
         try await news.wait("a helper that shares") { $0.isReady }
-        var start = ContinuousClock.now
+        let start = ContinuousClock.now
         try await news.wait("the end of the phone's list. Has Mirror notification access on the phone?") { $0.isListed }
         let (count, quiet) = news.counts
         print("ok: the phone listed \(count) notifications, \(quiet) of them silent, in \(ContinuousClock.now - start)")
+        try await check(link, serial, news)
+        try await link.share([WatchContinuity(on: false)])
+    }
 
+    private func posted(_ link: PhoneLink, _ serial: String, _ news: NoticeNews) async throws {
         // A check that failed left its notification there.
         for key in news.keys(with: "|com.android.shell|2020|mirror") { try await link.share([DismissNotification(key: key)]) }
         if isIdle { try await Task.sleep(for: .seconds(45)) }
         let tag = "mirror-check-\(Int.random(in: 0..<100_000))", code = String(Int.random(in: 100_000..<1_000_000))
-        start = .now
+        var start = ContinuousClock.now
         try await shell(serial, "cmd notification post -t 'Mirror check' \(tag) 'Your verification code is \(code)'")
         let notice = try await news.wait("the new notification") { $0.last(tag) }
         print("ok: a new one came \(ContinuousClock.now - start) after adb began to post it")
@@ -67,10 +74,9 @@ struct NoticeCheck {
         try await news.wait("its end from the Mac") { $0.removed.contains(notice.key) }
         guard try await !shell(serial, "cmd notification list").contains(tag) else { throw CheckFailure("the phone still shows it") }
         print("ok: dismissed from the Mac in \(ContinuousClock.now - start)")
-        try await link.share([WatchContinuity(on: false)])
     }
 
-    @discardableResult private func shell(_ serial: String, _ line: String) async throws -> String {
+    @discardableResult func shell(_ serial: String, _ line: String) async throws -> String {
         let result = try await ProcessCommandRunner().run(adb.adbPath, ["-s", serial, "shell", line])
         guard result.exitCode == 0 else { throw CheckFailure("the phone refused a command of the check, exit code \(result.exitCode)") }
         return result.stdout
@@ -78,7 +84,7 @@ struct NoticeCheck {
 }
 
 /// What the phone told.
-private final class NoticeNews: @unchecked Sendable {
+final class NoticeNews: @unchecked Sendable {
     struct State {
         var isReady = false
         var isListed = false

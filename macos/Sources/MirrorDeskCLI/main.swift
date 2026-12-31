@@ -55,6 +55,7 @@ import MirrorRenderer
 //   swift run mirror-desk call-check          during a call on the phone: both voices over the link for four seconds
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
+//                                             timer: a timer of the Clock and its Pause button. The timer stays, paused
 //                                             that turns Wireless debugging on after a reboot
 
 let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | seek-check | call-check | push <file> | companion [apk]"
@@ -155,7 +156,7 @@ case "share-check":
 
 case "notice-check":
     let adb = makeAdb()
-    await KeptPairing(adb: adb).around { try await NoticeCheck(adb: adb, server: makeServer(), isIdle: args.last == "idle")() }
+    await KeptPairing(adb: adb).around { try await NoticeCheck(adb: adb, server: makeServer(), isIdle: args.last == "idle", isTimer: args.last == "timer")() }
 
 case "seek-check":
     let adb = makeAdb()
