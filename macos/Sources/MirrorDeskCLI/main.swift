@@ -18,6 +18,10 @@ import MirrorRenderer
 //                                             between USB and Wi-Fi, leave nothing behind
 //                                             (every check over the link puts the phone's pairing aside
 //                                             and back; quit Mirror first and lock the phone)
+//   swift run mirror-desk hour-check networks [minutes] [seed]  random network events for an hour, each followed by a
+//                                             touch. Turns the phone's Wi-Fi off for 8 s at times
+//   swift run mirror-desk hour-check apps [minutes]  opens, scrolls and closes 20 common apps for an hour, phone locked.
+//                                             scripts/hour-check.sh runs both with a log
 //   swift run mirror-desk usb-reset-check     resets the phone's USB port as the Dock app does, and waits until
 //                                             adb lists the phone again. Cuts USB for a second.
 //   swift run mirror-desk home-check [folder] Mirror Home over the new link: open, find and touch
@@ -51,14 +55,14 @@ import MirrorRenderer
 //   swift run mirror-desk notice-check        notifications without a session: the phone's list, a new one, its end from
 //                                             either side. Posts one from adb and takes it away.
 //                                             idle: after 45 quiet seconds, when Android has frozen the app
+//                                             timer: a timer of the Clock and its Pause button. The timer stays, paused
 //   swift run mirror-desk seek-check          moves the song that is paused on the phone, and puts it back
 //   swift run mirror-desk call-check          during a call on the phone: both voices over the link for four seconds
 //   swift run mirror-desk push <file>         resumable push to Download/ with progress
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
-//                                             timer: a timer of the Clock and its Pause button. The timer stays, paused
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle] | seek-check | call-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | hour-check networks|apps [minutes] [seed] | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle|timer] | seek-check | call-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -169,6 +173,18 @@ case "call-check":
 case "link-check":
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await LinkCheck(adb: adb, server: makeServer())() }
+
+case "hour-check":
+    // The log of an hour has to show each line at once.
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let numbers = args.dropFirst(2).map { UInt64($0) ?? 0 }
+    let minutes = Int(numbers.first ?? 60)
+    guard let kind = args.dropFirst().first, ["networks", "apps"].contains(kind), (1...600).contains(minutes) else { fail(usage) }
+    let adb = makeAdb()
+    await KeptPairing(adb: adb).around {
+        if kind == "apps" { return try await HourAppsCheck(adb: adb, server: makeServer(), minutes: minutes)() }
+        try await HourCheck(adb: adb, server: makeServer(), minutes: minutes, seed: numbers.dropFirst().first ?? UInt64.random(in: 1...999_999))()
+    }
 
 case "home-check":
     let folder = args.dropFirst().first.map { URL(fileURLWithPath: $0, isDirectory: true) }

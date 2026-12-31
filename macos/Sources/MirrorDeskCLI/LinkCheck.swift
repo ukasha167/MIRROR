@@ -115,7 +115,7 @@ struct LinkCheck {
 }
 
 /// What the session told its window.
-private final class EventLog: @unchecked Sendable {
+final class EventLog: @unchecked Sendable {
     private let lock = NSLock()
     private var events: [WindowSessionEvent] = []
     private var resumedAt = 0
