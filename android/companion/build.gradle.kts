@@ -4,20 +4,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The small phone app for the adb-based design (ROADMAP Phase 3): it turns Wireless
-// debugging back on after a reboot so the Mac can reach the phone without the cable.
-// The Mac grants WRITE_SECURE_SETTINGS over USB; the app never asks for root.
+// Mirror on the phone: what the user sees of the Mac (`app`), and the parts that the helper needs: Mirror Home, the
+// keyboard, drags, notifications and the announcement. The Mac grants WRITE_SECURE_SETTINGS over USB.
 android {
     namespace = "dev.mirror.companion"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "dev.mirror.companion"
         minSdk = 31
-        targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        targetSdk = 37
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -54,6 +53,9 @@ android {
 
     buildFeatures { compose = true }
 
+    // The user can choose the app's language in Android's settings.
+    androidResources { generateLocaleConfig = true }
+
     // Lint for a release needs files that a build without a network does not have.
     lint { checkReleaseBuilds = false }
 
@@ -61,12 +63,18 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation(platform("androidx.compose:compose-bom:2024.11.00"))
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
+    // The scan screen: the camera, and ZXing (Apache-2.0), which reads QR codes on the phone itself.
+    implementation("androidx.camera:camera-camera2:1.6.0")
+    implementation("androidx.camera:camera-lifecycle:1.6.0")
+    implementation("androidx.camera:camera-view:1.6.0")
+    implementation("com.google.zxing:core:3.5.4")
 
     testImplementation("junit:junit:4.13.2")
 }
