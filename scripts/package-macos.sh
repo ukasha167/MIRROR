@@ -21,7 +21,8 @@ HELPER=$ROOT/build/mirror-helper.jar
 ADB_VERSION=37.0.3
 ADB_SHA256=a1c4253c2f7336dd3e600689aef1c451ca0c74a614ea8495a79058fcd7299de3
 ADB_DIR=${ADB_DIR:-/opt/homebrew/Caskroom/android-platform-tools/$ADB_VERSION/platform-tools}
-OUT=$ROOT/build/release/$ARCH
+# OUT=folder packages beside a running Mirror, whose own bundle this would delete.
+OUT=${OUT:-$ROOT/build/release/$ARCH}
 APP=$OUT/Mirror.app
 [[ -f $SERVER ]] || { echo "missing $SERVER: run make scrcpy-server"; exit 1; }
 [[ -f $HELPER ]] || { echo "missing $HELPER: run make helper"; exit 1; }
