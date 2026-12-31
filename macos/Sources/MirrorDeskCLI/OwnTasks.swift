@@ -21,7 +21,7 @@ final class OwnTasks {
     }
 
     private let adb: AdbClient
-    private let serial: String
+    let serial: String
     private var starts: [Start] = []
     private var started: [Own] = []
 

@@ -72,6 +72,7 @@ struct LaunchCheck {
         try await Task.sleep(for: .seconds(2))
         guard window.isOnHome else { throw CheckFailure("the app came back by itself") }
         try await open(window, "second", isKnown: true)
+        try await keepsKeyboard(tasks.serial, on: display)
 
         for turn in 1...4 {
             window.pressHome()
