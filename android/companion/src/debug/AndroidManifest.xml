@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Draws a picture of every screen: scripts/app-gallery.sh. Only in the debug build. -->
+        <provider
+            android:name=".gallery.GalleryProvider"
+            android:authorities="dev.mirror.companion.gallery"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+    </application>
+</manifest>

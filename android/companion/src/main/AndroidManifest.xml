@@ -12,10 +12,16 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android asks for it before it announces a service. The app itself opens no connection. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 asks for it too. The Mac grants it, or the app asks. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The progress of a file between the Mac and the phone. The Mac grants the first one too. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <!-- Reads the QR code on the Mac, only on the scan screen. The user allows it there. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Lets Mirror Home see the apps that a launcher would show, and no others. -->
     <queries>
@@ -34,7 +40,9 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Mirror">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -43,7 +51,34 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Files, texts and links from the share sheet. A task of its own, so that it can go behind the app that shares. -->
+        <activity
+            android:name=".mac.SendActivity"
+            android:documentLaunchMode="always"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:taskAffinity="dev.mirror.companion.send"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Here the helper and the app's own screens meet. It holds no data, and answers `adb shell` only. -->
+        <provider
+            android:name=".mac.MacProvider"
+            android:authorities="dev.mirror.companion.mac"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
+
+        <receiver android:name=".mac.SessionNotice$StopReceiver" android:exported="false" />
 
         <!--
             Home for Mirror's own display. Only callers holding WRITE_SECURE_SETTINGS can start

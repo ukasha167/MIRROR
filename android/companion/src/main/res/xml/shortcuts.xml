@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MacShortcut.kt adds the Mac under its own name, with this category. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="dev.mirror.companion.mac.SendActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="dev.mirror.companion.MAC" />
+    </share-target>
+</shortcuts>

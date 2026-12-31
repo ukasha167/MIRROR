@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Compose draws everything. This is only the first moment, in the system's light or dark. -->
+    <style name="Theme.Mirror" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
     <!-- Clear, so the phone's wallpaper shows behind the icons. -->
     <style name="Theme.MirrorHome" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>

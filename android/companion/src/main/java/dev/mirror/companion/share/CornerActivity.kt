@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Point
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.view.DragAndDropPermissions
 import android.view.DragEvent
 import android.view.Gravity
@@ -15,7 +14,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import dev.mirror.link.LinkMessages.DragStep
-import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
@@ -114,33 +112,12 @@ class CornerActivity : Activity() {
         permission = requestDragAndDropPermissions(event)
         val items = List(clip.itemCount) { clip.getItemAt(it) }
         val text = items.mapNotNull { item -> item.text ?: item.uri?.takeIf { it.scheme != "content" }?.toString() }.joinToString("\n")
-        val files = items.mapNotNull { it.uri }.filter { it.scheme == "content" }.take(MOST)
+        val files = items.mapNotNull { it.uri }.filter { it.scheme == "content" }.take(SharedFile.MOST)
         // Another app answers, and may take its time.
-        thread(name = "drop") { ShareLink.dragTaken(displayId, text, files.associateBy { describe(it) }) }
-    }
-
-    private fun describe(address: Uri): SharedFile {
-        var name = ""
-        var size = SharedFile.UNKNOWN_SIZE
-        var mime = ""
-        try {
-            mime = contentResolver.getType(address).orEmpty()
-            contentResolver.query(address, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
-                if (it.moveToFirst()) {
-                    val names = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val sizes = it.getColumnIndex(OpenableColumns.SIZE)
-                    if (names >= 0) name = it.getString(names).orEmpty()
-                    if (sizes >= 0 && !it.isNull(sizes)) size = it.getLong(sizes)
-                }
-            }
-        } catch (e: RuntimeException) {
-            android.util.Log.w("MirrorShare", "A dropped file has no name", e)
-        }
-        return SharedFile(UUID.randomUUID(), name, mime, size)
+        thread(name = "drop") { ShareLink.dragTaken(displayId, text, files.associateBy { SharedFile.describe(this, it) }) }
     }
 
     private companion object {
         const val SIDE = 2
-        const val MOST = 100
     }
 }

@@ -14,25 +14,30 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.RemoteException
 import android.util.Log
+import dev.mirror.companion.mac.MacLink
+import dev.mirror.companion.mac.Moving
 import dev.mirror.link.LinkMessages.DragStep
 import dev.mirror.link.ShareChannel
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.Collections
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 /** The connection between the helper and this app for drags, copies and files. See ShareChannel for the layouts. */
 @SuppressLint("StaticFieldLeak") // The application's context.
 object ShareLink {
     private const val TAG = "MirrorShare"
+    private const val MOST_KEPT = 1_000
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private lateinit var context: Context
     @Volatile private var helper: IBinder? = null
 
-    /** What an app dropped in a corner. The corner holds the right to read it. */
-    private val taken = ConcurrentHashMap<UUID, Uri>()
+    /** What an app dropped in a corner, or the user gave. The corner or SendActivity holds the right to read it. */
+    private val taken: MutableMap<UUID, Uri> = Collections.synchronizedMap(object : LinkedHashMap<UUID, Uri>() {
+        override fun removeEldestEntry(eldest: Map.Entry<UUID, Uri>) = size > MOST_KEPT
+    })
 
     // On the main thread.
     private val corners = HashMap<Int, CornerActivity>()
@@ -47,7 +52,7 @@ object ShareLink {
     fun connect(caller: IBinder): IBinder {
         helper = caller
         try {
-            caller.linkToDeath({ if (helper === caller) helper = null; main.post { ProgressNotice.end(context) } }, 0)
+            caller.linkToDeath({ if (helper === caller) helper = null; main.post { ProgressNotice.end(context); MacLink.show(null) } }, 0)
         } catch (e: RemoteException) {
             helper = null
         }
@@ -82,9 +87,11 @@ object ShareLink {
         it.writeInt(if (isActive) 1 else 0)
     }
 
+    /** Files that the user gives to the Mac without a drag. The helper opens them as those of a drag. */
+    fun offer(items: Map<SharedFile, Uri>) = items.forEach { (file, address) -> taken[file.id] = address }
+
     fun dragTaken(display: Int, text: String, items: Map<SharedFile, Uri>) {
-        taken.clear()
-        items.forEach { (file, address) -> taken[file.id] = address }
+        offer(items)
         tell(ShareChannel.DRAG_TAKEN) {
             it.writeInt(display)
             it.writeString(text)
@@ -173,7 +180,10 @@ object ShareLink {
                     val toPhone = data.readInt() == 1
                     val done = data.readLong()
                     val total = data.readLong()
-                    main.post { ProgressNotice.show(context, title, toPhone, done, total) }
+                    main.post {
+                        ProgressNotice.show(context, title, toPhone, done, total)
+                        MacLink.show(if (total > 0) Moving(title, toPhone, done, total) else null)
+                    }
                 }
                 ShareChannel.CLOSE_CORNER -> data.readInt().let { display -> main.post { corners[display]?.finishAndRemoveTask() } }
                 else -> answer(UUID(data.readLong(), data.readLong()), reply ?: return true)

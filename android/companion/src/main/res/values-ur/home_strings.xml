@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Mirror ہوم</string>
+    <string name="home_search">ایپس تلاش کریں</string>
+    <string name="home_no_results">اس نام کی کوئی ایپ نہیں</string>
+    <string name="home_page">صفحہ %1$d از %2$d</string>
+    <string name="home_dock">ڈاک</string>
+    <string name="home_paused">رکی ہوئی</string>
+    <string name="home_folder">فولڈر</string>
+    <string name="home_folder_name">فولڈر کا نام</string>
+    <string name="home_open">کھولیں</string>
+    <string name="home_options">اختیارات دکھائیں</string>
+    <string name="home_close">بند کریں</string>
+    <string name="home_add_to_home">ہوم میں شامل کریں</string>
+    <string name="home_remove_from_home">ہوم سے ہٹائیں</string>
+    <string name="home_add_to_dock">ڈاک میں شامل کریں</string>
+    <string name="home_remove_from_dock">ڈاک سے ہٹائیں</string>
+    <string name="home_take_out">فولڈر سے نکالیں</string>
+    <string name="home_remove_folder">فولڈر ہٹائیں، ایپس رکھیں</string>
+    <string name="home_move_back">پیچھے کریں</string>
+    <string name="home_move_forward">آگے کریں</string>
+    <string name="home_join_next">اگلی ایپ کے ساتھ فولڈر بنائیں</string>
+    <string name="home_cannot_open">Android یہ ایپ نہیں کھول سکا۔ فون پر دیکھیں کہ یہ انسٹال ہے اور رکی ہوئی نہیں۔</string>
+    <plurals name="home_folder_apps">
+        <item quantity="one">%1$s، فولڈر، %2$d ایپ</item>
+        <item quantity="other">%1$s، فولڈر، %2$d ایپس</item>
+    </plurals>
+</resources>
