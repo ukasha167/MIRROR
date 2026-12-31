@@ -45,8 +45,16 @@ actor AdbServerSocket {
         }
     }
 
-    func readText() async throws -> String {
-        let digits = String(decoding: try await read(4), as: UTF8.self)
+    /// The answer of a service that ends with a text alone when it worked, and with `FAIL` and a text when it did not.
+    func readTextOrFailure() async throws -> String {
+        let start = String(decoding: try await read(4), as: UTF8.self)
+        if start == "FAIL" { throw PairingFailure.adb(try await readText()) }
+        return try await readText(length: start)
+    }
+
+    func readText() async throws -> String { try await readText(length: String(decoding: try await read(4), as: UTF8.self)) }
+
+    private func readText(length digits: String) async throws -> String {
         guard digits.allSatisfy(\.isHexDigit), let length = Int(digits, radix: 16) else {
             throw PairingFailure.adb("the server sent \"\(digits)\" in place of a length")
         }

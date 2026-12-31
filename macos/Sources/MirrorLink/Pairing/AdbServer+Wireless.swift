@@ -12,13 +12,12 @@ extension AdbServer {
         }
     }
 
-    /// The server answers `OKAY` to the request, and later `OKAY` or `FAIL` with a text such as
-    /// `Successfully paired to 192.0.2.44:41234 [guid=adb-SER1-AbCdEf]`.
+    /// The server answers `OKAY` to the request. When the phone accepted, a text follows without another `OKAY`:
+    /// `Successfully paired to 192.0.2.44:41234 [guid=adb-SER1-AbCdEf]`. When it did not, `FAIL` and the reason.
     public func pair(at address: String, password: String) async throws -> String {
         let answer = try await call { socket in
             try await socket.ask("host:pair:\(password):\(address)")
-            try await socket.readStatus()
-            return try await socket.readText()
+            return try await socket.readTextOrFailure()
         }
         guard answer.hasPrefix("Successfully paired"), let name = answer.firstMatch(of: /\[guid=([^\]\s]+)\]/)?.1 else {
             throw PairingFailure.adb("it answered \"\(answer.prefix(100))\" in place of the paired phone's name")

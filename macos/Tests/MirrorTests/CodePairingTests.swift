@@ -124,7 +124,7 @@ struct CodePairingTests {
         let paired = "Successfully paired to 192.0.2.44:4001 [guid=\(Self.name)]"
         let server = try await ScriptedServer([
             "OKAY" + answer("\u{1}\u{2}"), "OKAY" + answer(list),
-            "OKAYOKAY" + answer(paired), "OKAYFAIL" + answer("Failed: Unable to start pairing client."), "OKAYOKAY" + answer("Failed: x"),
+            "OKAY" + answer(paired), "OKAYFAIL" + answer("Failed: Unable to start pairing client."), "OKAY" + answer("Failed: x"),
             "OKAY" + answer("connected to 192.0.2.44:4002"), "OKAY" + answer("already connected to 192.0.2.44:4002"),
             "OKAY" + answer("failed to connect to '192.0.2.44:4002': Connection refused"),
         ])
