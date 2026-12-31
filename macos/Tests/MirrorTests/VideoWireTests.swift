@@ -136,18 +136,20 @@ struct LoopbackSocketTests {
 
     @Test("A server that takes the connection and says nothing is an error, not a second try")
     func silentServer() async throws {
-        let port = try ScrcpyAdbTransport.allocateLoopbackPort()
-        #expect(try await ScrcpyAdbTransport.connectVideo(port: port) == nil)
+        #expect(try await ScrcpyAdbTransport.connectVideo(port: ScrcpyAdbTransport.allocateLoopbackPort()) == nil)
         let listener = socket(AF_INET, SOCK_STREAM, 0)
         defer { close(listener) }
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = port.bigEndian
+        // The system picks the port. One that this test chose before could go to another test in between.
+        address.sin_port = 0
         address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, 16) }
+        var length = socklen_t(16)
+        let bound = withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, 16) == 0 && getsockname(listener, $0, &length) == 0 }
         }
-        try #require(bound == 0 && listen(listener, 1) == 0)
+        try #require(bound && listen(listener, 1) == 0)
+        let port = UInt16(bigEndian: address.sin_port)
         await #expect(throws: ScrcpyStreamError.self) { _ = try await ScrcpyAdbTransport.connectVideo(port: port, timeout: 1) }
     }
 }
