@@ -111,7 +111,9 @@ struct HourCheck {
         case .drop:
             guard let session = session.session else { throw CheckFailure("the session ended") }
             await session.dropConnections()
-        case .toWifi: try await temporary.link.moveSessions(to: .lastAddress)
+        case .toWifi:
+            try await waitForWifi(temporary.phone.serial)
+            try await temporary.link.moveSessions(to: .lastAddress)
         case .toCable: try await temporary.link.moveSessions(to: .usb)
         case .wifiOff:
             // The phone itself turns Wi-Fi on again, also when this program or the cable is gone by then.
@@ -122,6 +124,17 @@ struct HourCheck {
             guard await UsbReset.run() else { throw CheckFailure("macOS refused to reset the USB port") }
         case .reopen: break
         }
+    }
+
+    /// Wi-Fi may still be off from the event before, and nobody can move there then.
+    private func waitForWifi(_ serial: String) async throws {
+        let end = ContinuousClock.now + Self.limit
+        repeat {
+            let answer = try? await ProcessCommandRunner().run(adb.adbPath, ["-s", serial, "shell", "ip -4 addr show wlan0"])
+            if answer?.stdout.contains("inet ") == true { return }
+            try await Task.sleep(for: .milliseconds(300))
+        } while .now < end
+        throw CheckFailure("the phone has no Wi-Fi address after \(Self.limit)")
     }
 
     /// A touch changes the picture again. The adb of the cable may be gone for a moment as well.
