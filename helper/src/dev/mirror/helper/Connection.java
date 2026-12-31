@@ -154,6 +154,7 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         if (screen != null) connection.send(screen);
         control = connection;
         startWriter(connection.queue);
+        helper.sessions.page().connected(connection, LocalAddressRule.origin(raw.getInetAddress()));
         try {
             connection.serve(reader);
         } catch (LinkException e) {
@@ -202,7 +203,7 @@ final class Connection implements Runnable, HandshakeGate.Guest {
         welcome(reader, Channel.FILES);
         byte[] failure = null;
         try {
-            String mistake = new FilesConnection(helper.transfers, helper.sessions.share(), helper.timers, out, this::abort).serve(reader);
+            String mistake = new FilesConnection(helper.transfers, helper.sessions.share(), helper.sessions.page(), helper.timers, out, this::abort).serve(reader);
             if (mistake != null) failure = failure(ErrorCode.UNEXPECTED_MESSAGE, mistake);
         } catch (LinkException e) {
             ErrorCode code = code(e);

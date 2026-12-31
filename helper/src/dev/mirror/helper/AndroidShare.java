@@ -178,30 +178,34 @@ final class AndroidShare implements SharePhone {
         });
     }
 
-    private static void write(Parcel data, List<SharedFile> files) {
+    static void write(Parcel data, List<SharedFile> files) {
         data.writeInt(files.size());
-        for (SharedFile file : files) {
-            data.writeLong(file.id.getMostSignificantBits());
-            data.writeLong(file.id.getLeastSignificantBits());
-            data.writeString(file.name);
-            data.writeString(file.mime);
-            data.writeLong(file.size);
-        }
+        for (SharedFile file : files) write(data, file);
     }
 
-    private static List<SharedFile> read(Parcel data) {
+    static void write(Parcel data, SharedFile file) {
+        data.writeLong(file.id.getMostSignificantBits());
+        data.writeLong(file.id.getLeastSignificantBits());
+        data.writeString(file.name);
+        data.writeString(file.mime);
+        data.writeLong(file.size);
+    }
+
+    static List<SharedFile> read(Parcel data) {
         int count = data.readInt();
         if (count < 0 || count > MOST_FILES) throw new IllegalArgumentException(count + " files. Expected at most " + MOST_FILES + ".");
         List<SharedFile> files = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            files.add(new SharedFile(new UUID(data.readLong(), data.readLong()), String.valueOf(data.readString()),
-                String.valueOf(data.readString()), data.readLong()));
-        }
+        for (int i = 0; i < count; i++) files.add(readOne(data));
         return files;
     }
 
+    static SharedFile readOne(Parcel data) {
+        return new SharedFile(new UUID(data.readLong(), data.readLong()), String.valueOf(data.readString()),
+            String.valueOf(data.readString()), data.readLong());
+    }
+
     /** Opens a file that an app gave to ours. */
-    private InputStream open(UUID id) throws IOException {
+    InputStream open(UUID id) throws IOException {
         Parcel data = Parcel.obtain();
         Parcel reply = Parcel.obtain();
         try {

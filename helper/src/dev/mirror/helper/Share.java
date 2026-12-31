@@ -9,7 +9,7 @@ import dev.mirror.link.LinkMessages.ListRecents;
 import dev.mirror.link.LinkMessages.PhoneClipboard;
 import dev.mirror.link.LinkMessages.PhoneDrag;
 import dev.mirror.link.LinkMessages.PhoneDragTaken;
-import dev.mirror.link.LinkMessages.PhoneItem;
+import dev.mirror.link.LinkMessages.PhoneGives;
 import dev.mirror.link.LinkMessages.PrepareDrag;
 import dev.mirror.link.LinkMessages.SetClipboard;
 import dev.mirror.link.LinkMessages.ShareFile;
@@ -62,7 +62,7 @@ final class Share implements SharePhone.Events {
     private final Executor worker;
     private final Executor pictures;
     private final Map<UUID, Offer> offers = limited();
-    private final Map<UUID, SharePhone.Source> sources = limited();
+    final PhoneFiles files;
     private final ShareRecents recents;
     /** What ShareFile named since the last message that uses it. */
     private final List<SharedFile> named = new ArrayList<>();
@@ -73,6 +73,7 @@ final class Share implements SharePhone.Events {
     Share(SharePhone phone, Path download, Executor worker, Executor pictures) {
         this.phone = phone;
         this.download = download;
+        files = new PhoneFiles(download);
         this.worker = worker;
         this.pictures = pictures;
         recents = new ShareRecents(phone);
@@ -144,7 +145,7 @@ final class Share implements SharePhone.Events {
             case SHOW_DOWNLOADS: run("The folder does not open", () -> need().showDownloads((int) ((ShowDownloads) message).display)); return null;
             case FILE_UNAVAILABLE: refuse(((FileUnavailable) message).file); return null;
             case WATCH_CLIPBOARD: watch(((WatchClipboard) message).on); return null;
-            case LIST_RECENTS: pictures.execute(() -> tell(recents.list((ListRecents) message, this::keep))); return null;
+            case LIST_RECENTS: pictures.execute(() -> tell(recents.list((ListRecents) message, files::keep))); return null;
             case GET_THUMBNAIL: pictures.execute(() -> tell(recents.thumbnail((GetThumbnail) message))); return null;
             default: {
                 ShowProgress step = (ShowProgress) message;
@@ -169,7 +170,7 @@ final class Share implements SharePhone.Events {
         return null;
     }
 
-    private static String notAName(String name) {
+    static String notAName(String name) {
         try {
             return TransferPath.split(name).length == 1 ? null : "A path arrived. Expected one name.";
         } catch (TransferPath.BadNameException e) {
@@ -254,13 +255,11 @@ final class Share implements SharePhone.Events {
 
     // Files of the phone
 
-    /** Null for an id that nobody knows. */
-    synchronized SharePhone.Source source(UUID id) {
-        return sources.get(id);
-    }
-
-    private synchronized void keep(UUID id, SharePhone.Source source) {
-        sources.put(id, source);
+    /** The user gives this to the Mac, from the app or the share sheet. */
+    void give(ControlLink link, String text, List<SharedFile> files, Function<UUID, SharePhone.Source> open) {
+        List<LinkMessage> messages = this.files.name(files, open);
+        messages.add(new PhoneGives(messages.size(), utf8(text)));
+        send(link, messages.toArray(new LinkMessage[0]));
     }
 
     @Override
@@ -275,18 +274,9 @@ final class Share implements SharePhone.Events {
 
     @Override
     public void dragTaken(int display, String text, List<SharedFile> files, Function<UUID, SharePhone.Source> open) {
-        List<LinkMessage> messages = items(files, open);
+        List<LinkMessage> messages = this.files.name(files, open);
         messages.add(new PhoneDragTaken(display, messages.size(), utf8(text)));
         tell(messages.toArray(new LinkMessage[0]));
-    }
-
-    private synchronized List<LinkMessage> items(List<SharedFile> files, Function<UUID, SharePhone.Source> open) {
-        List<LinkMessage> messages = new ArrayList<>();
-        for (SharedFile file : files.subList(0, Math.min(files.size(), MOST_FILES))) {
-            sources.put(file.id, open.apply(file.id));
-            messages.add(new PhoneItem(file.id, shorten(file.name), shorten(file.mime), file.size));
-        }
-        return messages;
     }
 
     private void watch(boolean on) {
@@ -300,7 +290,7 @@ final class Share implements SharePhone.Events {
         byte[] text = utf8(clip.text);
         byte[] html = utf8(clip.html);
         if (text.length == 0 && html.length == 0 && clip.files.isEmpty()) return;
-        List<LinkMessage> messages = items(clip.files, clip.sources);
+        List<LinkMessage> messages = files.name(clip.files, clip.sources);
         messages.add(new PhoneClipboard(text, html, messages.size()));
         tell(messages.toArray(new LinkMessage[0]));
     }
@@ -323,7 +313,10 @@ final class Share implements SharePhone.Events {
     /** Messages that belong together come together. */
     private void tell(LinkMessage... messages) {
         ControlLink link = mac;
-        if (link == null) return;
+        if (link != null) send(link, messages);
+    }
+
+    private static void send(ControlLink link, LinkMessage... messages) {
         synchronized (link) {
             for (LinkMessage message : messages) link.send(message);
         }

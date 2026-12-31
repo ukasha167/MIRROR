@@ -4,7 +4,7 @@ import Foundation
 
 public enum LinkVersion {
     public static let major: UInt8 = 1
-    public static let minor: UInt8 = 21
+    public static let minor: UInt8 = 22
 }
 
 /// The largest payload in bytes.
@@ -259,6 +259,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
     case callerVoice = 161
     case macVoice = 162
     case seekMedia = 163
+    case aboutMac = 164
+    case phoneGives = 165
+    case phoneForgets = 166
     case openTransfer = 128
     case transferOpened = 129
     case offerFile = 130
@@ -366,6 +369,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callerVoice: 19
         case .macVoice: 19
         case .seekMedia: 21
+        case .aboutMac: 22
+        case .phoneGives: 22
+        case .phoneForgets: 22
         case .openTransfer: 14
         case .transferOpened: 14
         case .offerFile: 14
@@ -494,6 +500,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callerVoice: .phone
         case .macVoice: .mac
         case .seekMedia: .mac
+        case .aboutMac: .mac
+        case .phoneGives: .phone
+        case .phoneForgets: .phone
         case .openTransfer: .mac
         case .transferOpened: .phone
         case .offerFile: .mac
@@ -622,6 +631,9 @@ public enum LinkMessageType: UInt16, CaseIterable, Sendable {
         case .callerVoice: .control
         case .macVoice: .control
         case .seekMedia: .control
+        case .aboutMac: .control
+        case .phoneGives: .control
+        case .phoneForgets: .control
         case .openTransfer: .files
         case .transferOpened: .files
         case .offerFile: .files
@@ -749,6 +761,9 @@ public enum LinkMessage: Sendable, Equatable {
     case callerVoice(CallerVoice)
     case macVoice(MacVoice)
     case seekMedia(SeekMedia)
+    case aboutMac(AboutMac)
+    case phoneGives(PhoneGives)
+    case phoneForgets(PhoneForgets)
     case openTransfer(OpenTransfer)
     case transferOpened(TransferOpened)
     case offerFile(OfferFile)
@@ -874,6 +889,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .callerVoice: self = .callerVoice(try CallerVoice(from: &reader))
         case .macVoice: self = .macVoice(try MacVoice(from: &reader))
         case .seekMedia: self = .seekMedia(try SeekMedia(from: &reader))
+        case .aboutMac: self = .aboutMac(try AboutMac(from: &reader))
+        case .phoneGives: self = .phoneGives(try PhoneGives(from: &reader))
+        case .phoneForgets: self = .phoneForgets(PhoneForgets(from: &reader))
         case .openTransfer: self = .openTransfer(try OpenTransfer(from: &reader))
         case .transferOpened: self = .transferOpened(try TransferOpened(from: &reader))
         case .offerFile: self = .offerFile(try OfferFile(from: &reader))
@@ -1001,6 +1019,9 @@ public enum LinkMessage: Sendable, Equatable {
         case .callerVoice(let payload): payload
         case .macVoice(let payload): payload
         case .seekMedia(let payload): payload
+        case .aboutMac(let payload): payload
+        case .phoneGives(let payload): payload
+        case .phoneForgets(let payload): payload
         case .openTransfer(let payload): payload
         case .transferOpened(let payload): payload
         case .offerFile(let payload): payload
@@ -3631,6 +3652,54 @@ public struct SeekMedia: LinkPayload {
     public func write(to writer: inout PayloadWriter) throws(LinkError) {
         try writer.u64(positionMs, "positionMs")
     }
+}
+
+public struct AboutMac: LinkPayload {
+    public static let type = LinkMessageType.aboutMac
+    public var name: String
+
+    public init(name: String) {
+        self.name = name
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        name = try reader.string("name")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.string(name, "name")
+    }
+}
+
+public struct PhoneGives: LinkPayload {
+    public static let type = LinkMessageType.phoneGives
+    public var files: UInt8
+    public var text: Data
+
+    public init(files: UInt8, text: Data) {
+        self.files = files
+        self.text = text
+    }
+
+    public init(from reader: inout PayloadReader) throws(LinkError) {
+        files = try reader.u8("files")
+        text = try reader.bytes("text")
+    }
+
+    public func write(to writer: inout PayloadWriter) throws(LinkError) {
+        try writer.u8(files, "files")
+        try writer.bytes(text, "text")
+    }
+}
+
+public struct PhoneForgets: LinkPayload {
+    public static let type = LinkMessageType.phoneForgets
+
+    public init() {}
+
+    public init(from reader: inout PayloadReader) {}
+
+    public func write(to writer: inout PayloadWriter) {}
 }
 
 public struct OpenTransfer: LinkPayload {

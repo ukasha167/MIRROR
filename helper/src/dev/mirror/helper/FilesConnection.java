@@ -22,6 +22,7 @@ import dev.mirror.link.LinkMessages.TransferFinished;
 import dev.mirror.link.LinkMessages.TransferOpened;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -38,6 +39,7 @@ final class FilesConnection {
 
     private final Transfers transfers;
     private final Share share;
+    private final MacPage page;
     private final Timers timers;
     private final OutputStream out;
     private final Runnable abort;
@@ -47,9 +49,10 @@ final class FilesConnection {
     private boolean isShared;
     private boolean isDropped;
 
-    FilesConnection(Transfers transfers, Share share, Timers timers, OutputStream out, Runnable abort) {
+    FilesConnection(Transfers transfers, Share share, MacPage page, Timers timers, OutputStream out, Runnable abort) {
         this.transfers = transfers;
         this.share = share;
+        this.page = page;
         this.timers = timers;
         this.out = out;
         this.abort = abort;
@@ -78,7 +81,7 @@ final class FilesConnection {
     private String answer(LinkMessage message) throws IOException {
         if (message instanceof OpenTransfer) return open(((OpenTransfer) message).transfer, false);
         if (message instanceof OpenShared) return open(((OpenShared) message).file, true);
-        if (message instanceof FetchFile) return new FileFetch(share, timers, this::send, abort).run((FetchFile) message);
+        if (message instanceof FetchFile) return new FileFetch(share, page, timers, this::send, abort).run((FetchFile) message);
         if (transfer == null) return message.type() + " arrived before OPEN_TRANSFER.";
         switch (message.type()) {
             case OFFER_FILE: return offer((OfferFile) message);
@@ -144,6 +147,8 @@ final class FilesConnection {
             Path item = transfer.finish(files);
             if (isShared) share.arrived(id, item);
             else transfers.show(item);
+            long size = Files.isRegularFile(item) ? item.toFile().length() : SharedFile.UNKNOWN_SIZE;
+            page.moved(new SharedFile(id, item.getFileName().toString(), "", size), true, !isShared);
             answer = new TransferFinished(FileOutcome.DONE, item.getFileName().toString(), "");
         } catch (IOException e) {
             answer = new TransferFinished(FileOutcome.FAILED, "", ControlConnection.shorten(reason(e)));

@@ -2,6 +2,7 @@ package dev.mirror.helper;
 
 import dev.mirror.link.FrameReader;
 import dev.mirror.link.LinkMessage;
+import dev.mirror.link.LinkMessages.AboutMac;
 import dev.mirror.link.LinkMessages.BackGesture;
 import dev.mirror.link.LinkMessages.CheckUninstall;
 import dev.mirror.link.LinkMessages.CloseSession;
@@ -68,7 +69,9 @@ final class ControlConnection implements ControlLink {
             for (LinkMessage message = reader.next(); message != null; message = reader.next()) {
                 Session current = session;
                 if (current != null) current.heard(this);
-                if (Share.takes(message)) {
+                if (message instanceof AboutMac) {
+                    registry.page().named(this, ((AboutMac) message).name);
+                } else if (Share.takes(message)) {
                     String mistake = registry.share().handle(this, message);
                     if (mistake != null) {
                         fail(ErrorCode.MALFORMED_MESSAGE, mistake);
@@ -87,6 +90,7 @@ final class ControlConnection implements ControlLink {
             if (current != null) current.lost(this);
             registry.share().lost(this);
             registry.continuity().lost(this);
+            registry.page().lost(this);
         }
     }
 

@@ -25,7 +25,7 @@ final class ShareRecents {
     }
 
     /** keep gets a way to read each file. */
-    LinkMessage[] list(ListRecents message, BiConsumer<UUID, SharePhone.Source> keep) {
+    LinkMessage[] list(ListRecents message, BiConsumer<SharedFile, SharePhone.Source> keep) {
         RecentList end;
         List<LinkMessage> messages = new ArrayList<>();
         try {
@@ -36,7 +36,7 @@ final class ShareRecents {
                 synchronized (this) {
                     recents.put(id, recent);
                 }
-                keep.accept(id, () -> Files.newInputStream(recent.path));
+                keep.accept(new SharedFile(id, recent.path.getFileName().toString(), recent.mime, recent.size), () -> Files.newInputStream(recent.path));
                 messages.add(new RecentFile(message.request, id, Share.shorten(recent.path.getFileName().toString()), Share.shorten(recent.mime),
                     recent.size, recent.modifiedMs));
             }

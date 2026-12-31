@@ -21,12 +21,14 @@ final class FileFetch {
     }
 
     private final Share share;
+    private final MacPage page;
     private final Timers timers;
     private final Out out;
     private final Runnable abort;
 
-    FileFetch(Share share, Timers timers, Out out, Runnable abort) {
+    FileFetch(Share share, MacPage page, Timers timers, Out out, Runnable abort) {
         this.share = share;
+        this.page = page;
         this.timers = timers;
         this.out = out;
         this.abort = abort;
@@ -34,7 +36,7 @@ final class FileFetch {
 
     /** Sends a file of the phone from the Mac's offset on. The hash covers all of it, so the start is read too. */
     String run(FetchFile message) throws IOException {
-        SharePhone.Source source = share.source(message.file);
+        SharePhone.Source source = share.files.source(message.file);
         if (source == null) {
             out.send(new FetchEnded(FileOutcome.FAILED, new byte[0], "The phone does not offer this file any more."));
             return null;
@@ -66,6 +68,8 @@ final class FileFetch {
             throw new IllegalStateException(e);
         }
         out.send(end);
+        SharedFile file = share.files.file(message.file);
+        if (end.outcome == FileOutcome.DONE && file != null) page.moved(file, false, false);
         return null;
     }
 }

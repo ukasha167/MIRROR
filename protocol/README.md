@@ -1,4 +1,4 @@
-# Mirror link protocol, version 1.21
+# Mirror link protocol, version 1.22
 
 The Mac and the helper on the phone talk over this protocol. `link.json` is the source: `generate.py` writes the Swift and Java types from it. Nobody edits the generated files.
 
@@ -284,6 +284,15 @@ When an app opens a file, the helper sends `WantFile` and the app waits, 10 minu
 **After a transfer.** `ShowSaved` opens a file of the Download folder on a display, or offers it to other apps. `ShowProgress` is what the phone's notice says. A `total` of 0 takes the notice away.
 
 `ShowDownloads`, new in 1.16, opens the Download folder on a display. A helper of version 1.15 would skip it without an answer, so the Mac reads `Welcome.minor` first and tells the user to connect the cable once.
+
+## The app on the phone
+
+New in 1.22. An older side skips all three.
+
+- **`AboutMac`** goes from the Mac once on each connection without a session. It holds the Mac's name from System Settings, which the phone's app and its share sheet show.
+- **`PhoneGives`** says that the user sent something from the phone's app or share sheet. `files` counts the `PhoneItem` messages right before it, as in `PhoneDragTaken`. The Mac fetches them into Downloads. `text` is UTF-8 and goes to the Mac's clipboard. Both may come together.
+- **`PhoneForgets`** says that the user ended the pairing on the phone. The helper deletes its keys and stops right after it. The Mac forgets the phone too.
+- "Disconnect" on the phone needs no message of its own: each session ends with `stoppedOnPhone`. The Mac opens no new one until its user asks.
 
 ## Quick Settings
 

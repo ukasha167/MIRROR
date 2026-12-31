@@ -188,7 +188,7 @@ public final class ShareTest {
 
         for (int offset : new int[] {0, 5, 1 << 20, film.length}) {
             List<LinkMessage> sent = new ArrayList<>();
-            Check.equal(null, new FileFetch(test.share, new FakeTimers(), sent::add, () -> {}).run(new FetchFile(FILE, offset)));
+            Check.equal(null, new FileFetch(test.share, MacPage.none(), new FakeTimers(), sent::add, () -> {}).run(new FetchFile(FILE, offset)));
             Check.equal((long) offset, ((FetchStarted) sent.get(0)).offset);
             int at = offset;
             for (LinkMessage part : sent.subList(1, sent.size() - 1)) {
@@ -202,7 +202,7 @@ public final class ShareTest {
             Check.equal(TransferTest.hash(film), end.hash);
         }
         List<LinkMessage> sent = new ArrayList<>();
-        new FileFetch(test.share, new FakeTimers(), sent::add, () -> {}).run(new FetchFile(OTHER, 0));
+        new FileFetch(test.share, MacPage.none(), new FakeTimers(), sent::add, () -> {}).run(new FetchFile(OTHER, 0));
         Check.equal(FileOutcome.FAILED, ((FetchEnded) sent.get(0)).outcome);
     }
 
@@ -221,6 +221,6 @@ public final class ShareTest {
         Check.equal(2, test.mac.last(RecentList.class).count);
         test.share.handle(test.mac, new ListRecents(2, 10));
         Check.equal(first.file, ((RecentFile) test.mac.sent.get(3)).file);
-        Check.isTrue(test.share.source(first.file) != null, "the Mac can fetch it");
+        Check.isTrue(test.share.files.source(first.file) != null, "the Mac can fetch it");
     }
 }

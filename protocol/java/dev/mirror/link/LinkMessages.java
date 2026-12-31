@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public final class LinkMessages {
     public static final int MAJOR = 1;
-    public static final int MINOR = 21;
+    public static final int MINOR = 22;
     /** The largest payload before Welcome, in bytes. */
     public static final int LIMIT_BEFORE_WELCOME = 4096;
 
@@ -504,6 +504,9 @@ public final class LinkMessages {
         CALLER_VOICE(161, 19, Side.PHONE, Channel.CONTROL),
         MAC_VOICE(162, 19, Side.MAC, Channel.CONTROL),
         SEEK_MEDIA(163, 21, Side.MAC, Channel.CONTROL),
+        ABOUT_MAC(164, 22, Side.MAC, Channel.CONTROL),
+        PHONE_GIVES(165, 22, Side.PHONE, Channel.CONTROL),
+        PHONE_FORGETS(166, 22, Side.PHONE, Channel.CONTROL),
         OPEN_TRANSFER(128, 14, Side.MAC, Channel.FILES),
         TRANSFER_OPENED(129, 14, Side.PHONE, Channel.FILES),
         OFFER_FILE(130, 14, Side.MAC, Channel.FILES),
@@ -644,6 +647,9 @@ public final class LinkMessages {
                 case 161: return CALLER_VOICE;
                 case 162: return MAC_VOICE;
                 case 163: return SEEK_MEDIA;
+                case 164: return ABOUT_MAC;
+                case 165: return PHONE_GIVES;
+                case 166: return PHONE_FORGETS;
                 case 128: return OPEN_TRANSFER;
                 case 129: return TRANSFER_OPENED;
                 case 130: return OFFER_FILE;
@@ -773,6 +779,9 @@ public final class LinkMessages {
             case CALLER_VOICE: return new CallerVoice(reader);
             case MAC_VOICE: return new MacVoice(reader);
             case SEEK_MEDIA: return new SeekMedia(reader);
+            case ABOUT_MAC: return new AboutMac(reader);
+            case PHONE_GIVES: return new PhoneGives(reader);
+            case PHONE_FORGETS: return new PhoneForgets();
             case OPEN_TRANSFER: return new OpenTransfer(reader);
             case TRANSFER_OPENED: return new TransferOpened(reader);
             case OFFER_FILE: return new OfferFile(reader);
@@ -4966,6 +4975,91 @@ public final class LinkMessages {
 
         @Override public int hashCode() {
             return Objects.hash(Type.SEEK_MEDIA, positionMs);
+        }
+    }
+
+    public static final class AboutMac implements LinkMessage {
+        public final String name;
+
+        public AboutMac(String name) {
+            this.name = name;
+        }
+
+        AboutMac(PayloadReader reader) throws LinkException {
+            name = reader.string("name");
+        }
+
+        @Override public Type type() {
+            return Type.ABOUT_MAC;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.string(name, "name");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof AboutMac)) return false;
+            AboutMac other = (AboutMac) object;
+            return Objects.equals(name, other.name);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.ABOUT_MAC, name);
+        }
+    }
+
+    public static final class PhoneGives implements LinkMessage {
+        public final int files;
+        public final byte[] text;
+
+        public PhoneGives(int files, byte[] text) {
+            this.files = files;
+            this.text = text;
+        }
+
+        PhoneGives(PayloadReader reader) throws LinkException {
+            files = reader.u8("files");
+            text = reader.bytes("text");
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_GIVES;
+        }
+
+        @Override public void write(PayloadWriter writer) throws LinkException {
+            writer.u8(files, "files");
+            writer.bytes(text, "text");
+        }
+
+        @Override public boolean equals(Object object) {
+            if (!(object instanceof PhoneGives)) return false;
+            PhoneGives other = (PhoneGives) object;
+            return files == other.files
+                && Arrays.equals(text, other.text);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_GIVES, files, Arrays.hashCode(text));
+        }
+    }
+
+    public static final class PhoneForgets implements LinkMessage {
+        public PhoneForgets() {
+        }
+
+        @Override public Type type() {
+            return Type.PHONE_FORGETS;
+        }
+
+        @Override public void write(PayloadWriter writer) {
+        }
+
+        @Override public boolean equals(Object object) {
+            return object instanceof PhoneForgets;
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(Type.PHONE_FORGETS);
         }
     }
 

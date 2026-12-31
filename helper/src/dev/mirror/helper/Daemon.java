@@ -7,6 +7,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
+import dev.mirror.link.LinkMessages.EndReason;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.IOException;
@@ -27,11 +28,14 @@ final class Daemon {
     private final ScrcpyStarter children;
     private final HomeLauncher home;
     private final Announcer announcer;
+    private final MacPage page;
+    private final HelperFiles files;
     private final String macHash;
     private final String certificate;
 
     /** Fails when another helper runs, no Mac is paired or no port is free. */
     Daemon(HelperFiles files) throws IOException, GeneralSecurityException {
+        this.files = files;
         Trace.to(line -> Log.i("MirrorHelper", line));
         try {
             name = new LocalServerSocket(ManagementClient.NAME);
@@ -49,12 +53,14 @@ final class Daemon {
         home = new HomeLauncher(timers, screen::showHome);
         SystemCommand command = new SystemCommand(timers);
         Path download = Paths.get("/storage/emulated/0/Download");
+        AndroidShare apps = new AndroidShare(tasks, screen, command);
+        Share share = new Share(apps, download, TaskWorkers.worker("share"), TaskWorkers.worker("recents"));
+        page = new MacPage(new AndroidPage(apps), share, new NetworkNeighbour(words -> command.run(2_000, words)), TaskWorkers.worker("page"), timers);
         PhoneParts phone = new PhoneParts(home, tasks, screen, new AndroidData(command),
             new AndroidSound(command), new AndroidApps(command, timers),
             new SharedKeyboard(new AndroidKeyboard(command), TaskWorkers.worker("keyboard"), timers), hasHardKeys(),
-            new Share(new AndroidShare(tasks, screen, command), download, TaskWorkers.worker("share"), TaskWorkers.worker("recents")),
-            new AndroidControls(command),
-            new Continuity(new AndroidContinuity(), new AndroidCallSound(), TaskWorkers.worker("continuity"), timers));
+            share, new AndroidControls(command),
+            new Continuity(new AndroidContinuity(), new AndroidCallSound(), TaskWorkers.worker("continuity"), timers), page);
         Transfers transfers = new Transfers(download, files.shared, new AndroidIndex(command)::show);
         // On a thread of its own: a large folder takes time, and nothing waits for it.
         Threads.start("sweep", transfers::sweep);
@@ -75,6 +81,7 @@ final class Daemon {
     void run() throws IOException, InterruptedException {
         helper.start();
         announcer.start();
+        page.start(new Owner());
         System.out.println(status().line());
         System.out.flush();
         closeOutput();
@@ -93,14 +100,43 @@ final class Daemon {
         while (true) {
             int command = client.getInputStream().read();
             if (command == ManagementClient.STOP) {
-                helper.stop();
-                home.stop();
-                children.awaitExit(CHILDREN_MS);
-                // The kernel closes the socket now, which tells the caller that this process is gone.
-                Runtime.getRuntime().halt(0);
+                end();
             }
             if (command != ManagementClient.STATUS) return;
             client.getOutputStream().write((status().line() + "\n").getBytes(StandardCharsets.US_ASCII));
+        }
+    }
+
+    private void end() throws InterruptedException {
+        helper.stop();
+        home.stop();
+        children.awaitExit(CHILDREN_MS);
+        // The kernel closes the socket now, which tells a waiting caller that this process is gone.
+        Runtime.getRuntime().halt(0);
+    }
+
+    /** What the user may do from the app. */
+    private final class Owner implements MacPage.Owner {
+        @Override
+        public int sessions() {
+            return helper.sessions.count();
+        }
+
+        @Override
+        public void endSessions(EndReason reason) {
+            helper.sessions.endAll(reason);
+        }
+
+        @Override
+        public void forget() {
+            try {
+                files.forget();
+                end();
+            } catch (IOException e) {
+                throw new IllegalStateException("The keys stay on the phone.", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

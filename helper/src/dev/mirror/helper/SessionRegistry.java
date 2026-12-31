@@ -34,6 +34,11 @@ final class SessionRegistry {
         return phone.continuity;
     }
 
+    /** What the phone's app shows. */
+    MacPage page() {
+        return phone.page;
+    }
+
     /** Resumes the session with this id or starts it. Null when it cannot, and then the link has failed. */
     synchronized Session open(SessionRequest request, ControlLink link) {
         if (stopping) {
@@ -49,8 +54,12 @@ final class SessionRegistry {
             return null;
         }
         Session session = new Session(request, timers, phone, workers,
-            ended -> sessions.remove(ended.request.id, ended));
+            ended -> {
+                sessions.remove(ended.request.id, ended);
+                phone.page.changed();
+            });
         sessions.put(request.id, session);
+        phone.page.changed();
         session.start(starter, link);
         return session;
     }
@@ -69,6 +78,10 @@ final class SessionRegistry {
         synchronized (this) {
             stopping = true;
         }
-        for (Session session : new ArrayList<>(sessions.values())) session.end(EndReason.HELPER_STOPPING);
+        endAll(EndReason.HELPER_STOPPING);
+    }
+
+    void endAll(EndReason reason) {
+        for (Session session : new ArrayList<>(sessions.values())) session.end(reason);
     }
 }

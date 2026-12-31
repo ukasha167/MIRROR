@@ -17,6 +17,7 @@ public final class AllTests {
         HomeTest.class, TasksTest.class, ConnectionTest.class, DisplayTest.class, CorkTest.class, PhoneChecksTest.class, LookTest.class, ScreenTest.class,
         SoundTest.class, AppsTest.class, KeyboardTest.class, KeysTest.class, BackTest.class, TransferTest.class,
         TransferLinkTest.class, ShareTest.class, QuickSettingsTest.class, ContinuityTest.class, MacCallTest.class, AnnouncerTest.class,
+        MacPageTest.class,
     };
 
     public static void main(String[] args) throws Exception {
