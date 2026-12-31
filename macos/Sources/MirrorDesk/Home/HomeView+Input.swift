@@ -109,9 +109,17 @@ extension HomeView {
     // MARK: - One swipe
 
     func beginSwipe(at time: Double) {
+        dropPull()
         page.set(page.value)
         swipe = Swipe(page: page.value)
         swipe?.speed.moved(to: .zero, at: time)
+    }
+
+    /// The end of the last swipe went to somebody else, and Quick Settings would stay halfway.
+    private func dropPull() {
+        guard swipe?.axis == .quick else { return }
+        swipe = nil
+        onPull(.ended(goes: false))
     }
 
     func moveSwipe(to moved: CGVector, at time: Double) {
@@ -141,7 +149,7 @@ extension HomeView {
         swipe = nil
         let speed = now.speed.at(time)
         switch now.axis {
-        case .quick: onPull(.ended(goes: QuickPull.goes(-now.moved.dy, speed: -speed.dy)))
+        case .quick: onPull(.ended(-now.moved.dy, speed: -speed.dy))
         case .undecided: turn(to: Int(page.value.rounded()))
         case .pages:
             let start = Int(now.page.rounded()), quick = -speed.dx / max(1, spots.grid.width)
@@ -213,6 +221,7 @@ extension HomeView {
 
     /// With `typing` the keyboard goes to the search field.
     func openList(typing text: String? = nil) {
+        dropPull()
         swipe = nil
         folder.close()
         list.prepare()
@@ -238,6 +247,7 @@ extension HomeView {
 
     /// An app covers Home now, so nobody sees it.
     func resetOverlays() {
+        dropPull()
         swipe = nil
         endAlert()
         listShare.set(0)

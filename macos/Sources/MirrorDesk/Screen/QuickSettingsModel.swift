@@ -5,8 +5,8 @@ import MirrorLink
 @MainActor
 final class QuickSettingsModel: ObservableObject {
     @Published private(set) var isOpen = false
-    /// How much of it is there: a hand may hold it halfway.
-    @Published var share: CGFloat = 0
+    /// How much of it will be there: a hand may hold it halfway. Not published: the pieces look the same at each share.
+    var share: CGFloat = 0
     @Published private(set) var isLoading = false
     @Published private(set) var isUnsupported = false
 

@@ -75,7 +75,7 @@ extension MirrorWindowController {
     }
 
     func closeQuickSettings() {
-        quickSettings?.close()
+        overlay?.quickSettings.close()
     }
 
     func receivedQuickSettings(_ state: QuickSettingsState) {

@@ -38,24 +38,13 @@ final class QuickBlur: NSView {
     }
 
     /// `share`: 1 is all of it. It costs nothing while it is 0.
-    func show(_ share: CGFloat, over time: TimeInterval = 0) {
+    func show(_ share: CGFloat) {
         guard share != self.share, let layer else { return }
-        let old = self.share * Self.radius
         self.share = share
-        isHidden = false
+        isHidden = share == 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        CATransaction.setCompletionBlock { [weak self] in
-            MainActor.assumeIsolated { if self?.share == 0 { self?.isHidden = true } }
-        }
         layer.setValue(share * Self.radius, forKeyPath: Self.path)
-        if time > 0 {
-            let change = CABasicAnimation(keyPath: Self.path)
-            (change.fromValue, change.toValue, change.duration) = (old, share * Self.radius, time)
-            layer.add(change, forKey: "blur")
-        } else {
-            layer.removeAnimation(forKey: "blur")
-        }
         CATransaction.commit()
     }
 }

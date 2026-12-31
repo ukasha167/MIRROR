@@ -44,7 +44,7 @@ final class ScreenOverlay: NSView {
     var hidesStatus = false { didSet { if hidesStatus != oldValue { fadeBars(); placeStrip() } } }
     private var showsStatus = false, showsHomeBar = false, showsShade = false
     /// An iPhone shows neither its clock nor its bar under Control Centre.
-    private var quickIsThere = false { didSet { if quickIsThere != oldValue { fadeBars() } } }
+    private var quickShare: CGFloat = 0 { didSet { if quickShare != oldValue { followQuick() } } }
 
     private static let fade = 0.2
 
@@ -55,7 +55,7 @@ final class ScreenOverlay: NSView {
         shade.alphaValue = 0
         statusBar.alphaValue = 0
         homeBar.alphaValue = 0
-        quickSettings.onShare = { [weak self] in self?.quickIsThere = $0 > 0.3 }
+        quickSettings.onShare = { [weak self] in self?.quickShare = $0 }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -111,13 +111,21 @@ final class ScreenOverlay: NSView {
     private func placeStrip() { topStrip.isHidden = home != .none || hidesStatus || inUse != nil }
 
     private func fadeBars() {
-        fade(statusBar, to: showsStatus && !hidesStatus && !quickIsThere && !(home != .none && homeCoversStatus))
-        fade(homeBar, to: showsHomeBar && !quickIsThere)
-        fade(shade, to: showsShade && !hidesStatus && !quickIsThere)
+        for (view, isShown) in barsShown { fade(view, to: isShown ? besideQuick : 0) }
     }
 
-    private func fade(_ view: NSView, to isShown: Bool) {
-        let alpha: CGFloat = isShown ? 1 : 0
+    private var barsShown: [(NSView, Bool)] {
+        [(statusBar, showsStatus && !hidesStatus && !(home != .none && homeCoversStatus)), (homeBar, showsHomeBar), (shade, showsShade && !hidesStatus)]
+    }
+
+    /// They go while Quick Settings comes, at the pace of the hand.
+    private var besideQuick: CGFloat { 1 - ramp(quickShare, from: 0, to: 0.5) }
+
+    private func followQuick() {
+        for (view, isShown) in barsShown where isShown { view.alphaValue = besideQuick }
+    }
+
+    private func fade(_ view: NSView, to alpha: CGFloat) {
         guard view.alphaValue != alpha else { return }
         guard window?.isVisible == true else { return view.alphaValue = alpha }
         NSAnimationContext.runAnimationGroup {
@@ -170,7 +178,7 @@ final class ScreenOverlay: NSView {
             card.alphaValue = 0
             addSubview(card)
             self.card = card
-            fade(card, to: true)
+            fade(card, to: 1)
         }
         placeCard()
     }
@@ -187,7 +195,7 @@ final class ScreenOverlay: NSView {
         card.alphaValue = 0
         addSubview(card)
         confirm = card
-        fade(card, to: true)
+        fade(card, to: 1)
         placeCard()
     }
 

@@ -4,7 +4,7 @@ import MirrorRenderer
 import SwiftUI
 
 /// The phone's quick settings as Control Centre of iOS 27 draws them: pieces of clear glass on the blurred, dark
-/// screen, without a window around them. A click beside them closes it, and so does a push up.
+/// screen, without a window around them. `QuickSettingsHostView` darkens the screen and moves the pieces. A click beside them closes it, and so does a push up.
 struct QuickSettingsView: View {
     @ObservedObject var model: QuickSettingsModel
     let topInset: CGFloat
@@ -15,7 +15,7 @@ struct QuickSettingsView: View {
         GeometryReader { room in
             let layout = QuickSettingsLayout(room.size, topInset: topInset)
             ZStack(alignment: layout.isWide ? .topTrailing : .top) {
-                Color.black.opacity(0.58).contentShape(Rectangle())
+                Color.clear.contentShape(Rectangle())
                     .gesture(push)
                     .accessibilityElement()
                     .accessibilityLabel(words("Close"))
@@ -26,8 +26,6 @@ struct QuickSettingsView: View {
                 }
                 .padding(.top, layout.top)
                 .padding(.horizontal, layout.margin)
-                .scaleEffect(MotionSettings.reducesMotion ? 1 : 0.86 + 0.14 * model.share, anchor: layout.isWide ? .topTrailing : .top)
-                .animation(.spring(duration: 0.38, bounce: 0.22), value: model.isOpen)
             }
             .frame(width: room.size.width, height: room.size.height, alignment: layout.isWide ? .topTrailing : .top)
         }
@@ -44,7 +42,7 @@ struct QuickSettingsView: View {
                 let speed = hand.at(drag.time.timeIntervalSinceReferenceDate).dy
                 hand = HandSpeed()
                 let isClick = max(abs(drag.translation.width), abs(drag.translation.height)) < QuickPull.decision
-                onPush(.ended(goes: isClick || QuickPull.goes(-drag.translation.height, speed: speed)))
+                onPush(isClick ? .ended(goes: true) : .ended(-drag.translation.height, speed: speed))
             }
     }
 

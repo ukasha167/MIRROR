@@ -65,7 +65,7 @@ final class TopStripView: NSView {
     override func mouseUp(with event: NSEvent) {
         passClick()
         if case .pulls(let distance, let speed)? = click {
-            onPull(.ended(goes: QuickPull.goes(distance, speed: -speed.at(event.timestamp).dy)))
+            onPull(.ended(distance, speed: -speed.at(event.timestamp).dy))
         } else {
             below()?.mouseUp(with: event)
         }
@@ -104,7 +104,7 @@ final class TopStripView: NSView {
             speed.moved(to: CGVector(dx: 0, dy: -distance), at: event.timestamp)
             scroll = .pulls(distance, speed)
             if isOver {
-                onPull(.ended(goes: event.phase.contains(.ended) && QuickPull.goes(distance, speed: -speed.at(event.timestamp).dy)))
+                onPull(event.phase.contains(.ended) ? .ended(distance, speed: -speed.at(event.timestamp).dy) : .ended(goes: false))
             } else {
                 onPull(.moved(max(0, distance)))
             }

@@ -85,7 +85,7 @@ struct QuickSettingsHandTests {
         host.model.open()
         host.scrollWheel(with: try Self.scroll(.began, up: 4))
         host.scrollWheel(with: try Self.scroll(.changed, up: 20))
-        #expect(host.model.isOpen && host.model.share < 1 && host.alphaValue < 1)
+        #expect(host.model.isOpen && host.model.share < 1 && host.motion.value < 1)
         host.scrollWheel(with: try Self.scroll(.changed, up: 60))
         host.scrollWheel(with: try Self.scroll(.ended, up: 0))
         #expect(!host.model.isOpen && host.model.share == 0 && under.scrolls == 0)
@@ -95,6 +95,60 @@ struct QuickSettingsHandTests {
         host.scrollWheel(with: try Self.scroll(.changed, up: -60))
         host.scrollWheel(with: try Self.scroll(.ended, up: 0))
         #expect(host.model.isOpen && host.model.share == 1 && under.scrolls == 0)
+    }
+
+    /// Quick Settings whose time the test moves.
+    private static func still() -> QuickSettingsHostView {
+        let host = QuickSettingsHostView(frame: CGRect(x: 0, y: 0, width: 350, height: 1000 * 0.78))
+        host.reducesMotion = { false }
+        host.clock.isManual = true
+        host.model.onOpenChanged = { [weak host] in host?.setShown($0) }
+        return host
+    }
+
+    @Test("The pieces stay under the hand, and go on from its place and its speed")
+    func goesOnFromHand() {
+        let host = Self.still(), reach = 780 * HomeView.listReach
+        var shares: [CGFloat] = []
+        host.onShare = { shares.append($0) }
+        host.pull(.moved(reach * 0.3))
+        #expect(abs(host.motion.value - 0.3) < 0.001 && abs(host.blur.share - 0.3) < 0.001, "blur and place are one movement")
+        host.pull(.ended(goes: true, speed: 600))
+        #expect(abs(host.motion.value - 0.3) < 0.001 && abs(host.motion.velocity - 600 / reach) < 0.001)
+        host.clock.advance(1)
+        #expect(host.motion.value == 1 && !host.isHidden)
+        #expect(zip(shares, shares.dropFirst()).allSatisfy { $0 <= $1 + 0.0001 }, "never back, never over the end")
+        #expect(zip(shares, shares.dropFirst()).allSatisfy { $1 - $0 < 0.31 })
+    }
+
+    @Test("The pieces lie where the hand is, also with Reduce Motion. Without a hand they only fade then", arguments: [false, true])
+    func lies(isReduced: Bool) {
+        let host = Self.still(), reach = 780 * HomeView.listReach
+        host.reducesMotion = { isReduced }
+        host.pull(.moved(100))
+        #expect(abs(host.lift - (reach - 100)) < 0.01)
+        host.pull(.ended(goes: true))
+        host.clock.advance(1)
+        #expect(host.lift == 0 && host.motion.value == 1)
+        host.model.close()
+        host.clock.advance(0.06)
+        #expect(host.motion.value < 1 && (host.lift > 0) == !isReduced)
+    }
+
+    @Test("A hand can stop it on its way out and pull it down again without a jump")
+    func turnsAround() {
+        let host = Self.still()
+        host.model.open()
+        host.clock.advance(1)
+        host.model.close()
+        host.clock.advance(0.08)
+        let left = host.motion.value
+        #expect(left > 0.1 && left < 0.95 && !host.isHidden)
+        host.pull(.moved(1))
+        #expect(abs(host.motion.value - left) < 0.01)
+        host.pull(.ended(goes: false))
+        host.clock.advance(1)
+        #expect(host.motion.value == 0 && host.isHidden && host.blur.isHidden)
     }
 
     @Test("A swipe down from the clock pulls, and all else goes to the app from its beginning")
@@ -126,7 +180,7 @@ struct QuickSettingsHandTests {
         strip.mouseDown(with: try Self.mouse(.leftMouseDown, 100, 700, at: 3))
         strip.mouseDragged(with: try Self.mouse(.leftMouseDragged, 100, 640, at: 3.2))
         strip.mouseUp(with: try Self.mouse(.leftMouseUp, 100, 640, at: 3.5))
-        #expect(app.seen.isEmpty && pulls == [.moved(60), .ended(goes: true)])
+        #expect(app.seen.isEmpty && pulls == [.moved(60), .ended(goes: true, speed: 0)])
         // Two fingers up, then down.
         pulls = []
         strip.scrollWheel(with: try Self.scroll(.began, up: 2))
@@ -137,7 +191,8 @@ struct QuickSettingsHandTests {
         strip.scrollWheel(with: try Self.scroll(.began, up: -2))
         strip.scrollWheel(with: try Self.scroll(.changed, up: -70))
         strip.scrollWheel(with: try Self.scroll(.ended, up: 0))
-        #expect(app.seen.count == 3 && pulls == [.moved(72), .ended(goes: true)])
+        #expect(app.seen.count == 3 && pulls.first == .moved(72) && pulls.count == 2)
+        guard case .ended(goes: true, _)? = pulls.last else { Issue.record("\(pulls)"); return }
     }
 
     @Test("In the window, a swipe down over an app and on Home opens Quick Settings")
@@ -168,6 +223,66 @@ struct QuickSettingsHandTests {
         home.moveSwipe(to: CGVector(dx: 2, dy: -80), at: 1.2)
         home.endSwipe(at: 1.5)
         #expect(model.isOpen && !home.hasOverlay)
+    }
+
+    /// A window like the Dock app's, live, with nothing on the screen.
+    private static func liveWindow() -> MirrorWindowController {
+        let window = MirrorWindowController(
+            phone: PhoneEndpoint(serial: "", transport: .wifi, model: "Pixel 7 Pro"), adbPath: "", serverPath: "", mode: .defaultDesk,
+            phoneShape: true, phoneSize: CGSize(width: 411, height: 891), isMain: true,
+            session: MirrorWindowStatusTests.FakeSession(followsPhone: true, hasHome: true, hasTasks: true))
+        window.findScreen = { _ in CGRect(x: 0, y: 0, width: 1440, height: 860) }
+        window.sizeDeskWindow()
+        window.startSession()
+        window.received(.live)
+        // As after the first picture.
+        window.showScreen(true)
+        window.window.layoutIfNeeded()
+        return window
+    }
+
+    /// macOS looks for the view under the pointer again for each scroll event. The sheet took the rest of the
+    /// swipe that pulled it, so the swipe never ended: a blurred Home on which no click arrived.
+    @Test("A sheet that a hand still pulls leaves the swipe and the clicks to what is under it")
+    func pulledSheetTakesNothing() throws {
+        let window = Self.liveWindow()
+        let overlay = try #require(window.overlay), host = overlay.quickSettings
+        let middle = overlay.convert(CGPoint(x: overlay.bounds.midX, y: overlay.bounds.midY), to: overlay.superview)
+        #expect(overlay.hitTest(middle) == nil)
+        window.pullQuickSettings(.moved(60))
+        #expect(!host.isHidden && overlay.hitTest(middle) == nil)
+        // AppKit sets the transforms of some layers back when it draws.
+        let lift = host.lift
+        window.window.contentView?.needsLayout = true
+        window.window.layoutIfNeeded()
+        window.window.displayIfNeeded()
+        CATransaction.flush()
+        #expect(lift > 100 && host.lift == lift)
+        window.pullQuickSettings(.ended(goes: true))
+        #expect(overlay.hitTest(middle) != nil)
+        host.model.close()
+        #expect(overlay.hitTest(middle) == nil)
+    }
+
+    @Test("The Home button takes a half pulled sheet away")
+    func homeEndsPull() throws {
+        let window = Self.liveWindow()
+        let host = try #require(window.overlay?.quickSettings)
+        window.pullQuickSettings(.moved(60))
+        #expect(host.blur.share > 0)
+        window.macHomePressed()
+        #expect(host.blur.share == 0 && host.model.share == 0 && host.isHidden)
+    }
+
+    @Test("A new touch on Home ends a pull whose end never came")
+    func newTouchEndsPull() throws {
+        let home = try #require(Self.liveWindow().macHome)
+        var pulls: [QuickPull] = []
+        home.onPull = { pulls.append($0) }
+        home.beginSwipe(at: 1)
+        home.moveSwipe(to: CGVector(dx: 0, dy: -60), at: 1.1)
+        home.beginSwipe(at: 3)
+        #expect(pulls == [.moved(60), .ended(goes: false)])
     }
 
     @Test("Between the sizes of a phone and a desktop the pieces do not grow")
