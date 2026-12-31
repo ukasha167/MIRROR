@@ -107,12 +107,15 @@ struct AppLayout: Equatable {
     let width: Int
     let dpi: Int
 
-    /// From `dumpsys activity activities`. Each display has a block, the task in front comes first in it, and
-    /// its configuration is a line such as
+    /// From `dumpsys activity activities`. Each display has a block with its tasks, and the configuration of Mirror
+    /// Home is a line after its `ActivityRecord`. The corner for drags, a small task, comes before it. The line is
     /// `CurrentConfiguration={1.15 410mcc1mnc [en_US] ldltr sw411dp w411dp h891dp 420dpi nrm long`.
     init?(onDisplay display: Int, in dump: String) {
-        guard let block = dump.components(separatedBy: "Display #").first(where: { $0.hasPrefix("\(display) ") }),
-              let line = block.split(separator: "\n").first(where: { $0.contains("CurrentConfiguration={") }),
+        guard let block = dump.components(separatedBy: "Display #").first(where: { $0.hasPrefix("\(display) ") }) else { return nil }
+        let lines = block.split(separator: "\n")
+        // The phone's own screen does not show Mirror Home. There the first task counts.
+        let home = lines.firstIndex { $0.contains("Hist ") && $0.contains(HomeCheck.home) } ?? 0
+        guard let line = lines[home...].first(where: { $0.contains("CurrentConfiguration={") }),
               let found = line.firstMatch(of: /\ w(\d+)dp h\d+dp (\d+)dpi/), let width = Int(found.1), let dpi = Int(found.2) else { return nil }
         (self.width, self.dpi) = (width, dpi)
     }

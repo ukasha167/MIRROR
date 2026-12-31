@@ -79,7 +79,9 @@ struct HomeCheck {
         try await desk.swipe(x: Self.size.width / 2, from: Self.size.height - 40, to: Self.size.height / 3)
         try await Task.sleep(for: .seconds(1))
         try desk.save("apps")
-        guard let list = desk.sample, list.change(from: home) > 0.3 else { throw CheckFailure("a swipe up did not open the app list") }
+        // On a black wallpaper only the icons and their names change, a quarter of the picture.
+        guard let list = desk.sample, case let part = list.change(from: home), part > 0.15 else { throw CheckFailure("a swipe up did not open the app list") }
+        print("note: \(Int(part * 100))% of the picture changed")
         try await desk.expect(Self.home, "before the swipe down")
         try await desk.swipe(x: Self.size.width / 2, from: Self.size.height / 3, to: Self.size.height - 40)
         try await Task.sleep(for: .seconds(1))
