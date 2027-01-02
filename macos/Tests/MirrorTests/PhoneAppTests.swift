@@ -77,7 +77,7 @@ struct PhoneAppTests {
 
     @Test("Disconnect on the phone pauses the Mac until its user asks")
     func disconnect() {
-        let dock = DockController(desk: DeskController(), connector: PhoneConnector(looks: SavedLook(folder: folder.url), addresses: PhoneConnectorTests.Addresses()))
+        let dock = DockController(desk: DeskController(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) }), connector: PhoneConnector(looks: SavedLook(folder: folder.url), addresses: PhoneConnectorTests.Addresses()))
         dock.connector.change { $0.phone = "Pixel"; $0.isReachable = true }
         let window = dock.makeWindow()
         #expect(dock.connector.wantsSession)
@@ -90,7 +90,7 @@ struct PhoneAppTests {
 
     @Test("Forget on the phone makes the Mac forget the phone")
     func forget() async {
-        let dock = DockController(desk: DeskController(), connector: PhoneConnector(looks: SavedLook(folder: folder.url), addresses: PhoneConnectorTests.Addresses()))
+        let dock = DockController(desk: DeskController(adb: nil, server: nil, locator: { PhoneLocator(adb: $0) }), connector: PhoneConnector(looks: SavedLook(folder: folder.url), addresses: PhoneConnectorTests.Addresses()))
         dock.connector.change { $0.phone = "Pixel" }
         dock.desk.share.received(.message(.phoneForgets(PhoneForgets())))
         #expect(await mainEventually { dock.connector.facts.phone == nil })
