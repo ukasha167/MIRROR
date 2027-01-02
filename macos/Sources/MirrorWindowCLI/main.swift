@@ -16,6 +16,7 @@ import Synchronization
 //   swift run mirror-window home <folder> [wallpaper.jpg]      the same for Home, a folder and the app list
 //   swift run mirror-window replay <file>   plays the times that `mirror-desk frames-check` saved into a small
 //                                   window, and counts what this Mac's screen shows. Needs no phone.
+//   swift run mirror-window fake <port> <keys>   the window on a stand-in phone. scripts/perf/fake-phone.sh starts both.
 //
 // main is synchronous on purpose. NSApplication.run() inside async top-level code blocks the
 // main actor, and the window's session tasks never start.
@@ -59,6 +60,19 @@ if CommandLine.arguments.dropFirst().first == "replay" {
         do { try await ReplayCheck(file: URL(fileURLWithPath: path))() } catch { fail("\(error)") }
         exit(0)
     }
+    app.run()
+}
+
+if CommandLine.arguments.dropFirst().first == "fake" {
+    let given = CommandLine.arguments.dropFirst(2)
+    guard given.count == 2, let port = given.first.flatMap({ UInt16($0) }), let keys = given.last else { fail("usage: mirror-window fake <port> <keys>") }
+    let fake = FakePhoneWindow(port: port, keys: URL(fileURLWithPath: keys, isDirectory: true))
+    let link = blocking { try await fake.link() }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    let window = fake.open(link)
+    countFrames(of: window)
+    window.show()
     app.run()
 }
 

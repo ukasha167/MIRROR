@@ -30,7 +30,7 @@ log_info() {
 check_syntax() {
     log_info "Checking shell scripts syntax..."
     local script_fail=0
-    for s in "$REPO_ROOT"/scripts/*.sh; do
+    for s in "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/scripts/perf/*.sh; do
         if [[ -f "$s" ]]; then
             # package-macos.sh is a zsh script, and bash rejects its syntax.
             local shell=bash
