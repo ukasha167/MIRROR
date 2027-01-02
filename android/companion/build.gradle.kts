@@ -26,12 +26,22 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "androiddebugkey"
         }
+        // The key of published builds, which is not in the repository. scripts/release-android.sh sets these.
+        System.getenv("MIRROR_KEYSTORE")?.let { path ->
+            create("published") {
+                storeFile = file(path)
+                storePassword = System.getenv("MIRROR_KEYSTORE_PASSWORD")
+                keyAlias = "mirror"
+                keyPassword = System.getenv("MIRROR_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("debug") }
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            // The debug key is public, so a build with it is for the developer's own phone only.
+            signingConfig = signingConfigs.findByName("published") ?: signingConfigs.getByName("debug")
             // R8: strip unused code and resources, optimize bytecode.
             isMinifyEnabled = true
             isShrinkResources = true
