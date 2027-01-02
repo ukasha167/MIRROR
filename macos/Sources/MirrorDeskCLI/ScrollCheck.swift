@@ -15,6 +15,8 @@ struct ScrollCheck {
     let way: Way
     /// The steps reach the phone in lumps, a fault that the check has to find.
     let isLumped: Bool
+    /// Pictures a second that the phone is asked for.
+    var rate: UInt8 = 60
     let gesture: ScrollGesture
     /// Where to save the numbers of each picture. For a closer look.
     let file: URL?
@@ -61,7 +63,7 @@ struct ScrollCheck {
     }
 
     private var request: OpenSession {
-        OpenSession(session: UUID(), width: UInt16(Self.size.width), height: UInt16(Self.size.height), dpi: 420, maxFps: 60, systemBars: false, videoCodec: .h265,
+        OpenSession(session: UUID(), width: UInt16(Self.size.width), height: UInt16(Self.size.height), dpi: 420, maxFps: rate, systemBars: false, videoCodec: .h265,
                     bitRate: UInt32(NativeMirrorConfig(mode: Calculator.mode, serverPath: "", transport: way == .wifi ? .wifi : .usb).videoBitRate),
                     audioCodec: .none, startApp: Self.app)
     }

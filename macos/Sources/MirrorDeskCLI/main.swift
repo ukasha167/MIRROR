@@ -42,7 +42,7 @@ import MirrorRenderer
 //                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
 //   swift run mirror-desk fling-check [wifi]  the same fling by a finger on the phone and by the Mac's touchpad
 //                                             events, in Settings: the list has to go as far
-//   swift run mirror-desk scroll-check [wifi|mac] [lumped] [gesture file]  how evenly a list moves under the trackpad, in a real
+//   swift run mirror-desk scroll-check [wifi|mac] [lumped] [rate] [gesture file]  how evenly a list moves under the trackpad, in a real
 //                                             window that has to stay in front. mac: a list of this program, without a phone.
 //                                             lumped: with a fault that it has to find. MIRROR_SCROLL_FILE=<file> saves the numbers
 //   swift run mirror-desk scroll-record <file> [seconds]  notes how you scroll, as a gesture file. Needs no phone
@@ -66,7 +66,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | hour-check networks|apps [minutes] [seed] | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | scroll-check [wifi|mac] [lumped] [gesture file] | scroll-record <file> [seconds] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle|timer] | seek-check | call-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | hour-check networks|apps [minutes] [seed] | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | scroll-check [wifi|mac] [lumped] [rate] [gesture file] | scroll-record <file> [seconds] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle|timer] | seek-check | call-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -213,9 +213,9 @@ case "fling-check":
 
 case "scroll-check":
     do {
-        let words = args.dropFirst(), known = ["wifi", "mac", "lumped"]
-        let gesture = try words.first { !known.contains($0) }.map { try ScrollGesture(text: String(contentsOfFile: $0, encoding: .utf8)) }
-        let check = ScrollCheck(way: words.contains("mac") ? .mac : words.contains("wifi") ? .wifi : .usb, isLumped: words.contains("lumped"), gesture: gesture ?? .usual,
+        let words = args.dropFirst(), rate = words.lazy.compactMap { UInt8($0) }.first, known = ["wifi", "mac", "lumped"]
+        let gesture = try words.first { !known.contains($0) && UInt8($0) == nil }.map { try ScrollGesture(text: String(contentsOfFile: $0, encoding: .utf8)) }
+        let check = ScrollCheck(way: words.contains("mac") ? .mac : words.contains("wifi") ? .wifi : .usb, isLumped: words.contains("lumped"), rate: rate ?? 60, gesture: gesture ?? .usual,
                                 file: ProcessInfo.processInfo.environment["MIRROR_SCROLL_FILE"].map { URL(fileURLWithPath: $0) })
         if check.way == .mac { try await check() } else {
             let adb = makeAdb()
