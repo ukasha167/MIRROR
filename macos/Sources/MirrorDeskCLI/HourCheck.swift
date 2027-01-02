@@ -129,12 +129,15 @@ struct HourCheck {
     /// Wi-Fi may still be off from the event before, and nobody can move there then.
     private func waitForWifi(_ serial: String) async throws {
         let end = ContinuousClock.now + Self.limit
+        var problem = "the phone has no Wi-Fi address"
         repeat {
             let answer = try? await ProcessCommandRunner().run(adb.adbPath, ["-s", serial, "shell", "ip -4 addr show wlan0"])
             if answer?.stdout.contains("inet ") == true { return }
+            // Without the cable's adb nobody can ask, and that says nothing about Wi-Fi.
+            problem = answer?.exitCode == 0 ? "the phone has no Wi-Fi address" : "adb could not ask the phone for its Wi-Fi address"
             try await Task.sleep(for: .milliseconds(300))
         } while .now < end
-        throw CheckFailure("the phone has no Wi-Fi address after \(Self.limit)")
+        throw CheckFailure("after \(Self.limit): \(problem)")
     }
 
     /// A touch changes the picture again. The adb of the cable may be gone for a moment as well.

@@ -1,4 +1,5 @@
 import Foundation
+import MirrorDesk
 @testable import MirrorDeskCLI
 import Testing
 
@@ -68,5 +69,27 @@ struct FrontAppTests {
         let wide = AppLayout(onDisplay: 57, in: dump), own = AppLayout(onDisplay: 0, in: dump)
         #expect(wide?.width == 1000 && wide?.dpi == 262 && own?.width == 457 && own?.dpi == 378)
         #expect(AppLayout(onDisplay: 5, in: dump) == nil && AppLayout(onDisplay: 7, in: "Display #7 (empty)") == nil)
+    }
+
+    /// On 2027-01-01 the phone left USB during the hour check, and the check blamed another app.
+    @Test("A phone that adb lost is not reported as another app in front")
+    func lostPhone() async {
+        let lost = CommandResult(exitCode: 1, stdout: "", stderr: "adb: device 'SER1' not found\n")
+        let front = FrontApp(adb: AdbClient(adbPath: "adb"), serial: "SER1", runner: Always(result: lost))
+        let error = await #expect(throws: CheckFailure.self) { try await front.require("com.example.calculator", on: 57) }
+        #expect(error?.description == "adb does not reach the phone (exit code 1, expected 0), so nothing was touched")
+    }
+
+    @Test("Another app in front is still reported as that")
+    func otherApp() async {
+        let dump = "Display #57 (activities from top to bottom):\n    topResumedActivity=ActivityRecord{b2 u0 com.example.phone/.Call t2}\n"
+        let front = FrontApp(adb: AdbClient(adbPath: "adb"), serial: "SER1", runner: Always(result: CommandResult(exitCode: 0, stdout: dump)))
+        let error = await #expect(throws: CheckFailure.self) { try await front.require("com.example.calculator", on: 57) }
+        #expect(error?.description.contains("not in front any more") == true)
+    }
+
+    private struct Always: CommandRunning {
+        let result: CommandResult
+        func run(_ executable: String, _ arguments: [String]) async throws -> CommandResult { result }
     }
 }

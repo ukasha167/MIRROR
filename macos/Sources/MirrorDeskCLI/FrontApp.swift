@@ -6,10 +6,14 @@ import MirrorDesk
 struct FrontApp {
     let adb: AdbClient
     let serial: String
+    var runner: any CommandRunning = ProcessCommandRunner()
 
     /// The activity in front, such as `com.example/.Main`. Takes about 100 ms.
     func activity(on display: Int) async throws -> String? {
-        let dump = try await ProcessCommandRunner().run(adb.adbPath, ["-s", serial, "shell", "dumpsys", "activity", "activities"])
+        let dump = try await runner.run(adb.adbPath, ["-s", serial, "shell", "dumpsys", "activity", "activities"])
+        guard dump.exitCode == 0 else {
+            throw CheckFailure("adb does not reach the phone (exit code \(dump.exitCode), expected 0), so nothing was touched")
+        }
         return PhoneApps.front(onDisplay: display, in: dump.stdout)
     }
 
