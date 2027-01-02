@@ -25,6 +25,8 @@ if [[ -n $TESTS ]]; then
   cargo test --quiet --locked --target $TARGET --manifest-path $ROOT/macos/MirrorTLS/Cargo.toml --target-dir $OUT
   exit
 fi
+# Panic messages hold the paths of the sources, and with them the name of whoever builds this.
+export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$ROOT=mirror ${RUSTFLAGS:-}"
 MACOSX_DEPLOYMENT_TARGET=15.0 cargo build --quiet --release --locked --target $TARGET \
   --manifest-path $ROOT/macos/MirrorTLS/Cargo.toml --target-dir $OUT
 # One file for every CPU built so far, because Swift looks in one place only.
