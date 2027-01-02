@@ -42,6 +42,10 @@ import MirrorRenderer
 //                                             MIRROR_FRAMES_FILE=<file> saves the times of each picture
 //   swift run mirror-desk fling-check [wifi]  the same fling by a finger on the phone and by the Mac's touchpad
 //                                             events, in Settings: the list has to go as far
+//   swift run mirror-desk scroll-check [wifi|mac] [lumped] [gesture file]  how evenly a list moves under the trackpad, in a real
+//                                             window that has to stay in front. mac: a list of this program, without a phone.
+//                                             lumped: with a fault that it has to find. MIRROR_SCROLL_FILE=<file> saves the numbers
+//   swift run mirror-desk scroll-record <file> [seconds]  notes how you scroll, as a gesture file. Needs no phone
 //   swift run mirror-desk type-check [wifi]   Urdu, emoji, accents, Pinyin, 100 words, held keys and long presses, in the
 //                                             search field of Settings. Needs the current Mirror app on the phone
 //   swift run mirror-desk type-check moves    the same field, typed into while the session goes from USB to Wi-Fi
@@ -62,7 +66,7 @@ import MirrorRenderer
 //   swift run mirror-desk companion [apk]     install (with an apk) and set up the phone app
 //                                             that turns Wireless debugging on after a reboot
 
-let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | hour-check networks|apps [minutes] [seed] | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle|timer] | seek-check | call-check | push <file> | companion [apk]"
+let usage = "usage: mirror-desk locate | clipboard-roundtrip | stream-check [desk [package]] | session-check | latency-check [link [wifi]] | link-check | hour-check networks|apps [minutes] [seed] | usb-reset-check | home-check [folder] | launch-check [folder] | switcher-check [folder] | resize-check [folder] | turn-check | screen-check [folder] | quick-check | frames-check [wifi] [60|120] [seconds] | fling-check [wifi] | scroll-check [wifi|mac] [lumped] [gesture file] | scroll-record <file> [seconds] | type-check [wifi|moves] | back-check | snapshot <component> <png> [WxH/DPI [bars]] | files-check [wifi] [gate] | share-check [copies] | notice-check [idle|timer] | seek-check | call-check | push <file> | companion [apk]"
 
 func fail(_ message: String) -> Never {
     print("FAIL: \(message)")
@@ -81,26 +85,6 @@ func makeServer() -> ScrcpyServer {
         fail("no scrcpy-server-v\(ScrcpyStreamClient.serverProtocolVersion); run make scrcpy-server")
     }
     return server
-}
-
-/// Waits for `want` to arrive as a CLIPBOARD message on `session`.
-final class ClipboardWaiter: @unchecked Sendable {
-    private let semaphore = DispatchSemaphore(value: 0)
-    private let want: String
-    init(session: ScrcpyControlSession, want: String) {
-        self.want = want
-        session.onMessage = { [self] message in
-            if case .clipboard(let text) = message, text == self.want { semaphore.signal() }
-        }
-    }
-    func wait(seconds: Double) -> Bool { semaphore.wait(timeout: .now() + seconds) == .success }
-}
-
-final class LogBuffer: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = ""
-    func append(_ s: String) { lock.withLock { value += s } }
-    var text: String { lock.withLock { value } }
 }
 
 let args = CommandLine.arguments.dropFirst()
@@ -226,6 +210,23 @@ case "frames-check":
 case "fling-check":
     let adb = makeAdb()
     await KeptPairing(adb: adb).around { try await FlingCheck(adb: adb, server: makeServer(), wifi: args.contains("wifi"))() }
+
+case "scroll-check":
+    do {
+        let words = args.dropFirst(), known = ["wifi", "mac", "lumped"]
+        let gesture = try words.first { !known.contains($0) }.map { try ScrollGesture(text: String(contentsOfFile: $0, encoding: .utf8)) }
+        let check = ScrollCheck(way: words.contains("mac") ? .mac : words.contains("wifi") ? .wifi : .usb, isLumped: words.contains("lumped"), gesture: gesture ?? .usual,
+                                file: ProcessInfo.processInfo.environment["MIRROR_SCROLL_FILE"].map { URL(fileURLWithPath: $0) })
+        if check.way == .mac { try await check() } else {
+            let adb = makeAdb()
+            await KeptPairing(adb: adb).around { try await check(adb: adb, server: makeServer()) }
+        }
+    } catch { fail("\(describe(error))") }
+
+case "scroll-record":
+    let seconds = args.dropFirst(2).first.map { Int($0) ?? 0 } ?? 60
+    guard let path = args.dropFirst().first, (5...300).contains(seconds) else { fail(usage) }
+    do { try await ScrollRecord(file: URL(fileURLWithPath: path), seconds: seconds)() } catch { fail("\(error)") }
 
 case "type-check":
     let adb = makeAdb()
