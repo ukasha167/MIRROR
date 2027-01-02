@@ -19,6 +19,8 @@ struct ShareCheck {
         if onlyCopies { return try await copiesAlone() }
         let temporary = try await TemporaryLink.open(adb: adb, server: server) {
             try await OwnTasks(adb: adb, serial: $0).requireClosed(Self.app)
+            let path = try await ProcessCommandRunner().run(adb.adbPath, ["-s", $0, "shell", "pm", "path", Self.app]).stdout
+            guard path.hasPrefix("package:") else { throw CheckFailure("the test app \(Self.app) is not on the phone. Install it with adb first") }
         }
         let serial = temporary.phone.serial
         let tasks = await OwnTasks(adb: adb, serial: serial)
